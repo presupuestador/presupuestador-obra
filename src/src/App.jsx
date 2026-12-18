@@ -107,7 +107,11 @@ const INITIAL_INSUMOS = [
   { id: 'ins-8', codigo: 'MAT-06', familia: 'Mampostería', nombre: 'Ladrillo Común Macizo', unidad: 'u', precio: 0.45, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-9', codigo: 'MAT-07', familia: 'Mampostería', nombre: 'Bloque Hormigón 20x20x40', unidad: 'u', precio: 1.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-10', codigo: 'MAT-08', familia: 'Revoques', nombre: 'Arena Fina / Gruesa', unidad: 'm³', precio: 32.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-11', codigo: 'MAT-09', familia: 'Aislaciones', nombre: 'Membrana Hidrófuga / Azotado', unidad: 'm²', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
+  { id: 'ins-11', codigo: 'MAT-09', familia: 'Aislaciones', nombre: 'Membrana Hidrófuga / Azotado', unidad: 'm²', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-12', codigo: 'MAT-10', familia: 'Revoques', nombre: 'Cal Hidratada x 25kg', unidad: 'bolsa', precio: 6.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-13', codigo: 'MAT-11', familia: 'Terminaciones', nombre: 'Pintura Látex Interior x 20L', unidad: 'balde', precio: 64.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-14', codigo: 'MAT-12', familia: 'Instalaciones', nombre: 'Cañería Termofusión Ø25mm', unidad: 'm', precio: 3.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-15', codigo: 'MO-03', familia: 'Mano de Obra', nombre: 'Oficial Electricista / Sanitario', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
 ];
 
 const INITIAL_RECETAS = [
@@ -201,9 +205,34 @@ const INITIAL_RECETAS = [
     scope: 'GLOBAL',
     insumos: [
       { insumoId: 'ins-10', cantidad: 0.04 },
+      { insumoId: 'ins-12', cantidad: 0.25 },
       { insumoId: 'ins-1', cantidad: 0.15 },
       { insumoId: 'ins-11', cantidad: 1 },
       { insumoId: 'ins-6', cantidad: 0.85 }
+    ]
+  },
+  {
+    id: 'rec-8',
+    codigo: 'SUB-INST-01',
+    rubro: 'Instalación sanitaria agua fría/caliente',
+    unidad: 'm²',
+    rendimientoHs: 0.9,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-14', cantidad: 1.5 },
+      { insumoId: 'ins-15', cantidad: 0.9 }
+    ]
+  },
+  {
+    id: 'rec-9',
+    codigo: 'SUB-PINT-01',
+    rubro: 'Pintura látex interior en muros y cielorrasos',
+    unidad: 'm²',
+    rendimientoHs: 0.45,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-13', cantidad: 0.02 },
+      { insumoId: 'ins-6', cantidad: 0.45 }
     ]
   }
 ];
