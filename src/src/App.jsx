@@ -4056,7 +4056,3 @@ Clientes registrados: {registeredUsers.length} · Sub-rubros globales: {recetasE
     </div>
   </div>
 </section>
-
-
-);
-}
