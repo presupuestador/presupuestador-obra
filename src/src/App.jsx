@@ -1090,6 +1090,118 @@ export default function App() {
               Calculadora Paramétrica de Cómputo
               {rubroCalcId ? ` — ${itemsPresupuesto.find((i) => i.id === rubroCalcId)?.rubro || ''}` : ''}
             </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                { key: 'perimetroM', label: 'Perímetro (m)' },
+                { key: 'alturaMurosM', label: 'Altura de muros (m)' },
+                { key: 'aberturasM2', label: 'Aberturas (m²)' },
+                { key: 'losasM2', label: 'Losas / Cubierta (m²)' }
+              ].map((campo) => (
+                <div key={campo.key}>
+                  <label className="text-xs font-semibold text-slate-500">{campo.label}</label>
+                  <input
+                    type="number"
+                    value={detalleCalculadora[campo.key] || 0}
+                    onChange={(e) =>
+                      setDetalleCalculadora((prev) => ({ ...prev, [campo.key]: Number(e.target.value) || 0 }))
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              ))}
+            </div>
+            {(() => {
+              const murosNetos = Math.max(
+                0,
+                (Number(detalleCalculadora.perimetroM) || 0) * (Number(detalleCalculadora.alturaMurosM) || 0) -
+                  (Number(detalleCalculadora.aberturasM2) || 0)
+              );
+              const losas = Number(detalleCalculadora.losasM2) || 0;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
+                  <div className="text-sm text-slate-700 space-y-1">
+                    <div>Mampostería neta estimada: <strong>{murosNetos.toFixed(1)} m²</strong></div>
+                    <div>Superficie de losas: <strong>{losas.toFixed(1)} m²</strong></div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setItemsPresupuesto((prev) =>
+                        prev.map((it) => {
+                          if (rubroCalcId && it.id === rubroCalcId) {
+                            const esMuro = /mamposter|muro|revoque/i.test(it.rubro || '');
+                            return { ...it, cantidad: Math.round(esMuro ? murosNetos : losas) };
+                          }
+                          if (it.codigo === 'RUB-02') return { ...it, cantidad: Math.round(murosNetos) };
+                          if (it.codigo === 'RUB-01') return { ...it, cantidad: Math.round(losas) };
+                          return it;
+                        })
+                      );
+                      setRubroCalcId(null);
+                      setVistaActiva(0);
+                      mostrarToast('Cómputos aplicados al presupuesto');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
+                  >
+                    Aplicar al Presupuesto
+                  </button>
+                </div>
+              );
+            })()}
+          </section>
+        )}
+
+        {vistaActiva === 2 && (
+          <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="px-4 py-3 border-b flex items-center justify-between">
+              <h2 className="font-bold text-slate-800">Catálogo de Insumos y Precios</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  const nuevo = {
+                    id: 'ins-extra-' + Date.now(),
+                    codigo: `MAT-${insumosEfectivos.length + 1}`,
+                    familia: 'Varios',
+                    nombre: 'Nuevo insumo de obra',
+                    unidad: 'u',
+                    precio: 25,
+                    vigenciaDias: 60,
+                    actualizado: HOY_ISO
+                  };
+                  setCustomInsumosExtra((prev) => [...prev, nuevo]);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <Plus className="w-4 h-4" />
+                Nuevo Insumo
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b">
+                  <tr>
+                    <th className="text-left px-4 py-3">Insumo</th>
+                    <th className="text-left px-3 py-3">Familia</th>
+                    <th className="text-center px-3 py-3">Unidad</th>
+                    <th className="text-right px-4 py-3">Precio (USD)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {insumosEfectivos.map((ins) => (
+                    <tr key={ins.id}>
+                      <td className="px-4 py-2 font-medium">{ins.nombre}</td>
+                      <td className="px-3 py-2 text-slate-500">{ins.familia}</td>
+                      <td className="px-3 py-2 text-center">{ins.unidad}</td>
+                      <td className="px-4 py-2 text-right">
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={ins.precioEfectivo}
+                          onChange={(e) =>
+                            setCustomInsumoPrices((prev) => ({
+                              ...prev,
+                              [ins.id]: Number(e.target.value) || 0
+                            }))
                           }
                           className="w-28 text-right rounded-lg border border-slate-200 px-2.5 py-1"
                         />
