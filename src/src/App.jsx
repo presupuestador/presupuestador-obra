@@ -327,6 +327,11 @@ export default function App() {
   const [ganttPlan, setGanttPlan] = useState(INITIAL_GANTT);
   const [subrubrosPorItem, setSubrubrosPorItem] = useState({});
 
+  // Filtro y edición de recetas del cliente
+  const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
+  const [recetaClienteEditId, setRecetaClienteEditId] = useState(null);
+  const [recetaClienteDraft, setRecetaClienteDraft] = useState(null);
+
   const [filtroRubro, setFiltroRubro] = useState('');
   const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
   const [rubroDestinoId, setRubroDestinoId] = useState('');
@@ -978,20 +983,119 @@ export default function App() {
     return Number((baseQty * (1 + (Number(calcMat.desperdicioPct) || 0) / 100)).toFixed(2));
   }, [calcMat]);
 
-  const agregarSubrubroDesdeCalculadora = (sugerenciaSeleccionada = null) => {
-    let destinoId = rubroDestinoId || itemsPresupuesto[0]?.id;
+  const calcularCantidadRenglon = (renglon, unidad) => {
+    const u = normalizarTexto(unidad || 'm²');
+    const ancho = Number(renglon.ancho) || 0;
+    const largo = Number(renglon.largo) || 0;
+    const alto = Number(renglon.alto) || 0;
+    const mult = Number(renglon.multiplicador) || 1;
 
-    if (!destinoId) {
-      const nuevoPadreId = 'it-padre-' + Date.now();
-      const padreInicial = {
-        id: nuevoPadreId,
-        codigo: 'RUB-01',
-        rubro: 'Rubro Principal (Suma de subrubros)',
-        unidad: 'gl',
-        cantidad: 0,
-        precioUnitario: 0,
-        avancePct: 0
-      };
+    let base = 0;
+    if (u.includes('m3') || u.includes('m³')) {
+      base = ancho * largo * alto;
+    } else if (u.includes('m2') || u.includes('m²')) {
+      base = ancho > 0 && largo > 0 ? ancho * largo : largo > 0 && alto > 0 ? largo * alto : ancho || largo || alto;
+    } else if (u.includes('ml') || u.includes('m')) {
+      base = largo || ancho || alto;
+    } else {
+      const dims = [ancho, largo, alto].filter((v) => v > 0);
+      base = dims.length ? dims.reduce((a, b) => a * b, 1) : 1;
+    }
+    return Number((base * mult).toFixed(2));
+  };
+
+  const renglonesPorRubro = useMemo(
+    () => detalleCalculadora?.renglonesPorRubro || {},
+    [detalleCalculadora]
+  );
+
+  const obtenerRenglonesRubro = (rubroObj) => {
+    if (!rubroObj) return [];
+    const existentes = renglonesPorRubro[rubroObj.id];
+    if (Array.isArray(existentes) && existentes.length > 0) return existentes;
+    return [
+      {
+        id: 'rng-init',
+        referencia: rubroObj.rubro || 'Tramo principal',
+        ancho: 1,
+        largo: Number(rubroObj.cantidad) || 1,
+        alto: 1,
+        multiplicador: 1,
+        unidad: rubroObj.unidad || 'm²'
+      }
+    ];
+  };
+
+  const agregarRenglonCalculadoraRubro = (rubroObj) => {
+    if (!rubroObj) return;
+    const actuales = obtenerRenglonesRubro(rubroObj);
+    const nuevoRenglon = {
+      id: 'rng-' + Date.now(),
+      referencia: `Renglón ${actuales.length + 1}`,
+      ancho: 0,
+      largo: 0,
+      alto: 0,
+      multiplicador: 1,
+      unidad: rubroObj.unidad || 'm²'
+    };
+    setDetalleCalculadora((prev) => ({
+      ...prev,
+      renglonesPorRubro: {
+        ...(prev.renglonesPorRubro || {}),
+        [rubroObj.id]: [...actuales, nuevoRenglon]
+      }
+    }));
+  };
+
+  const actualizarRenglonCalculadoraRubro = (rubroId, renglonId, campo, valor) => {
+    const rubroObj = itemsPresupuesto.find((i) => i.id === rubroId);
+    const actuales = obtenerRenglonesRubro(rubroObj);
+    const next = actuales.map((r) => (r.id === renglonId ? { ...r, [campo]: valor } : r));
+    setDetalleCalculadora((prev) => ({
+      ...prev,
+      renglonesPorRubro: {
+        ...(prev.renglonesPorRubro || {}),
+        [rubroId]: next
+      }
+    }));
+  };
+
+  const eliminarRenglonCalculadoraRubro = (rubroId, renglonId) => {
+    const rubroObj = itemsPresupuesto.find((i) => i.id === rubroId);
+    const actuales = obtenerRenglonesRubro(rubroObj);
+    const next = actuales.filter((r) => r.id !== renglonId);
+    setDetalleCalculadora((prev) => ({
+      ...prev,
+      renglonesPorRubro: {
+        ...(prev.renglonesPorRubro || {}),
+        [rubroId]: next
+      }
+    }));
+  };
+
+  const calcularYEnviarRenglonesAlPresupuesto = (rubroObj) => {
+    if (!rubroObj) return;
+    const actuales = obtenerRenglonesRubro(rubroObj);
+    const totalCalculado = actuales.reduce(
+      (acc, r) => acc + calcularCantidadRenglon(r, rubroObj.unidad),
+      0
+    );
+    const totalRedondeado = Number(totalCalculado.toFixed(2));
+
+    setDetalleCalculadora((prev) => ({
+      ...prev,
+      renglonesPorRubro: {
+        ...(prev.renglonesPorRubro || {}),
+        [rubroObj.id]: actuales
+      }
+    }));
+
+    setItemsPresupuesto((prev) =>
+      prev.map((it) => (it.id === rubroObj.id ? { ...it, cantidad: totalRedondeado } : it))
+    );
+    setVistaActiva(0);
+    mostrarToast(`Calculado y enviado al presupuesto: ${totalRedondeado} ${rubroObj.unidad || 'u'}`);
+  };
       setItemsPresupuesto([padreInicial]);
       destinoId = nuevoPadreId;
       setRubroDestinoId(nuevoPadreId);
@@ -1722,66 +1826,177 @@ export default function App() {
 
         {vistaActiva === 1 && (
           <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-            <h2 className="text-lg font-bold text-slate-800">
-              Calculadora Paramétrica de Cómputo
-              {rubroCalcId ? ` — ${itemsPresupuesto.find((i) => i.id === rubroCalcId)?.rubro || ''}` : ''}
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                { key: 'perimetroM', label: 'Perímetro (m)' },
-                { key: 'alturaMurosM', label: 'Altura de muros (m)' },
-                { key: 'aberturasM2', label: 'Aberturas (m²)' },
-                { key: 'losasM2', label: 'Losas / Cubierta (m²)' }
-              ].map((campo) => (
-                <div key={campo.key}>
-                  <label className="text-xs font-semibold text-slate-500">{campo.label}</label>
-                  <input
-                    type="number"
-                    value={detalleCalculadora[campo.key] || 0}
-                    onChange={(e) =>
-                      setDetalleCalculadora((prev) => ({ ...prev, [campo.key]: Number(e.target.value) || 0 }))
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              ))}
-            </div>
             {(() => {
-              const murosNetos = Math.max(
-                0,
-                (Number(detalleCalculadora.perimetroM) || 0) * (Number(detalleCalculadora.alturaMurosM) || 0) -
-                  (Number(detalleCalculadora.aberturasM2) || 0)
+              const rubroObjetivo =
+                itemsPresupuesto.find((i) => i.id === rubroCalcId) || itemsPresupuesto[0] || null;
+              const unidadObjetivo = rubroObjetivo?.unidad || 'm²';
+              const renglones = rubroObjetivo ? obtenerRenglonesRubro(rubroObjetivo) : [];
+              const sumaRenglones = renglones.reduce(
+                (acc, r) => acc + calcularCantidadRenglon(r, unidadObjetivo),
+                0
               );
-              const losas = Number(detalleCalculadora.losasM2) || 0;
+
               return (
-                <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
-                  <div className="text-sm text-slate-700 space-y-1">
-                    <div>Mampostería neta estimada: <strong>{murosNetos.toFixed(1)} m²</strong></div>
-                    <div>Superficie de losas: <strong>{losas.toFixed(1)} m²</strong></div>
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-800">
+                        Calculadora por Rubro — {rubroObjetivo ? `${rubroObjetivo.codigo || ''} ${rubroObjetivo.rubro}` : 'Sin rubro'}
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        Unidad automática: <strong className="text-blue-600">{unidadObjetivo}</strong> · Los renglones quedan guardados en la obra para editarlos cuando quieras.
+                      </p>
+                    </div>
+                    {itemsPresupuesto.length > 0 && (
+                      <select
+                        value={rubroObjetivo?.id || ''}
+                        onChange={(e) => setRubroCalcId(e.target.value)}
+                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white"
+                      >
+                        {itemsPresupuesto.map((it) => (
+                          <option key={it.id} value={it.id}>
+                            {it.codigo} — {it.rubro} ({it.unidad})
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setItemsPresupuesto((prev) =>
-                        prev.map((it) => {
-                          if (rubroCalcId && it.id === rubroCalcId) {
-                            const esMuro = /mamposter|muro|revoque/i.test(it.rubro || '');
-                            return { ...it, cantidad: Math.round(esMuro ? murosNetos : losas) };
-                          }
-                          if (it.codigo === 'RUB-02') return { ...it, cantidad: Math.round(murosNetos) };
-                          if (it.codigo === 'RUB-01') return { ...it, cantidad: Math.round(losas) };
-                          return it;
-                        })
-                      );
-                      setRubroCalcId(null);
-                      setVistaActiva(0);
-                      mostrarToast('Cómputos aplicados al presupuesto');
-                    }}
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
-                  >
-                    Aplicar al Presupuesto
-                  </button>
-                </div>
+
+                  {!rubroObjetivo ? (
+                    <div className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 border">
+                      Agregá al menos un rubro en la pestaña Presupuesto para calcular sus renglones.
+                    </div>
+                  ) : (
+                    <>
+                      <div className="overflow-x-auto border rounded-xl">
+                        <table className="w-full text-xs">
+                          <thead className="bg-slate-50 text-slate-500 uppercase border-b">
+                            <tr>
+                              <th className="text-left px-3 py-2.5">Referencia</th>
+                              <th className="text-center px-2 py-2.5 w-20">Unidad</th>
+                              <th className="text-right px-2 py-2.5 w-24">Ancho</th>
+                              <th className="text-right px-2 py-2.5 w-24">Largo</th>
+                              <th className="text-right px-2 py-2.5 w-24">Alto</th>
+                              <th className="text-right px-2 py-2.5 w-28">Cantidad</th>
+                              <th className="text-center px-2 py-2.5 w-14"></th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {renglones.map((rng) => {
+                              const cantRng = calcularCantidadRenglon(rng, unidadObjetivo);
+                              return (
+                                <tr key={rng.id} className="bg-white">
+                                  <td className="px-3 py-2">
+                                    <input
+                                      value={rng.referencia || ''}
+                                      onChange={(e) =>
+                                        actualizarRenglonCalculadoraRubro(
+                                          rubroObjetivo.id,
+                                          rng.id,
+                                          'referencia',
+                                          e.target.value
+                                        )
+                                      }
+                                      placeholder="Ej: Platea sector A"
+                                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                                    />
+                                  </td>
+                                  <td className="px-2 py-2 text-center font-semibold text-slate-600">
+                                    {unidadObjetivo}
+                                  </td>
+                                  <td className="px-2 py-2">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      value={rng.ancho ?? 0}
+                                      onChange={(e) =>
+                                        actualizarRenglonCalculadoraRubro(
+                                          rubroObjetivo.id,
+                                          rng.id,
+                                          'ancho',
+                                          Number(e.target.value) || 0
+                                        )
+                                      }
+                                      className="w-full text-right rounded-lg border border-slate-200 px-2 py-1.5"
+                                    />
+                                  </td>
+                                  <td className="px-2 py-2">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      value={rng.largo ?? 0}
+                                      onChange={(e) =>
+                                        actualizarRenglonCalculadoraRubro(
+                                          rubroObjetivo.id,
+                                          rng.id,
+                                          'largo',
+                                          Number(e.target.value) || 0
+                                        )
+                                      }
+                                      className="w-full text-right rounded-lg border border-slate-200 px-2 py-1.5"
+                                    />
+                                  </td>
+                                  <td className="px-2 py-2">
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      value={rng.alto ?? 0}
+                                      onChange={(e) =>
+                                        actualizarRenglonCalculadoraRubro(
+                                          rubroObjetivo.id,
+                                          rng.id,
+                                          'alto',
+                                          Number(e.target.value) || 0
+                                        )
+                                      }
+                                      className="w-full text-right rounded-lg border border-slate-200 px-2 py-1.5"
+                                    />
+                                  </td>
+                                  <td className="px-2 py-2 text-right font-bold text-slate-900">
+                                    {cantRng.toFixed(2)} {unidadObjetivo}
+                                  </td>
+                                  <td className="px-2 py-2 text-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => eliminarRenglonCalculadoraRubro(rubroObjetivo.id, rng.id)}
+                                      className="p-1 text-rose-500 hover:text-rose-700"
+                                      title="Eliminar renglón"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
+                        <div className="text-sm text-slate-700">
+                          Suma de renglones: <strong>{sumaRenglones.toFixed(2)} {unidadObjetivo}</strong>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => agregarRenglonCalculadoraRubro(rubroObjetivo)}
+                            className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5"
+                          >
+                            <Plus className="w-4 h-4" />
+                            Agregar renglón
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => calcularYEnviarRenglonesAlPresupuesto(rubroObjetivo)}
+                            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                          >
+                            Calcular y aplicar al presupuesto
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </>
               );
             })()}
           </section>
@@ -1863,127 +2078,264 @@ export default function App() {
         )}
 
         {vistaActiva === 3 && (
-          <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {recetasEfectivas.map((rec) => {
-              const costoCalc = (rec.insumos || []).reduce((acc, line) => {
-                const ins = insumosEfectivos.find((i) => i.id === line.insumoId);
-                return acc + (ins ? ins.precioEfectivo * (Number(line.cantidad) || 0) : 0);
-              }, 0);
-              const precioFinal = recetaOverrides[rec.id] ?? Math.max(120, Math.round(costoCalc * 1.35));
-              return (
-                <div key={rec.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-blue-600">{rec.codigo}</span>
-                      {rec.scope === 'PRIVATE' && (
-                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">
-                          Privado · {rec.status || 'PENDIENTE'}
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="font-bold text-slate-800 mt-1">{rec.rubro}</h3>
-                    <p className="text-xs text-slate-500 mt-2">
-                      Costo insumos calculado: <strong>{formatMoney(costoCalc, config.moneda)}</strong> / {rec.unidad}
-                      {rec.rendimientoHs ? ` · Rend: ${rec.rendimientoHs} hs/${rec.unidad}` : ''}
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs text-slate-500">Precio unitario aplicado</label>
-                    <input
-                      type="number"
-                      value={precioFinal}
-                      onChange={(e) =>
-                        setRecetaOverrides((prev) => ({ ...prev, [rec.id]: Number(e.target.value) || 0 }))
-                      }
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setItemsPresupuesto((prev) => [
-                          ...prev,
-                          {
-                            id: 'it-' + Date.now(),
-                            recetaId: rec.id,
-                            codigo: rec.codigo,
-                            rubro: rec.rubro,
-                            unidad: rec.unidad,
-                            cantidad: Number(config.superficie) || 100,
-                            precioUnitario: precioFinal,
-                            avancePct: 0
-                          }
-                        ]);
-                        setVistaActiva(0);
-                        mostrarToast('Receta agregada al presupuesto');
-                      }}
-                      className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
-                    >
-                      Enviar al Presupuesto
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </section>
-        )}
+          <section className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-[260px]">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <input
+                  value={filtroRecetasCliente}
+                  onChange={(e) => setFiltroRecetasCliente(e.target.value)}
+                  placeholder="Buscar tarea / rubro en recetas (ej: muro, platea, revoque)..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <span className="text-xs text-slate-500">
+                Clic en <strong>Editar componentes</strong> para ver, modificar y guardar insumos/rendimientos.
+              </span>
+            </div>
 
-        {vistaActiva === 4 && (
-          <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-            <h2 className="font-bold text-slate-800">Cronograma de Obra (Semanas 1 a 16)</h2>
-            <div className="space-y-3">
-              {itemsPresupuesto.map((it, idx) => {
-                const plan = ganttPlan[it.id] || { inicio: idx * 2 + 1, duracion: 4 };
-                return (
-                  <div key={it.id} className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center border-b border-slate-100 pb-3">
-                    <div className="lg:col-span-4 text-sm font-medium text-slate-800 truncate">{it.rubro}</div>
-                    <div className="lg:col-span-2 flex items-center gap-2 text-xs">
-                      <span>Inicio:</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={15}
-                        value={plan.inicio}
-                        onChange={(e) =>
-                          setGanttPlan((prev) => ({
-                            ...prev,
-                            [it.id]: { ...plan, inicio: Number(e.target.value) || 1 }
-                          }))
-                        }
-                        className="w-16 rounded border px-2 py-1"
-                      />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {recetasEfectivas
+                .filter((rec) => {
+                  const q = normalizarTexto(filtroRecetasCliente);
+                  if (!q) return true;
+                  return normalizarTexto(`${rec.codigo || ''} ${rec.rubro || ''}`).includes(q);
+                })
+                .map((rec) => {
+                  const estaEditando = recetaClienteEditId === rec.id && recetaClienteDraft;
+                  const baseRec = estaEditando ? recetaClienteDraft : rec;
+                  const costoCalc = (baseRec.insumos || []).reduce((acc, line) => {
+                    const ins = insumosEfectivos.find((i) => i.id === line.insumoId);
+                    return acc + (ins ? ins.precioEfectivo * (Number(line.cantidad) || 0) : 0);
+                  }, 0);
+                  const precioFinal = recetaOverrides[rec.id] ?? Math.max(120, Math.round(costoCalc * 1.35));
+
+                  return (
+                    <div
+                      key={rec.id}
+                      className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-blue-600">{rec.codigo}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (estaEditando) {
+                                setRecetaClienteEditId(null);
+                                setRecetaClienteDraft(null);
+                              } else {
+                                setRecetaClienteEditId(rec.id);
+                                setRecetaClienteDraft({
+                                  ...rec,
+                                  insumos: [...(rec.insumos || [])]
+                                });
+                              }
+                            }}
+                            className="text-xs font-semibold text-indigo-600 hover:underline"
+                          >
+                            {estaEditando ? 'Cerrar editor' : 'Editar componentes'}
+                          </button>
+                        </div>
+                        <h3 className="font-bold text-slate-800">{rec.rubro}</h3>
+                        <p className="text-xs text-slate-500">
+                          Costo insumos calculado: <strong>{formatMoney(costoCalc, config.moneda)}</strong> / {baseRec.unidad}
+                          {baseRec.rendimientoHs ? ` · Rend: ${baseRec.rendimientoHs} hs/${baseRec.unidad}` : ''}
+                        </p>
+
+                        {estaEditando && (
+                          <div className="border rounded-xl p-3 bg-slate-50 space-y-2 text-xs">
+                            <div className="grid grid-cols-2 gap-2">
+                              <input
+                                value={recetaClienteDraft.unidad || 'm²'}
+                                onChange={(e) =>
+                                  setRecetaClienteDraft((p) => ({ ...p, unidad: e.target.value }))
+                                }
+                                className="border rounded px-2 py-1 bg-white"
+                                placeholder="Unidad"
+                              />
+                              <input
+                                type="number"
+                                step="0.1"
+                                value={recetaClienteDraft.rendimientoHs || 0}
+                                onChange={(e) =>
+                                  setRecetaClienteDraft((p) => ({
+                                    ...p,
+                                    rendimientoHs: Number(e.target.value) || 0
+                                  }))
+                                }
+                                className="border rounded px-2 py-1 bg-white"
+                                placeholder="Rend. hs/u"
+                              />
+                            </div>
+
+                            {(recetaClienteDraft.insumos || []).map((linea, idxLinea) => (
+                              <div key={idxLinea} className="grid grid-cols-12 gap-1.5 items-center">
+                                <select
+                                  value={linea.insumoId}
+                                  onChange={(e) =>
+                                    setRecetaClienteDraft((p) => {
+                                      const next = [...(p.insumos || [])];
+                                      next[idxLinea] = { ...next[idxLinea], insumoId: e.target.value };
+                                      return { ...p, insumos: next };
+                                    })
+                                  }
+                                  className="col-span-7 border rounded px-1.5 py-1 bg-white"
+                                >
+                                  {insumosEfectivos.map((ins) => (
+                                    <option key={ins.id} value={ins.id}>
+                                      {ins.nombre}
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  value={linea.cantidad}
+                                  onChange={(e) =>
+                                    setRecetaClienteDraft((p) => {
+                                      const next = [...(p.insumos || [])];
+                                      next[idxLinea] = {
+                                        ...next[idxLinea],
+                                        cantidad: Number(e.target.value) || 0
+                                      };
+                                      return { ...p, insumos: next };
+                                    })
+                                  }
+                                  className="col-span-3 border rounded px-1.5 py-1 bg-white text-right"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRecetaClienteDraft((p) => ({
+                                      ...p,
+                                      insumos: (p.insumos || []).filter((_, i) => i !== idxLinea)
+                                    }))
+                                  }
+                                  className="col-span-2 text-rose-600 text-center"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+
+                            <div className="flex items-center justify-between pt-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRecetaClienteDraft((p) => ({
+                                    ...p,
+                                    insumos: [
+                                      ...(p.insumos || []),
+                                      { insumoId: insumosEfectivos[0]?.id || 'ins-1', cantidad: 1 }
+                                    ]
+                                  }))
+                                }
+                                className="text-blue-600 font-semibold"
+                              >
+                                + Componente
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const editada = {
+                                    ...recetaClienteDraft,
+                                    scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
+                                    ownerId: currentAccount?.id,
+                                    ownerEmail: currentAccount?.email,
+                                    status: isAdminSession ? 'APROBADO' : 'PENDIENTE'
+                                  };
+                                  setCustomRecetasExtra((prev) => {
+                                    const existe = prev.some((x) => x.id === editada.id);
+                                    return existe
+                                      ? prev.map((x) => (x.id === editada.id ? editada : x))
+                                      : [...prev, editada];
+                                  });
+                                  if (!isAdminSession) {
+                                    await registrarPropuestaEnNube({
+                                      id: 'prop-edit-' + Date.now(),
+                                      status: 'PENDIENTE',
+                                      ownerId: currentAccount?.id || 'anon',
+                                      ownerEmail: currentAccount?.email || '',
+                                      ownerNombre: currentAccount?.nombre || 'Cliente',
+                                      createdAt: new Date().toISOString(),
+                                      receta: editada,
+                                      insumoPrivado: null
+                                    });
+                                  }
+                                  setRecetaClienteEditId(null);
+                                  setRecetaClienteDraft(null);
+                                  mostrarToast(
+                                    isAdminSession
+                                      ? 'Receta guardada'
+                                      : 'Cambios guardados en tu obra y enviados a aprobación Admin'
+                                  );
+                                }}
+                                className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
+                              >
+                                Guardar
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-xs text-slate-500">Precio unitario aplicado</label>
+                        <input
+                          type="number"
+                          value={precioFinal}
+                          onChange={(e) =>
+                            setRecetaOverrides((prev) => ({ ...prev, [rec.id]: Number(e.target.value) || 0 }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nuevoId = 'it-' + Date.now();
+                            const cantidadInicial = Number(config.superficie) || 100;
+                            setItemsPresupuesto((prev) => [
+                              ...prev,
+                              {
+                                id: nuevoId,
+                                recetaId: rec.id,
+                                codigo: rec.codigo,
+                                rubro: rec.rubro,
+                                unidad: baseRec.unidad || 'm²',
+                                cantidad: cantidadInicial,
+                                precioUnitario: precioFinal,
+                                avancePct: 0
+                              }
+                            ]);
+                            setDetalleCalculadora((prev) => ({
+                              ...prev,
+                              renglonesPorRubro: {
+                                ...(prev.renglonesPorRubro || {}),
+                                [nuevoId]: [
+                                  {
+                                    id: 'rng-' + Date.now(),
+                                    referencia: rec.rubro,
+                                    ancho: 1,
+                                    largo: cantidadInicial,
+                                    alto: 1,
+                                    multiplicador: 1,
+                                    unidad: baseRec.unidad || 'm²'
+                                  }
+                                ]
+                              }
+                            }));
+                            setVistaActiva(0);
+                            mostrarToast('Receta agregada al presupuesto');
+                          }}
+                          className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                        >
+                          Enviar al Presupuesto
+                        </button>
+                      </div>
                     </div>
-                    <div className="lg:col-span-2 flex items-center gap-2 text-xs">
-                      <span>Dur:</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={12}
-                        value={plan.duracion}
-                        onChange={(e) =>
-                          setGanttPlan((prev) => ({
-                            ...prev,
-                            [it.id]: { ...plan, duracion: Number(e.target.value) || 1 }
-                          }))
-                        }
-                        className="w-16 rounded border px-2 py-1"
-                      />
-                    </div>
-                    <div className="lg:col-span-4 flex gap-0.5 bg-slate-100 p-1 rounded-lg">
-                      {Array.from({ length: 16 }).map((_, semIdx) => {
-                        const sem = semIdx + 1;
-                        const active = sem >= plan.inicio && sem < plan.inicio + plan.duracion;
-                        return (
-                          <div
-                            key={sem}
-                            className={`flex-1 h-5 rounded-sm ${active ? 'bg-blue-600' : 'bg-white'}`}
-                            title={`Semana ${sem}`}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </div>
           </section>
         )}
