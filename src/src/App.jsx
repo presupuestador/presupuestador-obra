@@ -103,7 +103,11 @@ const INITIAL_INSUMOS = [
   { id: 'ins-4', codigo: 'MAT-04', familia: 'Mampostería', nombre: 'Ladrillo Cerámico Hueco 18x18x33', unidad: 'u', precio: 0.72, vigenciaDias: 60, actualizado: HOY_ISO },
   { id: 'ins-5', codigo: 'MAT-05', familia: 'Terminaciones', nombre: 'Porcelanato 60x60 Primera Calidad', unidad: 'm²', precio: 24.5, vigenciaDias: 60, actualizado: HOY_ISO },
   { id: 'ins-6', codigo: 'MO-01', familia: 'Mano de Obra', nombre: 'Oficial Albañil / Encofrador', unidad: 'hs', precio: 14.0, vigenciaDias: 60, actualizado: HOY_ISO },
-  { id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Ayudante de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO }
+  { id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Ayudante de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-8', codigo: 'MAT-06', familia: 'Mampostería', nombre: 'Ladrillo Común Macizo', unidad: 'u', precio: 0.45, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-9', codigo: 'MAT-07', familia: 'Mampostería', nombre: 'Bloque Hormigón 20x20x40', unidad: 'u', precio: 1.85, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-10', codigo: 'MAT-08', familia: 'Revoques', nombre: 'Arena Fina / Gruesa', unidad: 'm³', precio: 32.0, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-11', codigo: 'MAT-09', familia: 'Aislaciones', nombre: 'Membrana Hidrófuga / Azotado', unidad: 'm²', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO }
 ];
 
 const INITIAL_RECETAS = [
@@ -142,6 +146,57 @@ const INITIAL_RECETAS = [
       { insumoId: 'ins-5', cantidad: 1.08 },
       { insumoId: 'ins-1', cantidad: 0.25 },
       { insumoId: 'ins-6', cantidad: 1.6 }
+    ]
+  },
+  {
+    id: 'rec-4',
+    codigo: 'SUB-MURO-01',
+    rubro: 'Muro exterior ladrillo hueco 18 cm',
+    unidad: 'm²',
+    rendimientoHs: 1.8,
+    insumos: [
+      { insumoId: 'ins-4', cantidad: 16 },
+      { insumoId: 'ins-1', cantidad: 0.22 },
+      { insumoId: 'ins-6', cantidad: 1.1 },
+      { insumoId: 'ins-7', cantidad: 0.9 }
+    ]
+  },
+  {
+    id: 'rec-5',
+    codigo: 'SUB-MURO-02',
+    rubro: 'Muro interior ladrillo hueco 12 cm',
+    unidad: 'm²',
+    rendimientoHs: 1.5,
+    insumos: [
+      { insumoId: 'ins-4', cantidad: 14 },
+      { insumoId: 'ins-1', cantidad: 0.18 },
+      { insumoId: 'ins-6', cantidad: 0.95 },
+      { insumoId: 'ins-7', cantidad: 0.75 }
+    ]
+  },
+  {
+    id: 'rec-6',
+    codigo: 'SUB-MURO-03',
+    rubro: 'Muro de contención / bloque HºAº',
+    unidad: 'm²',
+    rendimientoHs: 2.4,
+    insumos: [
+      { insumoId: 'ins-9', cantidad: 12.5 },
+      { insumoId: 'ins-2', cantidad: 0.2 },
+      { insumoId: 'ins-6', cantidad: 1.5 }
+    ]
+  },
+  {
+    id: 'rec-7',
+    codigo: 'SUB-REV-01',
+    rubro: 'Revoque grueso y fino en muros',
+    unidad: 'm²',
+    rendimientoHs: 1.3,
+    insumos: [
+      { insumoId: 'ins-10', cantidad: 0.04 },
+      { insumoId: 'ins-1', cantidad: 0.15 },
+      { insumoId: 'ins-11', cantidad: 1 },
+      { insumoId: 'ins-6', cantidad: 0.85 }
     ]
   }
 ];
@@ -197,97 +252,13 @@ function formatMoney(val, moneda = 'USD') {
   return `${symbol} ${num.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 }
 
-export default function App() {
-  const [fbUser, setFbUser] = useState(null);
-  const [authReady, setAuthReady] = useState(false);
-
-  const [currentAccount, setCurrentAccount] = useState(null);
-  const [isAdminSession, setIsAdminSession] = useState(false);
-  const [vistaActiva, setVistaActiva] = useState(0);
-
-  const [systemSettings, setSystemSettings] = useState(INITIAL_SETTINGS);
-  const [masterCatalog, setMasterCatalog] = useState({
-    insumos: INITIAL_INSUMOS,
-    recetas: INITIAL_RECETAS
-  });
-  const [registeredUsers, setRegisteredUsers] = useState([]);
-
-  const [userWorks, setUserWorks] = useState([]);
-  const [activeWorkId, setActiveWorkId] = useState(null);
-  const [worksLoadedForAccount, setWorksLoadedForAccount] = useState(false);
-  const [syncState, setSyncState] = useState('sincronizado');
-
-  const [config, setConfig] = useState(INITIAL_CONFIG);
-  const [customInsumoPrices, setCustomInsumoPrices] = useState({});
-  const [customInsumosExtra, setCustomInsumosExtra] = useState([]);
-  const [customRecetasExtra, setCustomRecetasExtra] = useState([]);
-  const [recetaOverrides, setRecetaOverrides] = useState({});
-  const [itemsPresupuesto, setItemsPresupuesto] = useState(INITIAL_ITEMS_PRESUPUESTO);
-  const [detalleCalculadora, setDetalleCalculadora] = useState(INITIAL_DETALLE_CALCULADORA);
-  const [ganttPlan, setGanttPlan] = useState(INITIAL_GANTT);
-
-  // Filtro inteligente, subrubros y calculadora de materiales
-  const [filtroRubro, setFiltroRubro] = useState('');
-  const [rubroCalcId, setRubroCalcId] = useState(null);
-  const [subrubrosPorItem, setSubrubrosPorItem] = useState({});
-  const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
-  const [rubroDestinoId, setRubroDestinoId] = useState('');
-  const [calcMat, setCalcMat] = useState({
-    largoM: 10,
-    anchoM: 10,
-    espesorM: 0.15,
-    desperdicioPct: 10,
-    precioUnitario: 120,
-    unidad: 'm²'
-  });
-
-  const [modalMisObrasOpen, setModalMisObrasOpen] = useState(false);
-  const [modalManualOpen, setModalManualOpen] = useState(false);
-  const [placaManualIdx, setPlacaManualIdx] = useState(0);
-  const [toast, setToast] = useState(null);
-
-  const hidratandoObraRef = useRef(false);
-  const saveTimerRef = useRef(null);
-
-  const mostrarToast = (msg, tipo = 'ok') => {
-    setToast({ msg, tipo });
-    setTimeout(() => setToast(null), 3200);
-  };
-
-  const coleccionObrasCuenta = useMemo(() => {
-    if (!currentAccount?.id) return null;
-    const safeId = String(currentAccount.id).replace(/[^a-zA-Z0-9_-]/g, '_');
-    return `works_${safeId}`;
-  }, [currentAccount]);
-
-  const cargarObraEnMemoria = (obra) => {
-    if (!obra) return;
-    hidratandoObraRef.current = true;
-    setActiveWorkId(obra.id);
-    setConfig({ ...INITIAL_CONFIG, ...(obra.config || {}) });
-    setCustomInsumoPrices(obra.customInsumoPrices || {});
-    setCustomInsumosExtra(obra.customInsumosExtra || []);
-    setCustomRecetasExtra(obra.customRecetasExtra || []);
-    setRecetaOverrides(obra.recetaOverrides || {});
-    setItemsPresupuesto(Array.isArray(obra.itemsPresupuesto) ? obra.itemsPresupuesto : []);
-    setDetalleCalculadora({ ...INITIAL_DETALLE_CALCULADORA, ...(obra.detalleCalculadora || {}) });
-    setGanttPlan(obra.ganttPlan || INITIAL_GANTT);
-    setSubrubrosPorItem(obra.subrubrosPorItem || {});
-    setTimeout(() => {
-      hidratandoObraRef.current = false;
-    }, 80);
-  };
-
-  useEffect(() => {
-    if (!auth || !db) {
-      try {
-        const savedSettings = localStorage.getItem('presu_sys_settings_v2');
-        if (savedSettings) setSystemSettings((p) => ({ ...p, ...JSON.parse(savedSettings) }));
-        const savedCatalog = localStorage.getItem('presu_master_catalog_v2');
-        if (savedCatalog) setMasterCatalog(JSON.parse(savedCatalog));
-        const savedUsers = localStorage.getItem('presu_reg_users_v2');
-        if (savedUsers) setRegisteredUsers(JSON.parse(savedUsers));
-      } catch {}
+function normalizarTexto(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
       setFbUser({ uid: 'local_preview_uid' });
       setAuthReady(true);
       return;
@@ -624,21 +595,23 @@ export default function App() {
         codigo: r.codigo,
         nombre: r.rubro,
         unidad: r.unidad || 'm²',
+        rendimientoHs: r.rendimientoHs || 0,
         precioUnitario: recetaOverrides[r.id] ?? 150,
-        rubroSugerido: r.codigo
+        rubroSugerido: r.codigo?.startsWith('SUB-REV') ? 'RUB-03' : r.codigo?.startsWith('SUB-MURO') ? 'RUB-02' : r.codigo
       })),
       ...insumos.map((i) => ({
         id: `ins-${i.id}`,
         codigo: i.codigo,
         nombre: i.nombre,
         unidad: i.unidad || 'u',
+        rendimientoHs: 0,
         precioUnitario: i.precioEfectivo ?? i.precio ?? 25,
         rubroSugerido: i.familia === 'Hormigones' ? 'RUB-01' : i.familia === 'Mampostería' ? 'RUB-02' : 'RUB-03'
       }))
     ];
-    const q = busquedaSubrubro.trim().toLowerCase();
+    const q = normalizarTexto(busquedaSubrubro);
     if (!q) return base.slice(0, 8);
-    return base.filter((x) => `${x.codigo || ''} ${x.nombre || ''}`.toLowerCase().includes(q)).slice(0, 8);
+    return base.filter((x) => normalizarTexto(`${x.codigo || ''} ${x.nombre || ''}`).includes(q));
   }, [masterCatalog.recetas, customRecetasExtra, insumosEfectivos, recetaOverrides, busquedaSubrubro]);
 
   const cantidadCalculadaMat = useMemo(() => {
@@ -986,11 +959,11 @@ export default function App() {
                   <tbody className="divide-y divide-slate-100">
                     {itemsPresupuesto
                       .filter((it) => {
-                        const q = filtroRubro.trim().toLowerCase();
+                        const q = normalizarTexto(filtroRubro);
                         if (!q) return true;
-                        const matchPadre = `${it.codigo || ''} ${it.rubro || ''}`.toLowerCase().includes(q);
+                        const matchPadre = normalizarTexto(`${it.codigo || ''} ${it.rubro || ''}`).includes(q);
                         const matchSub = (subrubrosPorItem[it.id] || []).some((sr) =>
-                          `${sr.codigo || ''} ${sr.nombre || ''}`.toLowerCase().includes(q)
+                          normalizarTexto(`${sr.codigo || ''} ${sr.nombre || ''}`).includes(q)
                         );
                         return matchPadre || matchSub;
                       })
@@ -1248,35 +1221,44 @@ export default function App() {
                 {busquedaSubrubro.trim().length > 0 && (
                   <div className="bg-white rounded-xl border border-slate-200 p-2 space-y-1">
                     <div className="text-[11px] font-semibold text-slate-500 px-2">
-                      Coincidencias inteligentes (clic para ubicar debajo del rubro correspondiente):
+                      Coincidencias inteligentes ({catalogoSugerenciasSubrubros.length}) — clic para ubicar debajo del rubro correspondiente:
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
-                      {catalogoSugerenciasSubrubros.map((sug) => (
-                        <button
-                          key={sug.id}
-                          type="button"
-                          onClick={() => {
-                            const matchPadre = itemsPresupuesto.find((it) => it.codigo === sug.rubroSugerido);
-                            if (matchPadre) setRubroDestinoId(matchPadre.id);
-                            setCalcMat((prev) => ({
-                              ...prev,
-                              unidad: sug.unidad || prev.unidad,
-                              precioUnitario: sug.precioUnitario || prev.precioUnitario
-                            }));
-                            agregarSubrubroDesdeCalculadora(sug);
-                          }}
-                          className="text-left px-3 py-2 rounded-lg hover:bg-blue-50 border border-slate-100 flex items-center justify-between text-xs"
-                        >
-                          <span className="font-medium text-slate-800 truncate">
-                            <strong className="text-blue-600 mr-1.5">{sug.codigo}</strong>
-                            {sug.nombre}
-                          </span>
-                          <span className="text-slate-500 ml-2 shrink-0">
-                            {formatMoney(sug.precioUnitario, config.moneda)}/{sug.unidad}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
+                    {catalogoSugerenciasSubrubros.length === 0 ? (
+                      <div className="px-3 py-2 text-xs text-slate-400">
+                        Sin coincidencias para "{busquedaSubrubro}".
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 max-h-60 overflow-y-auto">
+                        {catalogoSugerenciasSubrubros.map((sug) => (
+                          <button
+                            key={sug.id}
+                            type="button"
+                            onClick={() => {
+                              const matchPadre = itemsPresupuesto.find((it) => it.codigo === sug.rubroSugerido);
+                              if (matchPadre) setRubroDestinoId(matchPadre.id);
+                              setCalcMat((prev) => ({
+                                ...prev,
+                                unidad: sug.unidad || prev.unidad,
+                                precioUnitario: sug.precioUnitario || prev.precioUnitario
+                              }));
+                              agregarSubrubroDesdeCalculadora(sug);
+                            }}
+                            className="text-left px-3 py-2 rounded-lg hover:bg-blue-50 border border-slate-100 flex items-center justify-between text-xs"
+                          >
+                            <span className="font-medium text-slate-800 truncate">
+                              <strong className="text-blue-600 mr-1.5">{sug.codigo}</strong>
+                              {sug.nombre}
+                              {sug.rendimientoHs > 0 && (
+                                <span className="text-[10px] text-slate-400 ml-1.5">({sug.rendimientoHs} hs/{sug.unidad})</span>
+                              )}
+                            </span>
+                            <span className="text-slate-500 ml-2 shrink-0">
+                              {formatMoney(sug.precioUnitario, config.moneda)}/{sug.unidad}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
