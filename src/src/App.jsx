@@ -1242,26 +1242,28 @@ export default function App() {
                       className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                     />
                     <button
-                    onClick={() => {
-                      setItemsPresupuesto((prev) =>
-                        prev.map((it) => {
-                          if (rubroCalcId && it.id === rubroCalcId) {
-                            const esMuro = /mamposter|muro|revoque/i.test(it.rubro || '');
-                            return { ...it, cantidad: Math.round(esMuro ? murosNetos : losas) };
+                      type="button"
+                      onClick={() => {
+                        setItemsPresupuesto((prev) => [
+                          ...prev,
+                          {
+                            id: 'it-' + Date.now(),
+                            recetaId: rec.id,
+                            codigo: rec.codigo,
+                            rubro: rec.rubro,
+                            unidad: rec.unidad,
+                            cantidad: Number(config.superficie) || 100,
+                            precioUnitario: precioFinal,
+                            avancePct: 0
                           }
-                          if (it.codigo === 'RUB-02') return { ...it, cantidad: Math.round(murosNetos) };
-                          if (it.codigo === 'RUB-01') return { ...it, cantidad: Math.round(losas) };
-                          return it;
-                        })
-                      );
-                      setRubroCalcId(null);
-                      setVistaActiva(0);
-                      mostrarToast('Cómputos aplicados al presupuesto');
-                    }}
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
-                  >
-                    Aplicar al Presupuesto
-                  </button>
+                        ]);
+                        setVistaActiva(0);
+                        mostrarToast('Receta agregada al presupuesto');
+                      }}
+                      className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                    >
+                      Enviar al Presupuesto
+                    </button>
                   </div>
                 </div>
               );
