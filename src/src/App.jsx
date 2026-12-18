@@ -3185,10 +3185,11 @@ function PanelAdministradorView({
     const archivos = Array.from(e.target.files || []);
     if (!archivos.length) return;
 
-    const insumosMerge = [...insumosEdit];
-    const recetasMerge = [...recetasEdit];
+    let insumosMerge = [...insumosEdit];
+    let recetasMerge = [...recetasEdit];
     let matCount = 0;
     let recCount = 0;
+    let filasIgnoradas = 0;
 
     for (const file of archivos) {
       const texto = await file.text();
@@ -3200,22 +3201,38 @@ function PanelAdministradorView({
       const esRendimientos =
         nombreLower.includes('rendim') || nombreLower.includes('recet') || nombreLower.includes('rubro');
 
+      const header = filas[0].map((h) => normalizarTexto(h));
+      const tieneHeader =
+        header.some((h) => ['tipo', 'codigo', 'cod', 'nombre', 'insumo', 'rubro', 'precio', 'rendimiento'].includes(h));
+
+      const idxCodigo = header.findIndex((h) => h.includes('cod'));
+      const idxNombre = header.findIndex((h) => h.includes('nombre') || h.includes('insumo') || h.includes('rubro') || h.includes('descrip'));
+      const idxUnidad = header.findIndex((h) => h.includes('unid') || h === 'u');
+      const idxPrecio = header.findIndex((h) => h.includes('precio') || h.includes('costo') || h.includes('usd') || h.includes('valor'));
+      const idxRend = header.findIndex((h) => h.includes('rend') || h.includes('hs'));
+      const idxFamilia = header.findIndex((h) => h.includes('fam') || h.includes('categ'));
+
       filas.forEach((cols, idx) => {
+        if (idx === 0 && tieneHeader) return;
         const c0 = (cols[0] || '').toUpperCase();
-        if (idx === 0 && (c0 === 'TIPO' || c0 === 'CODIGO' || c0 === 'COD')) return;
 
         if (esMateriales || c0 === 'INSUMO' || c0 === 'MAT' || c0 === 'MO') {
           const offset = c0 === 'INSUMO' || c0 === 'MAT' || c0 === 'MO' ? 1 : 0;
-          const codigo = cols[offset] || `MAT-${insumosMerge.length + 1}`;
-          const nombre = cols[offset + 1] || '';
-          const unidad = cols[offset + 2] || 'u';
-          const precioRaw = cols[offset + 3] ?? '0';
+          const codigo = (idxCodigo >= 0 ? cols[idxCodigo] : cols[offset]) || `MAT-${insumosMerge.length + 1}`;
+          const nombre = (idxNombre >= 0 ? cols[idxNombre] : cols[offset + 1]) || '';
+          const unidad = (idxUnidad >= 0 ? cols[idxUnidad] : cols[offset + 2]) || 'u';
+          const familia = (idxFamilia >= 0 ? cols[idxFamilia] : c0 === 'MO' ? 'Mano de Obra' : 'Materiales') || 'Materiales';
+          const precioRaw = (idxPrecio >= 0 ? cols[idxPrecio] : cols[offset + 3]) ?? '0';
           const precio = Number(String(precioRaw).replace(/[^0-9,.-]/g, '').replace(',', '.')) || 0;
-          if (!nombre) return;
+
+          if (!nombre) {
+            filasIgnoradas += 1;
+            return;
+          }
           insumosMerge.push({
             id: `ins-csv-${Date.now()}-${matCount}`,
             codigo,
-            familia: c0 === 'MO' ? 'Mano de Obra' : 'Materiales',
+            familia,
             nombre,
             unidad,
             precio,
@@ -3226,12 +3243,16 @@ function PanelAdministradorView({
           matCount += 1;
         } else if (esRendimientos || c0 === 'RECETA' || c0 === 'RUBRO' || c0 === 'SUBRUBRO') {
           const offset = c0 === 'RECETA' || c0 === 'RUBRO' || c0 === 'SUBRUBRO' ? 1 : 0;
-          const codigo = cols[offset] || `RUB-${recetasMerge.length + 1}`;
-          const rubro = cols[offset + 1] || '';
-          const unidad = cols[offset + 2] || 'm²';
-          const rendRaw = cols[offset + 3] ?? '0';
+          const codigo = (idxCodigo >= 0 ? cols[idxCodigo] : cols[offset]) || `RUB-${recetasMerge.length + 1}`;
+          const rubro = (idxNombre >= 0 ? cols[idxNombre] : cols[offset + 1]) || '';
+          const unidad = (idxUnidad >= 0 ? cols[idxUnidad] : cols[offset + 2]) || 'm²';
+          const rendRaw = (idxRend >= 0 ? cols[idxRend] : cols[offset + 3]) ?? '0';
           const rendimientoHs = Number(String(rendRaw).replace(/[^0-9,.-]/g, '').replace(',', '.')) || 0;
-          if (!rubro) return;
+
+          if (!rubro) {
+            filasIgnoradas += 1;
+            return;
+          }
           recetasMerge.push({
             id: `rec-csv-${Date.now()}-${recCount}`,
             codigo,
@@ -3242,6 +3263,8 @@ function PanelAdministradorView({
             insumos: []
           });
           recCount += 1;
+        } else {
+          filasIgnoradas += 1;
         }
       });
     }
@@ -3249,11 +3272,21 @@ function PanelAdministradorView({
     setInsumosEdit(insumosMerge);
     setRecetasEdit(recetasMerge);
     await onSaveMasterCatalog({ insumos: insumosMerge, recetas: recetasMerge });
-    setCsvResumen(`Importados ${matCount} materiales y ${recCount} rendimientos/rubros a la nube.`);
+    setCsvResumen(
+      `Importados ${matCount} materiales y ${recCount} rendimientos/rubros a la nube` +
+        (filasIgnoradas ? ` (${filasIgnoradas} filas sin nombre/encabezado omitidas).` : '.')
+    );
     e.target.value = '';
   };
 
-  const importarTextoPegadoPresuObra = async () => {
+  const limpiarCatalogoEdit = async () => {
+    setInsumosEdit([]);
+    setRecetasEdit([]);
+    await onSaveMasterCatalog({ insumos: [], recetas: [] });
+    setCsvResumen('Catálogo maestro vaciado en la nube. Ya podés subir tus CSV limpios.');
+  };
+
+
     const lineas = textoPegadoExcel
       .split(/\r?\n/)
       .map((l) => l.trim())
