@@ -1,58 +1,65 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import {
-getAuth,
-signInAnonymously,
-signInWithCustomToken,
-onAuthStateChanged
+  getAuth,
+  signInAnonymously,
+  signInWithCustomToken,
+  onAuthStateChanged
 } from 'firebase/auth';
 import {
-getFirestore,
-doc,
-setDoc,
-deleteDoc,
-collection,
-onSnapshot
+  getFirestore,
+  doc,
+  setDoc,
+  deleteDoc,
+  collection,
+  onSnapshot
 } from 'firebase/firestore';
 import {
-Calculator,
-Building2,
-Package,
-Layers,
-CalendarRange,
-ShieldCheck,
-Plus,
-Trash2,
-Copy,
-FolderOpen,
-Cloud,
-CheckCircle2,
-AlertTriangle,
-LogOut,
-FileText,
-BookOpen,
-ChevronLeft,
-ChevronRight,
-X,
-Lock,
-UserCheck,
-Search,
-Printer,
-SlidersHorizontal,
-Download,
-RotateCcw
+  Calculator,
+  Building2,
+  Package,
+  Layers,
+  CalendarRange,
+  ShieldCheck,
+  Plus,
+  Trash2,
+  Copy,
+  FolderOpen,
+  Cloud,
+  CheckCircle2,
+  AlertTriangle,
+  LogOut,
+  FileText,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Lock,
+  UserCheck,
+  Search,
+  Printer,
+  SlidersHorizontal,
+  Download,
+  RotateCcw
 } from 'lucide-react';
 
 // ============================================================================
 // INICIALIZACIÓN SEGURA DE FIREBASE
 // ============================================================================
+let viteEnv = {};
+try {
+  viteEnv = import.meta.env || {};
+} catch {
+  viteEnv = {};
+}
+
 const ENV_FIREBASE_CONFIG = {
-apiKey: import.meta.env?.VITE_FIREBASE_API_KEY || '',
-authDomain: import.meta.env?.VITE_FIREBASE_AUTH_DOMAIN || '',
-projectId: import.meta.env?.VITE_FIREBASE_PROJECT_ID || '',
-storageBucket: import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET || '',
-messagingSenderId: import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
-appId: import.meta.env?.VITE_FIREBASE_APP_ID || ''
+  apiKey: viteEnv.VITE_FIREBASE_API_KEY || '',
+  authDomain: viteEnv.VITE_FIREBASE_AUTH_DOMAIN || '',
+  projectId: viteEnv.VITE_FIREBASE_PROJECT_ID || '',
+  storageBucket: viteEnv.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: viteEnv.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+  appId: viteEnv.VITE_FIREBASE_APP_ID || ''
 };
 
 let firebaseApp = null;
@@ -60,22 +67,22 @@ let auth = null;
 let db = null;
 
 try {
-const firebaseConfig =
-typeof __firebase_config !== 'undefined' && __firebase_config
-? JSON.parse(__firebase_config)
-: ENV_FIREBASE_CONFIG;
+  const firebaseConfig =
+    typeof __firebase_config !== 'undefined' && __firebase_config
+      ? JSON.parse(__firebase_config)
+      : ENV_FIREBASE_CONFIG;
 
-if (firebaseConfig && firebaseConfig.apiKey) {
-firebaseApp = initializeApp(firebaseConfig);
-auth = getAuth(firebaseApp);
-db = getFirestore(firebaseApp);
-}
+  if (firebaseConfig && firebaseConfig.apiKey) {
+    firebaseApp = initializeApp(firebaseConfig);
+    auth = getAuth(firebaseApp);
+    db = getFirestore(firebaseApp);
+  }
 } catch (err) {
-console.warn('Firebase en modo local:', err);
+  console.warn('Firebase en modo local:', err);
 }
 
 const appId =
-typeof __app_id !== 'undefined' && __app_id ? __app_id : 'presupuestador-de-obra';
+  typeof __app_id !== 'undefined' && __app_id ? __app_id : 'presupuestador-de-obra';
 
 const HOY_ISO = new Date().toISOString().slice(0, 10);
 
@@ -83,3965 +90,3939 @@ const HOY_ISO = new Date().toISOString().slice(0, 10);
 // RUBROS PRINCIPALES BASE Y CATÁLOGO INICIAL
 // ============================================================================
 const RUBROS_PRINCIPALES_BASE = [
-{ codigo: '01', nombre: '01. Implantación y Movimiento de Suelos' },
-{ codigo: '02', nombre: '02. Cimentaciones y Estructura HºAº' },
-{ codigo: '03', nombre: '03. Mampostería y Cerramientos' },
-{ codigo: '04', nombre: '04. Impermeabilizaciones y Aislaciones' },
-{ codigo: '05', nombre: '05. Revoques' },
-{ codigo: '06', nombre: '06. Contrapisos y Carpetas' },
-{ codigo: '07', nombre: '07. Pisos y Revestimientos' },
-{ codigo: '08', nombre: '08. Cielorrasos' },
-{ codigo: '09', nombre: '09. Carpinterías y Aberturas' },
-{ codigo: '10', nombre: '10. Instalación Sanitaria' },
-{ codigo: '11', nombre: '11. Instalación Eléctrica' },
-{ codigo: '12', nombre: '12. Pintura' },
-{ codigo: '13', nombre: '13. Equipamiento y Exteriores' }
+  { codigo: '01', nombre: '01. Implantación y Movimiento de Suelos' },
+  { codigo: '02', nombre: '02. Cimentaciones y Estructura HºAº' },
+  { codigo: '03', nombre: '03. Mampostería y Cerramientos' },
+  { codigo: '04', nombre: '04. Impermeabilizaciones y Aislaciones' },
+  { codigo: '05', nombre: '05. Revoques' },
+  { codigo: '06', nombre: '06. Contrapisos y Carpetas' },
+  { codigo: '07', nombre: '07. Pisos y Revestimientos' },
+  { codigo: '08', nombre: '08. Cielorrasos' },
+  { codigo: '09', nombre: '09. Carpinterías y Aberturas' },
+  { codigo: '10', nombre: '10. Instalación Sanitaria' },
+  { codigo: '11', nombre: '11. Instalación Eléctrica' },
+  { codigo: '12', nombre: '12. Pintura' },
+  { codigo: '13', nombre: '13. Equipamiento y Exteriores' }
 ];
 
 const INITIAL_CONFIG = {
-codigo: 581,
-proyecto: 'VIVIENDA UNIFAMILIAR — ESTUDIO',
-comitente: 'Cliente Particular',
-domicilio: '',
-telefono: '',
-correo: '',
-tipoObra: 'CONTRATO', // 'CONTRATO' | 'ADMINISTRACION'
-rendimientoMoPct: 100,
-desperdicioMatPct: 5,
-llssPct: 71.8, // % Leyes Sociales sobre monto imponible (Mano de Obra)
-ubicacion: 'MONTEVIDEO / BUENOS AIRES',
-superficie: 120,
-moneda: 'USD', // 'USD' | 'URU' | 'ARS' | 'UI'
-tipoCambio: 1,
-ivaPct: 22,
-gastosGeneralesPct: 0,
-beneficioPct: 15,
-vigenciaDias: 60
+  codigo: 581,
+  proyecto: 'VIVIENDA UNIFAMILIAR — ESTUDIO',
+  comitente: 'Cliente Particular',
+  domicilio: '',
+  telefono: '',
+  correo: '',
+  tipoObra: 'CONTRATO', // 'CONTRATO' | 'ADMINISTRACION'
+  rendimientoMoPct: 100,
+  desperdicioMatPct: 5,
+  llssPct: 71.8, // % Leyes Sociales sobre monto imponible (Mano de Obra)
+  ubicacion: 'MONTEVIDEO / BUENOS AIRES',
+  superficie: 120,
+  moneda: 'USD', // 'USD' | 'URU' | 'ARS' | 'UI'
+  tipoCambio: 1,
+  ivaPct: 22,
+  gastosGeneralesPct: 0,
+  beneficioPct: 15,
+  vigenciaDias: 60
 };
 
 const INITIAL_INSUMOS = [
-{ id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 50kg', unidad: 'bolsa', precio: 11.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-2', codigo: 'MAT-02', familia: 'Hormigones', nombre: 'Hormigón Elaborado H21', unidad: 'm³', precio: 138, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-3', codigo: 'MAT-03', familia: 'Aceros', nombre: 'Hierro ADN 420 Ø12mm', unidad: 'barra', precio: 19.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-4', codigo: 'MAT-04', familia: 'Mampostería', nombre: 'Ladrillo Cerámico Hueco 18x18x33', unidad: 'u', precio: 0.72, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-5', codigo: 'MAT-05', familia: 'Terminaciones', nombre: 'Porcelanato 60x60 Primera Calidad', unidad: 'm²', precio: 24.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-6', codigo: 'MO-01', familia: 'Mano de Obra', nombre: 'Oficial Albañil / Encofrador', unidad: 'hs', precio: 14.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Ayudante / Peón de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-8', codigo: 'MAT-06', familia: 'Mampostería', nombre: 'Ladrillo Común Macizo', unidad: 'u', precio: 0.45, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-9', codigo: 'MAT-07', familia: 'Mampostería', nombre: 'Bloque Hormigón 20x20x40', unidad: 'u', precio: 1.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-10', codigo: 'MAT-08', familia: 'Áridos', nombre: 'Arena Fina / Gruesa', unidad: 'm³', precio: 32.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-11', codigo: 'MAT-09', familia: 'Aislaciones', nombre: 'Hidrófugo / Membrana Líquida', unidad: 'm²', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-12', codigo: 'MAT-10', familia: 'Revoques', nombre: 'Cal Hidratada x 25kg', unidad: 'bolsa', precio: 6.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-13', codigo: 'MAT-11', familia: 'Pintura', nombre: 'Pintura Látex Interior x 20L', unidad: 'balde', precio: 64.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-14', codigo: 'MAT-12', familia: 'Instalaciones', nombre: 'Cañería Termofusión Ø25mm', unidad: 'ml', precio: 3.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-{ id: 'ins-15', codigo: 'MO-03', familia: 'Mano de Obra', nombre: 'Oficial Electricista / Sanitario', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
+  { id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 50kg', unidad: 'bolsa', precio: 11.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-2', codigo: 'MAT-02', familia: 'Hormigones', nombre: 'Hormigón Elaborado H21', unidad: 'm³', precio: 138, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-3', codigo: 'MAT-03', familia: 'Aceros', nombre: 'Hierro ADN 420 Ø12mm', unidad: 'barra', precio: 19.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-4', codigo: 'MAT-04', familia: 'Mampostería', nombre: 'Ladrillo Cerámico Hueco 18x18x33', unidad: 'u', precio: 0.72, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-5', codigo: 'MAT-05', familia: 'Terminaciones', nombre: 'Porcelanato 60x60 Primera Calidad', unidad: 'm²', precio: 24.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-6', codigo: 'MO-01', familia: 'Mano de Obra', nombre: 'Oficial Albañil / Encofrador', unidad: 'hs', precio: 14.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Ayudante / Peón de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-8', codigo: 'MAT-06', familia: 'Mampostería', nombre: 'Ladrillo Común Macizo', unidad: 'u', precio: 0.45, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-9', codigo: 'MAT-07', familia: 'Mampostería', nombre: 'Bloque Hormigón 20x20x40', unidad: 'u', precio: 1.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-10', codigo: 'MAT-08', familia: 'Áridos', nombre: 'Arena Fina / Gruesa', unidad: 'm³', precio: 32.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-11', codigo: 'MAT-09', familia: 'Aislaciones', nombre: 'Hidrófugo / Membrana Líquida', unidad: 'm²', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-12', codigo: 'MAT-10', familia: 'Revoques', nombre: 'Cal Hidratada x 25kg', unidad: 'bolsa', precio: 6.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-13', codigo: 'MAT-11', familia: 'Pintura', nombre: 'Pintura Látex Interior x 20L', unidad: 'balde', precio: 64.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-14', codigo: 'MAT-12', familia: 'Instalaciones', nombre: 'Cañería Termofusión Ø25mm', unidad: 'ml', precio: 3.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-15', codigo: 'MO-03', familia: 'Mano de Obra', nombre: 'Oficial Electricista / Sanitario', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
 ];
 
 const INITIAL_RECETAS = [
-{
-id: 'rec-1',
-codigo: 'EST-01',
-rubroPadre: '02. Cimentaciones y Estructura HºAº',
-rubro: 'Platea de fundación HºAº esp. 15cm',
-unidad: 'm²',
-rendimientoHs: 1.2,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-2', cantidad: 0.16 },
-{ insumoId: 'ins-3', cantidad: 0.45 },
-{ insumoId: 'ins-6', cantidad: 0.7 },
-{ insumoId: 'ins-7', cantidad: 0.5 }
-]
-},
-{
-id: 'rec-2',
-codigo: 'EST-02',
-rubroPadre: '02. Cimentaciones y Estructura HºAº',
-rubro: 'Patines y vigas de fundación HºAº',
-unidad: 'm³',
-rendimientoHs: 6.5,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-2', cantidad: 1.05 },
-{ insumoId: 'ins-3', cantidad: 7.5 },
-{ insumoId: 'ins-6', cantidad: 3.5 },
-{ insumoId: 'ins-7', cantidad: 3.0 }
-]
-},
-{
-id: 'rec-3',
-codigo: 'MAMP-01',
-rubroPadre: '03. Mampostería y Cerramientos',
-rubro: 'Muro exterior ladrillo cerámico hueco 18 cm',
-unidad: 'm²',
-rendimientoHs: 1.8,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-4', cantidad: 16 },
-{ insumoId: 'ins-1', cantidad: 0.22 },
-{ insumoId: 'ins-10', cantidad: 0.03 },
-{ insumoId: 'ins-6', cantidad: 1.0 },
-{ insumoId: 'ins-7', cantidad: 0.8 }
-]
-},
-{
-id: 'rec-4',
-codigo: 'MAMP-02',
-rubroPadre: '03. Mampostería y Cerramientos',
-rubro: 'Muro interior tabique cerámico 12 cm',
-unidad: 'm²',
-rendimientoHs: 1.45,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-4', cantidad: 15 },
-{ insumoId: 'ins-1', cantidad: 0.18 },
-{ insumoId: 'ins-6', cantidad: 0.8 },
-{ insumoId: 'ins-7', cantidad: 0.65 }
-]
-},
-{
-id: 'rec-5',
-codigo: 'MAMP-03',
-rubroPadre: '03. Mampostería y Cerramientos',
-rubro: 'Muro bloque de hormigón vibrado 20x20x40',
-unidad: 'm²',
-rendimientoHs: 2.1,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-9', cantidad: 12.5 },
-{ insumoId: 'ins-1', cantidad: 0.25 },
-{ insumoId: 'ins-10', cantidad: 0.035 },
-{ insumoId: 'ins-6', cantidad: 1.2 },
-{ insumoId: 'ins-7', cantidad: 0.9 }
-]
-},
-{
-id: 'rec-6',
-codigo: 'REV-01',
-rubroPadre: '05. Revoques',
-rubro: 'Revoque exterior 3 capas (hidrófugo, grueso y fino)',
-unidad: 'm²',
-rendimientoHs: 1.5,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-10', cantidad: 0.04 },
-{ insumoId: 'ins-12', cantidad: 0.25 },
-{ insumoId: 'ins-1', cantidad: 0.18 },
-{ insumoId: 'ins-11', cantidad: 1.0 },
-{ insumoId: 'ins-6', cantidad: 0.9 },
-{ insumoId: 'ins-7', cantidad: 0.6 }
-]
-},
-{
-id: 'rec-7',
-codigo: 'REV-02',
-rubroPadre: '05. Revoques',
-rubro: 'Revoque interior grueso y fino a la cal',
-unidad: 'm²',
-rendimientoHs: 1.15,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-10', cantidad: 0.03 },
-{ insumoId: 'ins-12', cantidad: 0.22 },
-{ insumoId: 'ins-1', cantidad: 0.1 },
-{ insumoId: 'ins-6', cantidad: 0.7 },
-{ insumoId: 'ins-7', cantidad: 0.45 }
-]
-},
-{
-id: 'rec-8',
-codigo: 'PIS-01',
-rubroPadre: '07. Pisos y Revestimientos',
-rubro: 'Colocación de piso porcelanato 60x60 incl. adhesivo',
-unidad: 'm²',
-rendimientoHs: 1.2,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-5', cantidad: 1.08 },
-{ insumoId: 'ins-1', cantidad: 0.2 },
-{ insumoId: 'ins-6', cantidad: 0.75 },
-{ insumoId: 'ins-7', cantidad: 0.45 }
-]
-},
-{
-id: 'rec-9',
-codigo: 'SAN-01',
-rubroPadre: '10. Instalación Sanitaria',
-rubro: 'Tendido cañería agua fría y caliente termofusión',
-unidad: 'ml',
-rendimientoHs: 0.75,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-14', cantidad: 1.1 },
-{ insumoId: 'ins-15', cantidad: 0.5 },
-{ insumoId: 'ins-7', cantidad: 0.25 }
-]
-},
-{
-id: 'rec-10',
-codigo: 'PINT-01',
-rubroPadre: '12. Pintura',
-rubro: 'Pintura látex interior en muros y cielorrasos (2 manos)',
-unidad: 'm²',
-rendimientoHs: 0.45,
-scope: 'GLOBAL',
-insumos: [
-{ insumoId: 'ins-13', cantidad: 0.018 },
-{ insumoId: 'ins-6', cantidad: 0.3 },
-{ insumoId: 'ins-7', cantidad: 0.15 }
-]
-}
+  {
+    id: 'rec-1',
+    codigo: 'EST-01',
+    rubroPadre: '02. Cimentaciones y Estructura HºAº',
+    rubro: 'Platea de fundación HºAº esp. 15cm',
+    unidad: 'm²',
+    rendimientoHs: 1.2,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-2', cantidad: 0.16 },
+      { insumoId: 'ins-3', cantidad: 0.45 },
+      { insumoId: 'ins-6', cantidad: 0.7 },
+      { insumoId: 'ins-7', cantidad: 0.5 }
+    ]
+  },
+  {
+    id: 'rec-2',
+    codigo: 'EST-02',
+    rubroPadre: '02. Cimentaciones y Estructura HºAº',
+    rubro: 'Patines y vigas de fundación HºAº',
+    unidad: 'm³',
+    rendimientoHs: 6.5,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-2', cantidad: 1.05 },
+      { insumoId: 'ins-3', cantidad: 7.5 },
+      { insumoId: 'ins-6', cantidad: 3.5 },
+      { insumoId: 'ins-7', cantidad: 3.0 }
+    ]
+  },
+  {
+    id: 'rec-3',
+    codigo: 'MAMP-01',
+    rubroPadre: '03. Mampostería y Cerramientos',
+    rubro: 'Muro exterior ladrillo cerámico hueco 18 cm',
+    unidad: 'm²',
+    rendimientoHs: 1.8,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-4', cantidad: 16 },
+      { insumoId: 'ins-1', cantidad: 0.22 },
+      { insumoId: 'ins-10', cantidad: 0.03 },
+      { insumoId: 'ins-6', cantidad: 1.0 },
+      { insumoId: 'ins-7', cantidad: 0.8 }
+    ]
+  },
+  {
+    id: 'rec-4',
+    codigo: 'MAMP-02',
+    rubroPadre: '03. Mampostería y Cerramientos',
+    rubro: 'Muro interior tabique cerámico 12 cm',
+    unidad: 'm²',
+    rendimientoHs: 1.45,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-4', cantidad: 15 },
+      { insumoId: 'ins-1', cantidad: 0.18 },
+      { insumoId: 'ins-6', cantidad: 0.8 },
+      { insumoId: 'ins-7', cantidad: 0.65 }
+    ]
+  },
+  {
+    id: 'rec-5',
+    codigo: 'MAMP-03',
+    rubroPadre: '03. Mampostería y Cerramientos',
+    rubro: 'Muro bloque de hormigón vibrado 20x20x40',
+    unidad: 'm²',
+    rendimientoHs: 2.1,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-9', cantidad: 12.5 },
+      { insumoId: 'ins-1', cantidad: 0.25 },
+      { insumoId: 'ins-10', cantidad: 0.035 },
+      { insumoId: 'ins-6', cantidad: 1.2 },
+      { insumoId: 'ins-7', cantidad: 0.9 }
+    ]
+  },
+  {
+    id: 'rec-6',
+    codigo: 'REV-01',
+    rubroPadre: '05. Revoques',
+    rubro: 'Revoque exterior 3 capas (hidrófugo, grueso y fino)',
+    unidad: 'm²',
+    rendimientoHs: 1.5,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-10', cantidad: 0.04 },
+      { insumoId: 'ins-12', cantidad: 0.25 },
+      { insumoId: 'ins-1', cantidad: 0.18 },
+      { insumoId: 'ins-11', cantidad: 1.0 },
+      { insumoId: 'ins-6', cantidad: 0.9 },
+      { insumoId: 'ins-7', cantidad: 0.6 }
+    ]
+  },
+  {
+    id: 'rec-7',
+    codigo: 'REV-02',
+    rubroPadre: '05. Revoques',
+    rubro: 'Revoque interior grueso y fino a la cal',
+    unidad: 'm²',
+    rendimientoHs: 1.15,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-10', cantidad: 0.03 },
+      { insumoId: 'ins-12', cantidad: 0.22 },
+      { insumoId: 'ins-1', cantidad: 0.1 },
+      { insumoId: 'ins-6', cantidad: 0.7 },
+      { insumoId: 'ins-7', cantidad: 0.45 }
+    ]
+  },
+  {
+    id: 'rec-8',
+    codigo: 'PIS-01',
+    rubroPadre: '07. Pisos y Revestimientos',
+    rubro: 'Colocación de piso porcelanato 60x60 incl. adhesivo',
+    unidad: 'm²',
+    rendimientoHs: 1.2,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-5', cantidad: 1.08 },
+      { insumoId: 'ins-1', cantidad: 0.2 },
+      { insumoId: 'ins-6', cantidad: 0.75 },
+      { insumoId: 'ins-7', cantidad: 0.45 }
+    ]
+  },
+  {
+    id: 'rec-9',
+    codigo: 'SAN-01',
+    rubroPadre: '10. Instalación Sanitaria',
+    rubro: 'Tendido cañería agua fría y caliente termofusión',
+    unidad: 'ml',
+    rendimientoHs: 0.75,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-14', cantidad: 1.1 },
+      { insumoId: 'ins-15', cantidad: 0.5 },
+      { insumoId: 'ins-7', cantidad: 0.25 }
+    ]
+  },
+  {
+    id: 'rec-10',
+    codigo: 'PINT-01',
+    rubroPadre: '12. Pintura',
+    rubro: 'Pintura látex interior en muros y cielorrasos (2 manos)',
+    unidad: 'm²',
+    rendimientoHs: 0.45,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-13', cantidad: 0.018 },
+      { insumoId: 'ins-6', cantidad: 0.3 },
+      { insumoId: 'ins-7', cantidad: 0.15 }
+    ]
+  }
 ];
 
 const INITIAL_SETTINGS = {
-brandName: 'Estudio Presupuestador Pro',
-trialDays: 30,
-claveMaestra: 'admin123',
-paywallEnabled: false,
-updatedAt: HOY_ISO
+  brandName: 'Estudio Presupuestador Pro',
+  trialDays: 30,
+  claveMaestra: 'admin123',
+  paywallEnabled: false,
+  updatedAt: HOY_ISO
 };
 
 const MANUAL_PLACAS = [
-{ titulo: '1. Pestaña Obra', texto: 'Configurá datos del cliente, moneda (USD, $ URU, $ ARG), Tipo de Obra (Contrato o Administración), Beneficio, Desperdicio, Rendimiento MO y % de Leyes Sociales (LLSS).' },
-{ titulo: '2. Buscador Inteligente de Sub-rubros', texto: 'En Presupuesto buscá cualquier sub-rubro: verás su unidad, cantidad, precio unitario (con desperdicio y beneficio aplicados) y subtotal antes de agregarlo.' },
-{ titulo: '3. Calculadora Independiente (+ref)', texto: 'Abrí la calculadora para cargar múltiples referencias (patines, vigas, muros) con Largo, Ancho y Alto según la unidad. Al Guardar, suma todo y ubica el sub-rubro bajo su Rubro.' },
-{ titulo: '4. Carga de Sub-rubro Nuevo', texto: 'Si un sub-rubro no existe, crealo indicando si cargás rendimientos por unidad (m²) o por el total del rubro: el sistema convierte ambos valores automáticamente y lo envía a aprobación Admin.' },
-{ titulo: '5. Cierre con LLSS e IVA', texto: 'Solo aparecen los rubros que tienen sub-rubros cargados. Al pie se calcula Subtotales, LLSS sobre Mano de Obra, IVA según Administración o Contrato, y el Costo Total de la Obra.' }
+  { titulo: '1. Pestaña Obra', texto: 'Configurá datos del cliente, moneda (USD, $ URU, $ ARG), Tipo de Obra (Contrato o Administración), Beneficio, Desperdicio, Rendimiento MO y % de Leyes Sociales (LLSS).' },
+  { titulo: '2. Buscador Inteligente de Sub-rubros', texto: 'En Presupuesto buscá cualquier sub-rubro: verás su unidad, cantidad, precio unitario (con desperdicio y beneficio aplicados) y subtotal antes de agregarlo.' },
+  { titulo: '3. Calculadora Independiente (+ref)', texto: 'Abrí la calculadora para cargar múltiples referencias (patines, vigas, muros) con Largo, Ancho y Alto según la unidad. Al Guardar, suma todo y ubica el sub-rubro bajo su Rubro.' },
+  { titulo: '4. Carga de Sub-rubro Nuevo', texto: 'Si un sub-rubro no existe, crealo indicando si cargás rendimientos por unidad (m²) o por el total del rubro: el sistema convierte ambos valores automáticamente y lo envía a aprobación Admin.' },
+  { titulo: '5. Cierre con LLSS e IVA', texto: 'Solo aparecen los rubros que tienen sub-rubros cargados. Al pie se calcula Subtotales, LLSS sobre Mano de Obra, IVA según Administración o Contrato, y el Costo Total de la Obra.' }
 ];
 
 // ============================================================================
-// UTILIDADES
+// FUNCIONES AUXILIARES
 // ============================================================================
 function hashClaveSimple(str) {
-let h = 0;
-const s = String(str || '');
-for (let i = 0; i < s.length; i++) {
-h = (h << 5) - h + s.charCodeAt(i);
-h |= 0;
-}
-return h_${Math.abs(h)};
+  let h = 0;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h = (h << 5) - h + s.charCodeAt(i);
+    h |= 0;
+  }
+  return `h_${Math.abs(h)}`;
 }
 
 function formatMoney(val, moneda = 'USD', decimals = 0) {
-const num = Number(val) || 0;
-const symbol =
-moneda === 'URU'
-? '$ URU'
-: moneda === 'ARS'
-? '$ ARG'
-: moneda === 'UI'
-? 'UI'
-: 'US$';
-return ${symbol} ${num.toLocaleString('es-UY', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })};
+  const num = Number(val) || 0;
+  const symbol =
+    moneda === 'URU'
+      ? '$ URU'
+      : moneda === 'ARS'
+      ? '$ ARG'
+      : moneda === 'UI'
+      ? 'UI'
+      : 'US$';
+  return `${symbol} ${num.toLocaleString('es-UY', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 }
 
 function normalizarTexto(str) {
-return String(str || '')
-.normalize('NFD')
-.replace(/[\u0300-\u036f]/g, '')
-.toLowerCase()
-.trim();
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 function tipoDimensionUnidad(unidad) {
-const u = normalizarTexto(unidad || 'm²');
-if (u === 'm3' || u === 'm³' || u.includes('m3') || u.includes('m³')) return 'M3';
-if (u === 'm2' || u === 'm²' || u.includes('m2') || u.includes('m²')) return 'M2';
-if (u === 'ml' || u === 'm' || u.startsWith('metro')) return 'ML';
-return 'U';
+  const u = normalizarTexto(unidad || 'm²');
+  if (u === 'm3' || u === 'm³' || u.includes('m3') || u.includes('m³')) return 'M3';
+  if (u === 'm2' || u === 'm²' || u.includes('m2') || u.includes('m²')) return 'M2';
+  if (u === 'ml' || u === 'm' || u.startsWith('metro')) return 'ML';
+  return 'U';
 }
 
 function calcularMetrajeReferencia(fila, unidad) {
-const tipo = tipoDimensionUnidad(unidad);
-const cant = Number(fila.veces ?? 1) || 1;
-const largo = Number(fila.largo) || 0;
-const ancho = Number(fila.ancho) || 0;
-const alto = Number(fila.alto) || 0;
+  const tipo = tipoDimensionUnidad(unidad);
+  const cant = Number(fila.veces ?? 1) || 1;
+  const largo = Number(fila.largo) || 0;
+  const ancho = Number(fila.ancho) || 0;
+  const alto = Number(fila.alto) || 0;
 
-if (tipo === 'M3') return Number((cant * largo * ancho * alto).toFixed(2));
-if (tipo === 'M2') return Number((cant * largo * ancho).toFixed(2));
-if (tipo === 'ML') return Number((cant * largo).toFixed(2));
-return Number(cant.toFixed(2));
+  if (tipo === 'M3') return Number((cant * largo * ancho * alto).toFixed(2));
+  if (tipo === 'M2') return Number((cant * largo * ancho).toFixed(2));
+  if (tipo === 'ML') return Number((cant * largo).toFixed(2));
+  return Number(cant.toFixed(2));
 }
 
 function inferirRubroPadre(receta) {
-if (receta?.rubroPadre && String(receta.rubroPadre).trim()) {
-return String(receta.rubroPadre).trim();
-}
-const txt = normalizarTexto(${receta?.codigo || ''} ${receta?.rubro || ''});
-if (txt.includes('excav') || txt.includes('suelo') || txt.includes('implant') || txt.includes('limpieza'))
-return '01. Implantación y Movimiento de Suelos';
-if (txt.includes('platea') || txt.includes('patin') || txt.includes('viga') || txt.includes('pilar') || txt.includes('losa') || txt.includes('hormigon') || txt.includes('est-'))
-return '02. Cimentaciones y Estructura HºAº';
-if (txt.includes('muro') || txt.includes('tabique') || txt.includes('ladrillo') || txt.includes('bloque') || txt.includes('mamp'))
-return '03. Mampostería y Cerramientos';
-if (txt.includes('impermeab') || txt.includes('aisla') || txt.includes('membrana') || txt.includes('hidrof'))
-return '04. Impermeabilizaciones y Aislaciones';
-if (txt.includes('revoq') || txt.includes('azotado') || txt.includes('rev-'))
-return '05. Revoques';
-if (txt.includes('contrapiso') || txt.includes('carpeta'))
-return '06. Contrapisos y Carpetas';
-if (txt.includes('piso') || txt.includes('porcelanato') || txt.includes('ceram') || txt.includes('revest') || txt.includes('zocalo'))
-return '07. Pisos y Revestimientos';
-if (txt.includes('cielorraso') || txt.includes('yeso'))
-return '08. Cielorrasos';
-if (txt.includes('abertura') || txt.includes('puerta') || txt.includes('ventana') || txt.includes('carpint'))
-return '09. Carpinterías y Aberturas';
-if (txt.includes('sanit') || txt.includes('agua') || txt.includes('desague') || txt.includes('termofus'))
-return '10. Instalación Sanitaria';
-if (txt.includes('electr') || txt.includes('tablero') || txt.includes('cable'))
-return '11. Instalación Eléctrica';
-if (txt.includes('pint'))
-return '12. Pintura';
-return '13. Equipamiento y Exteriores';
+  if (receta?.rubroPadre && String(receta.rubroPadre).trim()) {
+    return String(receta.rubroPadre).trim();
+  }
+  const txt = normalizarTexto(`${receta?.codigo || ''} ${receta?.rubro || ''}`);
+  if (txt.includes('excav') || txt.includes('suelo') || txt.includes('implant') || txt.includes('limpieza'))
+    return '01. Implantación y Movimiento de Suelos';
+  if (txt.includes('platea') || txt.includes('patin') || txt.includes('viga') || txt.includes('pilar') || txt.includes('losa') || txt.includes('hormigon') || txt.includes('est-'))
+    return '02. Cimentaciones y Estructura HºAº';
+  if (txt.includes('muro') || txt.includes('tabique') || txt.includes('ladrillo') || txt.includes('bloque') || txt.includes('mamp'))
+    return '03. Mampostería y Cerramientos';
+  if (txt.includes('impermeab') || txt.includes('aisla') || txt.includes('membrana') || txt.includes('hidrof'))
+    return '04. Impermeabilizaciones y Aislaciones';
+  if (txt.includes('revoq') || txt.includes('azotado') || txt.includes('rev-'))
+    return '05. Revoques';
+  if (txt.includes('contrapiso') || txt.includes('carpeta'))
+    return '06. Contrapisos y Carpetas';
+  if (txt.includes('piso') || txt.includes('porcelanato') || txt.includes('ceram') || txt.includes('revest') || txt.includes('zocalo'))
+    return '07. Pisos y Revestimientos';
+  if (txt.includes('cielorraso') || txt.includes('yeso'))
+    return '08. Cielorrasos';
+  if (txt.includes('abertura') || txt.includes('puerta') || txt.includes('ventana') || txt.includes('carpint'))
+    return '09. Carpinterías y Aberturas';
+  if (txt.includes('sanit') || txt.includes('agua') || txt.includes('desague') || txt.includes('termofus'))
+    return '10. Instalación Sanitaria';
+  if (txt.includes('electr') || txt.includes('tablero') || txt.includes('cable'))
+    return '11. Instalación Eléctrica';
+  if (txt.includes('pint'))
+    return '12. Pintura';
+  return '13. Equipamiento y Exteriores';
 }
 
 const UNIDADES_VALIDAS_SET = new Set([
-'m2', 'm²', 'm3', 'm³', 'ml', 'm', 'u', 'un', 'und', 'unid', 'unidad',
-'gl', 'glob', 'global', 'kg', 'g', 't', 'tn', 'bolsa', 'bls', 'l', 'lt',
-'lts', 'hs', 'h', 'hr', 'hrs', 'jornal', 'j', 'pza', 'barra', 'balde', 'rollo', 'placa'
+  'm2', 'm²', 'm3', 'm³', 'ml', 'm', 'u', 'un', 'und', 'unid', 'unidad',
+  'gl', 'glob', 'global', 'kg', 'g', 't', 'tn', 'bolsa', 'bls', 'l', 'lt',
+  'lts', 'hs', 'h', 'hr', 'hrs', 'jornal', 'j', 'pza', 'barra', 'balde', 'rollo', 'placa'
 ]);
 
 function esUnidadConocida(val) {
-const limpio = normalizarTexto(val).replace(/./g, '');
-return UNIDADES_VALIDAS_SET.has(limpio);
+  const limpio = normalizarTexto(val).replace(/\./g, '');
+  return UNIDADES_VALIDAS_SET.has(limpio);
 }
 
 function parseNumeroSeguro(raw) {
-if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
-const s = String(raw || '').trim();
-if (!s) return 0;
-const soloNum = s.replace(/[^0-9,.-]/g, '');
-if (!soloNum) return 0;
-if (soloNum.includes(',') && soloNum.includes('.')) {
-if (soloNum.lastIndexOf(',') > soloNum.lastIndexOf('.')) {
-return Number(soloNum.replace(/./g, '').replace(',', '.')) || 0;
-}
-return Number(soloNum.replace(/,/g, '')) || 0;
-}
-return Number(soloNum.replace(',', '.')) || 0;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+  const s = String(raw || '').trim();
+  if (!s) return 0;
+  const soloNum = s.replace(/[^0-9,.-]/g, '');
+  if (!soloNum) return 0;
+  if (soloNum.includes(',') && soloNum.includes('.')) {
+    if (soloNum.lastIndexOf(',') > soloNum.lastIndexOf('.')) {
+      return Number(soloNum.replace(/\./g, '').replace(',', '.')) || 0;
+    }
+    return Number(soloNum.replace(/,/g, '')) || 0;
+  }
+  return Number(soloNum.replace(',', '.')) || 0;
 }
 
 // ============================================================================
 // COMPONENTE PRINCIPAL APP
 // ============================================================================
 export default function App() {
-const [fbUser, setFbUser] = useState(null);
-const [authReady, setAuthReady] = useState(false);
+  const [fbUser, setFbUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
 
-const [currentAccount, setCurrentAccount] = useState(null);
-const [isAdminSession, setIsAdminSession] = useState(false);
-// 0: Presupuesto, 1: Calculadora, 2: Insumos, 3: Recetas, 4: Gantt, 5: Admin, 6: Obra
-const [vistaActiva, setVistaActiva] = useState(0);
+  const [currentAccount, setCurrentAccount] = useState(null);
+  const [isAdminSession, setIsAdminSession] = useState(false);
+  // 6: Obra, 0: Presupuesto, 1: Calculadora, 2: Insumos, 3: Recetas, 4: Gantt, 5: Admin
+  const [vistaActiva, setVistaActiva] = useState(0);
 
-const [systemSettings, setSystemSettings] = useState(INITIAL_SETTINGS);
-const [masterCatalog, setMasterCatalog] = useState({
-insumos: INITIAL_INSUMOS,
-recetas: INITIAL_RECETAS
-});
-const [registeredUsers, setRegisteredUsers] = useState([]);
-const [proposals, setProposals] = useState([]);
+  const [systemSettings, setSystemSettings] = useState(INITIAL_SETTINGS);
+  const [masterCatalog, setMasterCatalog] = useState({
+    insumos: INITIAL_INSUMOS,
+    recetas: INITIAL_RECETAS
+  });
+  const [registeredUsers, setRegisteredUsers] = useState([]);
+  const [proposals, setProposals] = useState([]);
 
-const [userWorks, setUserWorks] = useState([]);
-const [activeWorkId, setActiveWorkId] = useState(null);
-const [worksLoadedForAccount, setWorksLoadedForAccount] = useState(false);
-const [syncState, setSyncState] = useState('sincronizado');
+  const [userWorks, setUserWorks] = useState([]);
+  const [activeWorkId, setActiveWorkId] = useState(null);
+  const [worksLoadedForAccount, setWorksLoadedForAccount] = useState(false);
+  const [syncState, setSyncState] = useState('sincronizado');
 
-// Estado de la obra activa
-const [config, setConfig] = useState(INITIAL_CONFIG);
-const [customInsumoPrices, setCustomInsumoPrices] = useState({});
-const [customInsumosExtra, setCustomInsumosExtra] = useState([]);
-const [customRecetasExtra, setCustomRecetasExtra] = useState([]);
-const [recetaOverrides, setRecetaOverrides] = useState({});
-const [subrubrosObra, setSubrubrosObra] = useState([]);
-const [ganttPlan, setGanttPlan] = useState({});
+  // Estado de la obra activa
+  const [config, setConfig] = useState(INITIAL_CONFIG);
+  const [customInsumoPrices, setCustomInsumoPrices] = useState({});
+  const [customInsumosExtra, setCustomInsumosExtra] = useState([]);
+  const [customRecetasExtra, setCustomRecetasExtra] = useState([]);
+  const [recetaOverrides, setRecetaOverrides] = useState({});
+  const [subrubrosObra, setSubrubrosObra] = useState([]);
+  const [ganttPlan, setGanttPlan] = useState({});
 
-// Buscador inteligente en Presupuesto
-const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
-const [subSeleccionadoId, setSubSeleccionadoId] = useState('');
-const [cantidadSeleccionada, setCantidadSeleccionada] = useState(1);
-const [precioSeleccionado, setPrecioSeleccionado] = useState(0);
+  // Buscador inteligente en Presupuesto
+  const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
+  const [subSeleccionadoId, setSubSeleccionadoId] = useState('');
+  const [cantidadSeleccionada, setCantidadSeleccionada] = useState(1);
+  const [precioSeleccionado, setPrecioSeleccionado] = useState(0);
 
-// Formulario independiente 1: Calculadora arriba del presupuestador
-const [calcOpen, setCalcOpen] = useState(false);
-const [calcContext, setCalcContext] = useState(null);
-const [calcRefs, setCalcRefs] = useState([
-{ id: 'ref-1', referencia: 'Elemento 1', veces: 1, largo: 1, ancho: 1, alto: 1 }
-]);
+  // Formulario independiente 1: Calculadora arriba del presupuestador
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [calcContext, setCalcContext] = useState(null);
+  const [calcRefs, setCalcRefs] = useState([
+    { id: 'ref-1', referencia: 'Elemento 1', veces: 1, largo: 1, ancho: 1, alto: 1 }
+  ]);
 
-// Formulario independiente 2: Nuevo sub-rubro arriba del presupuestador
-const [nuevoSubOpen, setNuevoSubOpen] = useState(false);
-const [filtroRubroPadreInput, setFiltroRubroPadreInput] = useState('03. Mampostería y Cerramientos');
-const [nuevoSubForm, setNuevoSubForm] = useState({
-codigo: 'SUB-01',
-nombre: '',
-rubroPadre: '03. Mampostería y Cerramientos',
-unidad: 'm²',
-cantidadRubro: 10,
-modoCarga: 'UNIDAD', // 'UNIDAD' | 'TOTAL'
-componentes: []
-});
-const [busquedaComponenteInsumo, setBusquedaComponenteInsumo] = useState('');
-const [crearInsumoRapidoOpen, setCrearInsumoRapidoOpen] = useState(false);
-const [insumoRapidoForm, setInsumoRapidoForm] = useState({
-nombre: '',
-familia: 'Materiales',
-unidad: 'u',
-precio: 10
-});
+  // Formulario independiente 2: Nuevo sub-rubro arriba del presupuestador
+  const [nuevoSubOpen, setNuevoSubOpen] = useState(false);
+  const [filtroRubroPadreInput, setFiltroRubroPadreInput] = useState('03. Mampostería y Cerramientos');
+  const [nuevoSubForm, setNuevoSubForm] = useState({
+    codigo: 'SUB-01',
+    nombre: '',
+    rubroPadre: '03. Mampostería y Cerramientos',
+    unidad: 'm²',
+    cantidadRubro: 10,
+    modoCarga: 'UNIDAD', // 'UNIDAD' | 'TOTAL'
+    componentes: []
+  });
+  const [busquedaComponenteInsumo, setBusquedaComponenteInsumo] = useState('');
+  const [crearInsumoRapidoOpen, setCrearInsumoRapidoOpen] = useState(false);
+  const [insumoRapidoForm, setInsumoRapidoForm] = useState({
+    nombre: '',
+    familia: 'Materiales',
+    unidad: 'u',
+    precio: 10
+  });
 
-// Pestaña Recetas y Modales
-const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
-const [recetaClienteEditId, setRecetaClienteEditId] = useState(null);
-const [recetaClienteDraft, setRecetaClienteDraft] = useState(null);
-const [modalMisObrasOpen, setModalMisObrasOpen] = useState(false);
-const [modalManualOpen, setModalManualOpen] = useState(false);
-const [placaManualIdx, setPlacaManualIdx] = useState(0);
-const [toast, setToast] = useState(null);
+  // Pestaña Recetas y Modales
+  const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
+  const [recetaClienteEditId, setRecetaClienteEditId] = useState(null);
+  const [recetaClienteDraft, setRecetaClienteDraft] = useState(null);
+  const [modalMisObrasOpen, setModalMisObrasOpen] = useState(false);
+  const [modalManualOpen, setModalManualOpen] = useState(false);
+  const [placaManualIdx, setPlacaManualIdx] = useState(0);
+  const [toast, setToast] = useState(null);
 
-const hidratandoObraRef = useRef(false);
-const saveTimerRef = useRef(null);
+  const hidratandoObraRef = useRef(false);
+  const saveTimerRef = useRef(null);
 
-const mostrarToast = (msg, tipo = 'ok') => {
-setToast({ msg, tipo });
-setTimeout(() => setToast(null), 3400);
-};
+  const mostrarToast = (msg, tipo = 'ok') => {
+    setToast({ msg, tipo });
+    setTimeout(() => setToast(null), 3400);
+  };
 
-const coleccionObrasCuenta = useMemo(() => {
-if (!currentAccount?.id) return null;
-const safeId = String(currentAccount.id).replace(/[^a-zA-Z0-9_-]/g, '_');
-return works_${safeId};
-}, [currentAccount]);
+  const coleccionObrasCuenta = useMemo(() => {
+    if (!currentAccount?.id) return null;
+    const safeId = String(currentAccount.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    return `works_${safeId}`;
+  }, [currentAccount]);
 
-const extraerSubrubrosDeObraGuardada = (obra) => {
-if (Array.isArray(obra?.subrubrosObra)) {
-return obra.subrubrosObra;
-}
-const migrados = [];
-if (obra?.subrubrosPorItem && typeof obra.subrubrosPorItem === 'object') {
-const padres = Array.isArray(obra.itemsPresupuesto) ? obra.itemsPresupuesto : [];
-Object.entries(obra.subrubrosPorItem).forEach(([padreId, lista]) => {
-const padreObj = padres.find((p) => p.id === padreId);
-const nombrePadre = padreObj?.rubro || '03. Mampostería y Cerramientos';
-(Array.isArray(lista) ? lista : []).forEach((sr) => {
-migrados.push({
-id: sr.id || sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)},
-codigo: sr.codigo || 'SUB',
-nombre: sr.nombre || 'Sub-rubro',
-rubroPadre: sr.rubroPadre || nombrePadre,
-unidad: sr.unidad || 'm²',
-cantidad: Number(sr.cantidad) || 1,
-precioUnitario: Number(sr.precioUnitario) || 0,
-recetaId: sr.recetaId || null,
-referenciasCalc: sr.referenciasCalc || [],
-scope: sr.scope || 'GLOBAL'
-});
-});
-});
-}
-return migrados;
-};
-
-const cargarObraEnMemoria = (obra) => {
-if (!obra) return;
-hidratandoObraRef.current = true;
-setActiveWorkId(obra.id);
-setConfig({ ...INITIAL_CONFIG, ...(obra.config || {}) });
-setCustomInsumoPrices(obra.customInsumoPrices || {});
-setCustomInsumosExtra(obra.customInsumosExtra || []);
-setCustomRecetasExtra(obra.customRecetasExtra || []);
-setRecetaOverrides(obra.recetaOverrides || {});
-setSubrubrosObra(extraerSubrubrosDeObraGuardada(obra));
-setGanttPlan(obra.ganttPlan || {});
-setTimeout(() => {
-hidratandoObraRef.current = false;
-}, 80);
-};
-
-// Auth inicial
-useEffect(() => {
-if (!auth || !db) {
-try {
-const savedSettings = localStorage.getItem('presu_sys_settings_v3');
-if (savedSettings) setSystemSettings((p) => ({ ...p, ...JSON.parse(savedSettings) }));
-const savedCatalog = localStorage.getItem('presu_master_catalog_v3');
-if (savedCatalog) setMasterCatalog(JSON.parse(savedCatalog));
-const savedUsers = localStorage.getItem('presu_reg_users_v3');
-if (savedUsers) setRegisteredUsers(JSON.parse(savedUsers));
-const savedProps = localStorage.getItem('presu_proposals_v3');
-if (savedProps) setProposals(JSON.parse(savedProps));
-} catch {}
-setFbUser({ uid: 'local_preview_uid' });
-setAuthReady(true);
-return;
-}
-
-const initAuth = async () => {
-  try {
-    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-      await signInWithCustomToken(auth, __initial_auth_token);
-    } else {
-      await signInAnonymously(auth);
+  const extraerSubrubrosDeObraGuardada = (obra) => {
+    if (Array.isArray(obra?.subrubrosObra)) {
+      return obra.subrubrosObra;
     }
-  } catch (err) {
-    console.warn('Error auth Firebase:', err);
-    setFbUser({ uid: 'local_fallback_uid' });
-    setAuthReady(true);
-  }
-};
-initAuth();
-
-const unsubscribe = onAuthStateChanged(auth, (u) => {
-  setFbUser(u || { uid: 'local_fallback_uid' });
-  setAuthReady(true);
-});
-return () => unsubscribe();
-
-
-}, []);
-
-// Suscripción a datos globales
-useEffect(() => {
-if (!fbUser || !db) return;
-
-const configRef = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global');
-const catalogRef = doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1');
-const usersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'registered_accounts');
-const propsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals');
-
-const unsubCfg = onSnapshot(configRef, (snap) => {
-  if (snap.exists()) setSystemSettings((p) => ({ ...p, ...snap.data() }));
-}, () => {});
-
-const unsubCat = onSnapshot(catalogRef, (snap) => {
-  if (snap.exists()) {
-    const data = snap.data();
-    if (Array.isArray(data.insumos) && Array.isArray(data.recetas)) {
-      setMasterCatalog({ insumos: data.insumos, recetas: data.recetas });
+    const migrados = [];
+    if (obra?.subrubrosPorItem && typeof obra.subrubrosPorItem === 'object') {
+      const padres = Array.isArray(obra.itemsPresupuesto) ? obra.itemsPresupuesto : [];
+      Object.entries(obra.subrubrosPorItem).forEach(([padreId, lista]) => {
+        const padreObj = padres.find((p) => p.id === padreId);
+        const nombrePadre = padreObj?.rubro || '03. Mampostería y Cerramientos';
+        (Array.isArray(lista) ? lista : []).forEach((sr) => {
+          migrados.push({
+            id: sr.id || `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            codigo: sr.codigo || 'SUB',
+            nombre: sr.nombre || 'Sub-rubro',
+            rubroPadre: sr.rubroPadre || nombrePadre,
+            unidad: sr.unidad || 'm²',
+            cantidad: Number(sr.cantidad) || 1,
+            precioUnitario: Number(sr.precioUnitario) || 0,
+            recetaId: sr.recetaId || null,
+            referenciasCalc: sr.referenciasCalc || [],
+            scope: sr.scope || 'GLOBAL'
+          });
+        });
+      });
     }
-  }
-}, () => {});
+    return migrados;
+  };
 
-const unsubUsers = onSnapshot(usersColRef, (snap) => {
-  setRegisteredUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-}, () => {});
+  const cargarObraEnMemoria = (obra) => {
+    if (!obra) return;
+    hidratandoObraRef.current = true;
+    setActiveWorkId(obra.id);
+    setConfig({ ...INITIAL_CONFIG, ...(obra.config || {}) });
+    setCustomInsumoPrices(obra.customInsumoPrices || {});
+    setCustomInsumosExtra(obra.customInsumosExtra || []);
+    setCustomRecetasExtra(obra.customRecetasExtra || []);
+    setRecetaOverrides(obra.recetaOverrides || {});
+    setSubrubrosObra(extraerSubrubrosDeObraGuardada(obra));
+    setGanttPlan(obra.ganttPlan || {});
+    setTimeout(() => {
+      hidratandoObraRef.current = false;
+    }, 80);
+  };
 
-const unsubProps = onSnapshot(propsColRef, (snap) => {
-  const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-  setProposals(list);
-}, () => {});
+  // Inicialización de autenticación
+  useEffect(() => {
+    if (!auth || !db) {
+      try {
+        const savedSettings = localStorage.getItem('presu_sys_settings_v3');
+        if (savedSettings) setSystemSettings((p) => ({ ...p, ...JSON.parse(savedSettings) }));
+        const savedCatalog = localStorage.getItem('presu_master_catalog_v3');
+        if (savedCatalog) setMasterCatalog(JSON.parse(savedCatalog));
+        const savedUsers = localStorage.getItem('presu_reg_users_v3');
+        if (savedUsers) setRegisteredUsers(JSON.parse(savedUsers));
+        const savedProps = localStorage.getItem('presu_proposals_v3');
+        if (savedProps) setProposals(JSON.parse(savedProps));
+      } catch {}
+      setFbUser({ uid: 'local_preview_uid' });
+      setAuthReady(true);
+      return;
+    }
 
-return () => {
-  unsubCfg();
-  unsubCat();
-  unsubUsers();
-  unsubProps();
-};
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.warn('Error auth Firebase:', err);
+        setFbUser({ uid: 'local_fallback_uid' });
+        setAuthReady(true);
+      }
+    };
+    initAuth();
 
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setFbUser(u || { uid: 'local_fallback_uid' });
+      setAuthReady(true);
+    });
+    return () => unsubscribe();
+  }, []);
 
-}, [fbUser]);
+  // Suscripción a datos globales
+  useEffect(() => {
+    if (!fbUser || !db) return;
 
-// Suscripción a obras de la cuenta
-useEffect(() => {
-if (!fbUser || !currentAccount || !coleccionObrasCuenta) {
-setUserWorks([]);
-setActiveWorkId(null);
-setWorksLoadedForAccount(false);
-return;
-}
+    const configRef = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global');
+    const catalogRef = doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1');
+    const usersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'registered_accounts');
+    const propsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals');
 
-const demoSubrubrosIniciales = [];
+    const unsubCfg = onSnapshot(configRef, (snap) => {
+      if (snap.exists()) setSystemSettings((p) => ({ ...p, ...snap.data() }));
+    }, () => {});
 
-if (!db) {
-  try {
-    const raw = localStorage.getItem(`presu_${coleccionObrasCuenta}`);
-    let obrasLocal = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(obrasLocal) || obrasLocal.length === 0) {
-      const nuevaObraId = 'obra_inicial_' + Date.now();
-      obrasLocal = [{
-        id: nuevaObraId,
+    const unsubCat = onSnapshot(catalogRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.insumos) && Array.isArray(data.recetas)) {
+          setMasterCatalog({ insumos: data.insumos, recetas: data.recetas });
+        }
+      }
+    }, () => {});
+
+    const unsubUsers = onSnapshot(usersColRef, (snap) => {
+      setRegisteredUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, () => {});
+
+    const unsubProps = onSnapshot(propsColRef, (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      setProposals(list);
+    }, () => {});
+
+    return () => {
+      unsubCfg();
+      unsubCat();
+      unsubUsers();
+      unsubProps();
+    };
+  }, [fbUser]);
+
+  // Suscripción a obras de la cuenta
+  useEffect(() => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta) {
+      setUserWorks([]);
+      setActiveWorkId(null);
+      setWorksLoadedForAccount(false);
+      return;
+    }
+
+    if (!db) {
+      try {
+        const raw = localStorage.getItem(`presu_${coleccionObrasCuenta}`);
+        let obrasLocal = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(obrasLocal) || obrasLocal.length === 0) {
+          const nuevaObraId = 'obra_inicial_' + Date.now();
+          obrasLocal = [{
+            id: nuevaObraId,
+            ownerAccountId: currentAccount.id,
+            ownerEmail: currentAccount.email,
+            config: {
+              ...INITIAL_CONFIG,
+              proyecto: `VIVIENDA UNIFAMILIAR — ${String(currentAccount.nombre || 'ESTUDIO').toUpperCase()}`
+            },
+            customInsumoPrices: {},
+            customInsumosExtra: [],
+            customRecetasExtra: [],
+            recetaOverrides: {},
+            subrubrosObra: [],
+            ganttPlan: {},
+            updatedAt: new Date().toISOString()
+          }];
+          localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(obrasLocal));
+        }
+        setUserWorks(obrasLocal);
+        setWorksLoadedForAccount(true);
+        cargarObraEnMemoria(obrasLocal[0]);
+      } catch {}
+      return;
+    }
+
+    const colRef = collection(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta);
+    const unsubWorks = onSnapshot(colRef, async (snap) => {
+      const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      docs.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+
+      if (docs.length === 0) {
+        const nuevaId = 'obra_inicial_' + Date.now();
+        const inicial = {
+          ownerAccountId: currentAccount.id,
+          ownerEmail: currentAccount.email,
+          firebaseUid: fbUser.uid,
+          config: {
+            ...INITIAL_CONFIG,
+            proyecto: `VIVIENDA UNIFAMILIAR — ${String(currentAccount.nombre || 'ESTUDIO').toUpperCase()}`
+          },
+          customInsumoPrices: {},
+          customInsumosExtra: [],
+          customRecetasExtra: [],
+          recetaOverrides: {},
+          subrubrosObra: [],
+          ganttPlan: {},
+          updatedAt: new Date().toISOString()
+        };
+        try {
+          await setDoc(doc(colRef, nuevaId), inicial);
+        } catch {}
+        return;
+      }
+
+      setUserWorks(docs);
+      setWorksLoadedForAccount(true);
+
+      if (!activeWorkId || !docs.some((d) => d.id === activeWorkId)) {
+        cargarObraEnMemoria(docs[0]);
+      }
+    }, () => {});
+
+    return () => unsubWorks();
+  }, [fbUser, currentAccount, coleccionObrasCuenta]);
+
+  // Autoguardado de la obra activa
+  useEffect(() => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta || !activeWorkId || !worksLoadedForAccount) return;
+    if (hidratandoObraRef.current) return;
+
+    setSyncState('guardando');
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+
+    saveTimerRef.current = setTimeout(async () => {
+      const payloadObra = {
         ownerAccountId: currentAccount.id,
         ownerEmail: currentAccount.email,
-        config: {
-          ...INITIAL_CONFIG,
-          proyecto: `VIVIENDA UNIFAMILIAR — ${String(currentAccount.nombre || 'ESTUDIO').toUpperCase()}`
-        },
-        customInsumoPrices: {},
-        customInsumosExtra: [],
-        customRecetasExtra: [],
-        recetaOverrides: {},
-        subrubrosObra: demoSubrubrosIniciales,
-        ganttPlan: {},
+        firebaseUid: fbUser.uid,
+        config,
+        customInsumoPrices,
+        customInsumosExtra,
+        customRecetasExtra,
+        recetaOverrides,
+        subrubrosObra,
+        ganttPlan,
         updatedAt: new Date().toISOString()
-      }];
-      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(obrasLocal));
-    }
-    setUserWorks(obrasLocal);
-    setWorksLoadedForAccount(true);
-    cargarObraEnMemoria(obrasLocal[0]);
-  } catch {}
-  return;
-}
+      };
 
-const colRef = collection(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta);
-const unsubWorks = onSnapshot(colRef, async (snap) => {
-  const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  docs.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      if (!db) {
+        setUserWorks((prev) => {
+          const next = prev.map((o) => (o.id === activeWorkId ? { id: activeWorkId, ...payloadObra } : o));
+          try {
+            localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+        setSyncState('sincronizado');
+        return;
+      }
 
-  if (docs.length === 0) {
-    const nuevaId = 'obra_inicial_' + Date.now();
-    const inicial = {
-      ownerAccountId: currentAccount.id,
-      ownerEmail: currentAccount.email,
-      firebaseUid: fbUser.uid,
-      config: {
-        ...INITIAL_CONFIG,
-        proyecto: `VIVIENDA UNIFAMILIAR — ${String(currentAccount.nombre || 'ESTUDIO').toUpperCase()}`
-      },
-      customInsumoPrices: {},
-      customInsumosExtra: [],
-      customRecetasExtra: [],
-      recetaOverrides: {},
-      subrubrosObra: demoSubrubrosIniciales,
-      ganttPlan: {},
-      updatedAt: new Date().toISOString()
+      try {
+        const workRef = doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, activeWorkId);
+        await setDoc(workRef, payloadObra, { merge: true });
+        setSyncState('sincronizado');
+      } catch (err) {
+        console.error('Error guardando obra:', err);
+        setSyncState('error');
+      }
+    }, 500);
+
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
-    try {
-      await setDoc(doc(colRef, nuevaId), inicial);
-    } catch {}
-    return;
-  }
-
-  setUserWorks(docs);
-  setWorksLoadedForAccount(true);
-
-  if (!activeWorkId || !docs.some((d) => d.id === activeWorkId)) {
-    cargarObraEnMemoria(docs[0]);
-  }
-}, () => {});
-
-return () => unsubWorks();
-
-
-}, [fbUser, currentAccount, coleccionObrasCuenta]);
-
-// Autoguardado de la obra activa
-useEffect(() => {
-if (!fbUser || !currentAccount || !coleccionObrasCuenta || !activeWorkId || !worksLoadedForAccount) return;
-if (hidratandoObraRef.current) return;
-
-setSyncState('guardando');
-if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-
-saveTimerRef.current = setTimeout(async () => {
-  const payloadObra = {
-    ownerAccountId: currentAccount.id,
-    ownerEmail: currentAccount.email,
-    firebaseUid: fbUser.uid,
+  }, [
     config,
     customInsumoPrices,
     customInsumosExtra,
     customRecetasExtra,
     recetaOverrides,
     subrubrosObra,
-    ganttPlan,
-    updatedAt: new Date().toISOString()
+    ganttPlan
+  ]);
+
+  // ============================================================================
+  // CATÁLOGOS EFECTIVOS Y FACTORES GLOBALES DE OBRA
+  // ============================================================================
+  const insumosEfectivos = useMemo(() => {
+    const ownerId = currentAccount?.id;
+    const globales = (masterCatalog.insumos || []).filter(
+      (i) => !i.scope || i.scope === 'GLOBAL' || i.ownerId === ownerId || isAdminSession
+    );
+    const locales = (customInsumosExtra || []).filter(
+      (i) => !i.ownerId || i.ownerId === ownerId || isAdminSession
+    );
+    const mapa = new Map();
+    [...globales, ...locales].forEach((ins) => mapa.set(ins.id, ins));
+    return Array.from(mapa.values()).map((ins) => ({
+      ...ins,
+      precioEfectivo:
+        customInsumoPrices[ins.id] !== undefined ? Number(customInsumoPrices[ins.id]) : Number(ins.precio) || 0
+    }));
+  }, [masterCatalog.insumos, customInsumosExtra, customInsumoPrices, currentAccount, isAdminSession]);
+
+  const recetasEfectivas = useMemo(() => {
+    const ownerId = currentAccount?.id;
+    const globales = (masterCatalog.recetas || []).filter(
+      (r) => !r.scope || r.scope === 'GLOBAL' || r.ownerId === ownerId || isAdminSession
+    );
+    const locales = (customRecetasExtra || []).filter(
+      (r) => !r.ownerId || r.ownerId === ownerId || isAdminSession
+    );
+    const mapa = new Map();
+    [...globales, ...locales].forEach((rec) => {
+      mapa.set(rec.id, {
+        ...rec,
+        rubroPadre: inferirRubroPadre(rec)
+      });
+    });
+    return Array.from(mapa.values());
+  }, [masterCatalog.recetas, customRecetasExtra, currentAccount, isAdminSession]);
+
+  const rubrosPadreDisponibles = useMemo(() => {
+    const setNombres = new Set(RUBROS_PRINCIPALES_BASE.map((r) => r.nombre));
+    recetasEfectivas.forEach((r) => {
+      if (r.rubroPadre) setNombres.add(r.rubroPadre);
+    });
+    subrubrosObra.forEach((s) => {
+      if (s.rubroPadre) setNombres.add(s.rubroPadre);
+    });
+    return Array.from(setNombres).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  }, [recetasEfectivas, subrubrosObra]);
+
+  const factorRendimientoMO = useMemo(() => {
+    const pct = Number(config.rendimientoMoPct);
+    if (!Number.isFinite(pct) || pct <= 0) return 1;
+    return 100 / pct;
+  }, [config.rendimientoMoPct]);
+
+  const factorDesperdicioMat = useMemo(() => {
+    const pct = Number(config.desperdicioMatPct) || 0;
+    return 1 + pct / 100;
+  }, [config.desperdicioMatPct]);
+
+  const factorBeneficio = useMemo(() => {
+    const ben = Number(config.beneficioPct) || 0;
+    const gg = Number(config.gastosGeneralesPct) || 0;
+    return 1 + (ben + gg) / 100;
+  }, [config.beneficioPct, config.gastosGeneralesPct]);
+
+  const factorLLSS = useMemo(() => {
+    return (Number(config.llssPct) || 0) / 100;
+  }, [config.llssPct]);
+
+  const calcularDesgloseUnitarioReceta = useMemo(() => {
+    const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
+    const precioHoraOficial = Number(insMap.get('ins-6')?.precioEfectivo) || 14;
+
+    return (rec) => {
+      if (!rec) {
+        return { matUnit: 0, moUnit: 0, horasUnit: 0, directoUnit: 0, unitarioConBeneficio: 0 };
+      }
+
+      let matBase = 0;
+      let moBase = 0;
+      let horas = Number(rec.rendimientoHs) || 0;
+
+      if (Array.isArray(rec.insumos) && rec.insumos.length > 0) {
+        rec.insumos.forEach((comp) => {
+          const ins = insMap.get(comp.insumoId);
+          if (!ins) return;
+          const cant = Number(comp.cantidad) || 0;
+          const precio = Number(ins.precioEfectivo ?? ins.precio) || 0;
+          const esMO =
+            normalizarTexto(ins.familia).includes('mano de obra') ||
+            normalizarTexto(ins.unidad) === 'hs' ||
+            normalizarTexto(ins.unidad) === 'jornal';
+          if (esMO) {
+            moBase += cant * precio;
+          } else {
+            matBase += cant * precio;
+          }
+        });
+      }
+
+      if (moBase === 0 && horas > 0) {
+        moBase = horas * precioHoraOficial;
+      }
+      if (matBase === 0 && Number(rec.precioBaseMat) > 0) {
+        matBase = Number(rec.precioBaseMat);
+      }
+
+      const matUnit = matBase * factorDesperdicioMat;
+      const moUnit = moBase * factorRendimientoMO;
+      const horasUnit = horas * factorRendimientoMO;
+      const directoBase = matUnit + moUnit;
+
+      const override = recetaOverrides[rec.id];
+      const directoUnit =
+        override !== undefined
+          ? Number(override) / (factorBeneficio || 1)
+          : directoBase > 0
+          ? directoBase
+          : 45;
+
+      const unitarioConBeneficio =
+        override !== undefined ? Number(override) : Number((directoUnit * factorBeneficio).toFixed(2));
+
+      return {
+        matUnit: directoBase > 0 ? matUnit : directoUnit * 0.6,
+        moUnit: directoBase > 0 ? moUnit : directoUnit * 0.4,
+        horasUnit,
+        directoUnit,
+        unitarioConBeneficio
+      };
+    };
+  }, [insumosEfectivos, recetaOverrides, factorDesperdicioMat, factorRendimientoMO, factorBeneficio]);
+
+  const catalogoSubrubros = useMemo(() => {
+    return recetasEfectivas.map((rec) => {
+      const desglose = calcularDesgloseUnitarioReceta(rec);
+      return {
+        recetaId: rec.id,
+        codigo: rec.codigo || 'SUB',
+        nombre: rec.rubro || 'Sub-rubro',
+        rubroPadre: rec.rubroPadre,
+        unidad: rec.unidad || 'm²',
+        scope: rec.scope || 'GLOBAL',
+        ...desglose
+      };
+    });
+  }, [recetasEfectivas, calcularDesgloseUnitarioReceta]);
+
+  const sugerenciasSubrubrosFiltradas = useMemo(() => {
+    const q = normalizarTexto(busquedaSubrubro);
+    if (!q) return catalogoSubrubros.slice(0, 12);
+    return catalogoSubrubros.filter((s) =>
+      normalizarTexto(`${s.codigo} ${s.nombre} ${s.rubroPadre}`).includes(q)
+    );
+  }, [catalogoSubrubros, busquedaSubrubro]);
+
+  const subSeleccionadoObj = useMemo(
+    () => catalogoSubrubros.find((s) => s.recetaId === subSeleccionadoId) || null,
+    [catalogoSubrubros, subSeleccionadoId]
+  );
+
+  const seleccionarSubrubroDelBuscador = (itemCat) => {
+    setSubSeleccionadoId(itemCat.recetaId);
+    setBusquedaSubrubro(itemCat.nombre);
+    setCantidadSeleccionada(1);
+    setPrecioSeleccionado(Number(itemCat.unitarioConBeneficio.toFixed(2)));
   };
 
-  if (!db) {
-    setUserWorks((prev) => {
-      const next = prev.map((o) => (o.id === activeWorkId ? { id: activeWorkId, ...payloadObra } : o));
-      try {
-        localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
-      } catch {}
-      return next;
+  // ============================================================================
+  // AGRUPACIÓN DE RUBROS (SOLO APARECEN SI TIENEN SUB-RUBROS CARGADOS) Y TOTALES
+  // ============================================================================
+  const rubrosActivosConSubrubros = useMemo(() => {
+    const mapa = new Map();
+    subrubrosObra.forEach((sr) => {
+      const padre = sr.rubroPadre || '13. Equipamiento y Exteriores';
+      if (!mapa.has(padre)) {
+        mapa.set(padre, []);
+      }
+      mapa.get(padre).push(sr);
     });
-    setSyncState('sincronizado');
-    return;
-  }
 
-  try {
-    const workRef = doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, activeWorkId);
-    await setDoc(workRef, payloadObra, { merge: true });
-    setSyncState('sincronizado');
-  } catch (err) {
-    console.error('Error guardando obra:', err);
-    setSyncState('error');
-  }
-}, 500);
+    return Array.from(mapa.entries())
+      .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
+      .map(([rubroNombre, items]) => {
+        const totalRubro = items.reduce(
+          (acc, x) => acc + (Number(x.cantidad) || 0) * (Number(x.precioUnitario) || 0),
+          0
+        );
+        return {
+          rubroNombre,
+          subrubros: items,
+          totalRubro
+        };
+      });
+  }, [subrubrosObra]);
 
-return () => {
-  if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-};
+  const totalesObra = useMemo(() => {
+    const recMap = new Map(recetasEfectivas.map((r) => [r.id, r]));
 
+    let sumaSubtotales = 0;
+    let totalMateriales = 0;
+    let totalManoObra = 0;
+    let totalHorasMO = 0;
 
-}, [
-config,
-customInsumoPrices,
-customInsumosExtra,
-customRecetasExtra,
-recetaOverrides,
-subrubrosObra,
-ganttPlan
-]);
+    subrubrosObra.forEach((sr) => {
+      const cant = Number(sr.cantidad) || 0;
+      const pUnit = Number(sr.precioUnitario) || 0;
+      const subLinea = cant * pUnit;
+      sumaSubtotales += subLinea;
 
-// ============================================================================
-// CATÁLOGOS EFECTIVOS Y FACTORES GLOBALES DE OBRA
-// ============================================================================
-const insumosEfectivos = useMemo(() => {
-const ownerId = currentAccount?.id;
-const globales = (masterCatalog.insumos || []).filter(
-(i) => !i.scope || i.scope === 'GLOBAL' || i.ownerId === ownerId || isAdminSession
-);
-const locales = (customInsumosExtra || []).filter(
-(i) => !i.ownerId || i.ownerId === ownerId || isAdminSession
-);
-const mapa = new Map();
-[...globales, ...locales].forEach((ins) => mapa.set(ins.id, ins));
-return Array.from(mapa.values()).map((ins) => ({
-...ins,
-precioEfectivo:
-customInsumoPrices[ins.id] !== undefined ? Number(customInsumoPrices[ins.id]) : Number(ins.precio) || 0
-}));
-}, [masterCatalog.insumos, customInsumosExtra, customInsumoPrices, currentAccount, isAdminSession]);
+      const rec = sr.recetaId ? recMap.get(sr.recetaId) : null;
+      const desglose = calcularDesgloseUnitarioReceta(rec);
+      totalHorasMO += desglose.horasUnit * cant;
 
-const recetasEfectivas = useMemo(() => {
-const ownerId = currentAccount?.id;
-const globales = (masterCatalog.recetas || []).filter(
-(r) => !r.scope || r.scope === 'GLOBAL' || r.ownerId === ownerId || isAdminSession
-);
-const locales = (customRecetasExtra || []).filter(
-(r) => !r.ownerId || r.ownerId === ownerId || isAdminSession
-);
-const mapa = new Map();
-[...globales, ...locales].forEach((rec) => {
-mapa.set(rec.id, {
-...rec,
-rubroPadre: inferirRubroPadre(rec)
-});
-});
-return Array.from(mapa.values());
-}, [masterCatalog.recetas, customRecetasExtra, currentAccount, isAdminSession]);
+      const unitSugerido = desglose.unitarioConBeneficio || 1;
+      const escalaEdicion = desglose.unitarioConBeneficio > 0 ? pUnit / unitSugerido : 1;
 
-const rubrosPadreDisponibles = useMemo(() => {
-const setNombres = new Set(RUBROS_PRINCIPALES_BASE.map((r) => r.nombre));
-recetasEfectivas.forEach((r) => {
-if (r.rubroPadre) setNombres.add(r.rubroPadre);
-});
-subrubrosObra.forEach((s) => {
-if (s.rubroPadre) setNombres.add(s.rubroPadre);
-});
-return Array.from(setNombres).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
-}, [recetasEfectivas, subrubrosObra]);
-
-const factorRendimientoMO = useMemo(() => {
-const pct = Number(config.rendimientoMoPct);
-if (!Number.isFinite(pct) || pct <= 0) return 1;
-return 100 / pct;
-}, [config.rendimientoMoPct]);
-
-const factorDesperdicioMat = useMemo(() => {
-const pct = Number(config.desperdicioMatPct) || 0;
-return 1 + pct / 100;
-}, [config.desperdicioMatPct]);
-
-const factorBeneficio = useMemo(() => {
-const ben = Number(config.beneficioPct) || 0;
-const gg = Number(config.gastosGeneralesPct) || 0;
-return 1 + (ben + gg) / 100;
-}, [config.beneficioPct, config.gastosGeneralesPct]);
-
-const factorLLSS = useMemo(() => {
-return (Number(config.llssPct) || 0) / 100;
-}, [config.llssPct]);
-
-const calcularDesgloseUnitarioReceta = useMemo(() => {
-const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
-const precioHoraOficial = Number(insMap.get('ins-6')?.precioEfectivo) || 14;
-
-return (rec) => {
-  if (!rec) {
-    return { matUnit: 0, moUnit: 0, horasUnit: 0, directoUnit: 0, unitarioConBeneficio: 0 };
-  }
-
-  let matBase = 0;
-  let moBase = 0;
-  let horas = Number(rec.rendimientoHs) || 0;
-
-  if (Array.isArray(rec.insumos) && rec.insumos.length > 0) {
-    rec.insumos.forEach((comp) => {
-      const ins = insMap.get(comp.insumoId);
-      if (!ins) return;
-      const cant = Number(comp.cantidad) || 0;
-      const precio = Number(ins.precioEfectivo ?? ins.precio) || 0;
-      const esMO =
-        normalizarTexto(ins.familia).includes('mano de obra') ||
-        normalizarTexto(ins.unidad) === 'hs' ||
-        normalizarTexto(ins.unidad) === 'jornal';
-      if (esMO) {
-        moBase += cant * precio;
+      if (desglose.directoUnit > 0) {
+        totalMateriales += desglose.matUnit * cant * escalaEdicion;
+        totalManoObra += desglose.moUnit * cant * escalaEdicion;
       } else {
-        matBase += cant * precio;
+        const directoLinea = subLinea / (factorBeneficio || 1);
+        totalMateriales += directoLinea * 0.6;
+        totalManoObra += directoLinea * 0.4;
       }
     });
-  }
 
-  if (moBase === 0 && horas > 0) {
-    moBase = horas * precioHoraOficial;
-  }
-  if (matBase === 0 && Number(rec.precioBaseMat) > 0) {
-    matBase = Number(rec.precioBaseMat);
-  }
+    const costoDirecto = totalMateriales + totalManoObra;
+    const beneficio = Math.max(0, sumaSubtotales - costoDirecto);
+    const neto = sumaSubtotales;
+    const llssMonto = totalManoObra * factorLLSS;
 
-  const matUnit = matBase * factorDesperdicioMat;
-  const moUnit = moBase * factorRendimientoMO;
-  const horasUnit = horas * factorRendimientoMO;
-  const directoBase = matUnit + moUnit;
+    const esAdministracion = (config.tipoObra || 'CONTRATO') === 'ADMINISTRACION';
+    const baseIva = esAdministracion
+      ? totalMateriales
+      : totalMateriales + totalManoObra + beneficio;
+    const ivaMonto = baseIva * ((Number(config.ivaPct) || 0) / 100);
 
-  const override = recetaOverrides[rec.id];
-  const directoUnit =
-    override !== undefined
-      ? Number(override) / (factorBeneficio || 1)
-      : directoBase > 0
-      ? directoBase
-      : 45;
+    const totalCostoObra = sumaSubtotales + llssMonto + ivaMonto;
 
-  const unitarioConBeneficio =
-    override !== undefined ? Number(override) : Number((directoUnit * factorBeneficio).toFixed(2));
+    return {
+      costoDirecto,
+      neto,
+      totalMateriales,
+      totalManoObra,
+      totalHorasMO: Number(totalHorasMO.toFixed(1)),
+      beneficio,
+      sumaSubtotales,
+      llssMonto,
+      baseIva,
+      ivaMonto,
+      totalCostoObra
+    };
+  }, [
+    subrubrosObra,
+    recetasEfectivas,
+    calcularDesgloseUnitarioReceta,
+    factorBeneficio,
+    factorLLSS,
+    config.tipoObra,
+    config.ivaPct
+  ]);
 
-  return {
-    matUnit: directoBase > 0 ? matUnit : directoUnit * 0.6,
-    moUnit: directoBase > 0 ? moUnit : directoUnit * 0.4,
-    horasUnit,
-    directoUnit,
-    unitarioConBeneficio
+  // ============================================================================
+  // ACCIONES DE PRESUPUESTO, CALCULADORA (+ref) Y SUB-RUBRO NUEVO
+  // ============================================================================
+  const agregarSubrubroDirectoAlPresupuesto = () => {
+    if (!subSeleccionadoObj) {
+      mostrarToast('Elegí primero un sub-rubro del buscador inteligente', 'warn');
+      return;
+    }
+    const cant = Number(cantidadSeleccionada) || 1;
+    const precio = Number(precioSeleccionado) || subSeleccionadoObj.unitarioConBeneficio;
+
+    const nuevo = {
+      id: 'sr-' + Date.now(),
+      codigo: subSeleccionadoObj.codigo,
+      nombre: subSeleccionadoObj.nombre,
+      rubroPadre: subSeleccionadoObj.rubroPadre,
+      unidad: subSeleccionadoObj.unidad,
+      cantidad: Number(cant.toFixed(2)),
+      precioUnitario: Number(precio.toFixed(2)),
+      recetaId: subSeleccionadoObj.recetaId,
+      referenciasCalc: [],
+      scope: subSeleccionadoObj.scope || 'GLOBAL'
+    };
+
+    setSubrubrosObra((prev) => [...prev, nuevo]);
+    setSubSeleccionadoId('');
+    setBusquedaSubrubro('');
+    setCantidadSeleccionada(1);
+    mostrarToast(`Sub-rubro agregado en ${nuevo.rubroPadre}`);
   };
-};
 
+  const abrirCalculadoraParaCatalogo = (itemCat) => {
+    const pUnit =
+      subSeleccionadoId === itemCat.recetaId && precioSeleccionado > 0
+        ? precioSeleccionado
+        : Number(itemCat.unitarioConBeneficio.toFixed(2));
 
-}, [insumosEfectivos, recetaOverrides, factorDesperdicioMat, factorRendimientoMO, factorBeneficio]);
+    setCalcContext({
+      mode: 'NEW',
+      recetaId: itemCat.recetaId,
+      codigo: itemCat.codigo,
+      nombre: itemCat.nombre,
+      rubroPadre: itemCat.rubroPadre,
+      unidad: itemCat.unidad,
+      precioUnitario: pUnit,
+      scope: itemCat.scope || 'GLOBAL'
+    });
+    setCalcRefs([{ id: 'ref-' + Date.now(), referencia: 'Ref 1', veces: 1, largo: 1, ancho: 1, alto: 0.2 }]);
+    setCalcOpen(true);
+  };
 
-const catalogoSubrubros = useMemo(() => {
-return recetasEfectivas.map((rec) => {
-const desglose = calcularDesgloseUnitarioReceta(rec);
-return {
-recetaId: rec.id,
-codigo: rec.codigo || 'SUB',
-nombre: rec.rubro || 'Sub-rubro',
-rubroPadre: rec.rubroPadre,
-unidad: rec.unidad || 'm²',
-scope: rec.scope || 'GLOBAL',
-...desglose
-};
-});
-}, [recetasEfectivas, calcularDesgloseUnitarioReceta]);
+  const abrirCalculadoraParaSubrubroCargado = (sr) => {
+    setCalcContext({
+      mode: 'EDIT',
+      subrubroObraId: sr.id,
+      recetaId: sr.recetaId,
+      codigo: sr.codigo,
+      nombre: sr.nombre,
+      rubroPadre: sr.rubroPadre,
+      unidad: sr.unidad,
+      precioUnitario: sr.precioUnitario,
+      scope: sr.scope || 'GLOBAL'
+    });
+    if (Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0) {
+      setCalcRefs(sr.referenciasCalc);
+    } else {
+      setCalcRefs([
+        {
+          id: 'ref-' + Date.now(),
+          referencia: sr.nombre,
+          veces: 1,
+          largo: Number(sr.cantidad) || 1,
+          ancho: 1,
+          alto: 1
+        }
+      ]);
+    }
+    setCalcOpen(true);
+  };
 
-const sugerenciasSubrubrosFiltradas = useMemo(() => {
-const q = normalizarTexto(busquedaSubrubro);
-if (!q) return catalogoSubrubros.slice(0, 12);
-return catalogoSubrubros.filter((s) =>
-normalizarTexto(${s.codigo} ${s.nombre} ${s.rubroPadre}).includes(q)
-);
-}, [catalogoSubrubros, busquedaSubrubro]);
-
-const subSeleccionadoObj = useMemo(
-() => catalogoSubrubros.find((s) => s.recetaId === subSeleccionadoId) || null,
-[catalogoSubrubros, subSeleccionadoId]
-);
-
-const seleccionarSubrubroDelBuscador = (itemCat) => {
-setSubSeleccionadoId(itemCat.recetaId);
-setBusquedaSubrubro(itemCat.nombre);
-setCantidadSeleccionada(1);
-setPrecioSeleccionado(Number(itemCat.unitarioConBeneficio.toFixed(2)));
-};
-
-// ============================================================================
-// AGRUPACIÓN DE RUBROS (SOLO APARECEN SI TIENEN SUB-RUBROS CARGADOS) Y TOTALES
-// ============================================================================
-const rubrosActivosConSubrubros = useMemo(() => {
-const mapa = new Map();
-subrubrosObra.forEach((sr) => {
-const padre = sr.rubroPadre || '13. Equipamiento y Exteriores';
-if (!mapa.has(padre)) {
-mapa.set(padre, []);
-}
-mapa.get(padre).push(sr);
-});
-
-return Array.from(mapa.entries())
-  .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
-  .map(([rubroNombre, items]) => {
-    const totalRubro = items.reduce(
-      (acc, x) => acc + (Number(x.cantidad) || 0) * (Number(x.precioUnitario) || 0),
+  const guardarCalculadoraEnPresupuesto = () => {
+    if (!calcContext) return;
+    const totalCant = calcRefs.reduce(
+      (acc, r) => acc + calcularMetrajeReferencia(r, calcContext.unidad),
       0
     );
-    return {
-      rubroNombre,
-      subrubros: items,
-      totalRubro
+    const cantFinal = Number(totalCant.toFixed(2)) || 1;
+
+    if (calcContext.mode === 'EDIT' && calcContext.subrubroObraId) {
+      setSubrubrosObra((prev) =>
+        prev.map((x) =>
+          x.id === calcContext.subrubroObraId
+            ? { ...x, cantidad: cantFinal, referenciasCalc: calcRefs }
+            : x
+        )
+      );
+      mostrarToast(`Metraje actualizado: ${cantFinal} ${calcContext.unidad}`);
+    } else {
+      const nuevo = {
+        id: 'sr-' + Date.now(),
+        codigo: calcContext.codigo || 'SUB',
+        nombre: calcContext.nombre,
+        rubroPadre: calcContext.rubroPadre,
+        unidad: calcContext.unidad,
+        cantidad: cantFinal,
+        precioUnitario: Number(calcContext.precioUnitario) || 0,
+        recetaId: calcContext.recetaId || null,
+        referenciasCalc: calcRefs,
+        scope: calcContext.scope || 'GLOBAL'
+      };
+      setSubrubrosObra((prev) => [...prev, nuevo]);
+      setSubSeleccionadoId('');
+      setBusquedaSubrubro('');
+      mostrarToast(`Cargado en ${nuevo.rubroPadre}: ${cantFinal} ${nuevo.unidad}`);
+    }
+
+    setCalcOpen(false);
+    setCalcContext(null);
+  };
+
+  const agregarComponenteNuevoSub = (insumoObj) => {
+    if (!insumoObj) return;
+    const cantRubro = Math.max(0.0001, Number(nuevoSubForm.cantidadRubro) || 1);
+    setNuevoSubForm((prev) => ({
+      ...prev,
+      componentes: [
+        ...prev.componentes,
+        {
+          id: 'comp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          insumoId: insumoObj.id,
+          cantPorUnidad: 1,
+          cantTotal: Number((1 * cantRubro).toFixed(3))
+        }
+      ]
+    }));
+    setBusquedaComponenteInsumo('');
+  };
+
+  const actualizarCantidadRubroEnNuevoSub = (nuevaCantRubroRaw) => {
+    const nuevaCant = Number(nuevaCantRubroRaw) || 0;
+    const divisor = Math.max(0.0001, nuevaCant);
+    setNuevoSubForm((prev) => ({
+      ...prev,
+      cantidadRubro: nuevaCant,
+      componentes: prev.componentes.map((c) =>
+        prev.modoCarga === 'UNIDAD'
+          ? { ...c, cantTotal: Number(((Number(c.cantPorUnidad) || 0) * nuevaCant).toFixed(3)) }
+          : { ...c, cantPorUnidad: Number(((Number(c.cantTotal) || 0) / divisor).toFixed(4)) }
+      )
+    }));
+  };
+
+  const actualizarComponenteBidireccional = (compId, campoEditado, valorRaw) => {
+    const val = Number(valorRaw) || 0;
+    const cantRubro = Math.max(0.0001, Number(nuevoSubForm.cantidadRubro) || 1);
+    setNuevoSubForm((prev) => ({
+      ...prev,
+      componentes: prev.componentes.map((c) => {
+        if (c.id !== compId) return c;
+        if (campoEditado === 'UNIDAD') {
+          return {
+            ...c,
+            cantPorUnidad: val,
+            cantTotal: Number((val * cantRubro).toFixed(3))
+          };
+        }
+        return {
+          ...c,
+          cantTotal: val,
+          cantPorUnidad: Number((val / cantRubro).toFixed(4))
+        };
+      })
+    }));
+  };
+
+  const crearInsumoRapidoYAgregarlo = () => {
+    if (!insumoRapidoForm.nombre.trim()) return;
+    const ownerId = currentAccount?.id || 'anon';
+    const nuevoIns = {
+      id: 'ins-priv-' + Date.now(),
+      codigo: `INS-${insumosEfectivos.length + 1}`,
+      familia: insumoRapidoForm.familia,
+      nombre: insumoRapidoForm.nombre.trim(),
+      unidad: insumoRapidoForm.unidad || 'u',
+      precio: Number(insumoRapidoForm.precio) || 0,
+      vigenciaDias: 60,
+      actualizado: HOY_ISO,
+      scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
+      ownerId
     };
-  });
-
-
-}, [subrubrosObra]);
-
-const totalesObra = useMemo(() => {
-const recMap = new Map(recetasEfectivas.map((r) => [r.id, r]));
-
-let sumaSubtotales = 0;
-let totalMateriales = 0;
-let totalManoObra = 0;
-let totalHorasMO = 0;
-
-subrubrosObra.forEach((sr) => {
-  const cant = Number(sr.cantidad) || 0;
-  const pUnit = Number(sr.precioUnitario) || 0;
-  const subLinea = cant * pUnit;
-  sumaSubtotales += subLinea;
-
-  const rec = sr.recetaId ? recMap.get(sr.recetaId) : null;
-  const desglose = calcularDesgloseUnitarioReceta(rec);
-  totalHorasMO += desglose.horasUnit * cant;
-
-  const unitSugerido = desglose.unitarioConBeneficio || 1;
-  const escalaEdicion = desglose.unitarioConBeneficio > 0 ? pUnit / unitSugerido : 1;
-
-  if (desglose.directoUnit > 0) {
-    totalMateriales += desglose.matUnit * cant * escalaEdicion;
-    totalManoObra += desglose.moUnit * cant * escalaEdicion;
-  } else {
-    const directoLinea = subLinea / (factorBeneficio || 1);
-    totalMateriales += directoLinea * 0.6;
-    totalManoObra += directoLinea * 0.4;
-  }
-});
-
-const costoDirecto = totalMateriales + totalManoObra;
-const beneficio = Math.max(0, sumaSubtotales - costoDirecto);
-const neto = sumaSubtotales;
-const llssMonto = totalManoObra * factorLLSS;
-
-const esAdministracion = (config.tipoObra || 'CONTRATO') === 'ADMINISTRACION';
-const baseIva = esAdministracion
-  ? totalMateriales
-  : totalMateriales + totalManoObra + beneficio;
-const ivaMonto = baseIva * ((Number(config.ivaPct) || 0) / 100);
-
-const totalCostoObra = sumaSubtotales + llssMonto + ivaMonto;
-
-return {
-  costoDirecto,
-  neto,
-  totalMateriales,
-  totalManoObra,
-  totalHorasMO: Number(totalHorasMO.toFixed(1)),
-  beneficio,
-  sumaSubtotales,
-  llssMonto,
-  baseIva,
-  ivaMonto,
-  totalCostoObra
-};
-
-
-}, [
-subrubrosObra,
-recetasEfectivas,
-calcularDesgloseUnitarioReceta,
-factorBeneficio,
-factorLLSS,
-config.tipoObra,
-config.ivaPct
-]);
-
-// ============================================================================
-// ACCIONES DE PRESUPUESTO, CALCULADORA (+ref) Y SUB-RUBRO NUEVO
-// ============================================================================
-const agregarSubrubroDirectoAlPresupuesto = () => {
-if (!subSeleccionadoObj) {
-mostrarToast('Elegí primero un sub-rubro del buscador inteligente', 'warn');
-return;
-}
-const cant = Number(cantidadSeleccionada) || 1;
-const precio = Number(precioSeleccionado) || subSeleccionadoObj.unitarioConBeneficio;
-
-const nuevo = {
-  id: 'sr-' + Date.now(),
-  codigo: subSeleccionadoObj.codigo,
-  nombre: subSeleccionadoObj.nombre,
-  rubroPadre: subSeleccionadoObj.rubroPadre,
-  unidad: subSeleccionadoObj.unidad,
-  cantidad: Number(cant.toFixed(2)),
-  precioUnitario: Number(precio.toFixed(2)),
-  recetaId: subSeleccionadoObj.recetaId,
-  referenciasCalc: [],
-  scope: subSeleccionadoObj.scope || 'GLOBAL'
-};
-
-setSubrubrosObra((prev) => [...prev, nuevo]);
-setSubSeleccionadoId('');
-setBusquedaSubrubro('');
-setCantidadSeleccionada(1);
-mostrarToast(`Sub-rubro agregado en ${nuevo.rubroPadre}`);
-
-
-};
-
-const abrirCalculadoraParaCatalogo = (itemCat) => {
-const pUnit =
-subSeleccionadoId === itemCat.recetaId && precioSeleccionado > 0
-? precioSeleccionado
-: Number(itemCat.unitarioConBeneficio.toFixed(2));
-
-setCalcContext({
-  mode: 'NEW',
-  recetaId: itemCat.recetaId,
-  codigo: itemCat.codigo,
-  nombre: itemCat.nombre,
-  rubroPadre: itemCat.rubroPadre,
-  unidad: itemCat.unidad,
-  precioUnitario: pUnit,
-  scope: itemCat.scope || 'GLOBAL'
-});
-setCalcRefs([{ id: 'ref-' + Date.now(), referencia: 'Ref 1', veces: 1, largo: 1, ancho: 1, alto: 0.2 }]);
-setCalcOpen(true);
-
-
-};
-
-const abrirCalculadoraParaSubrubroCargado = (sr) => {
-setCalcContext({
-mode: 'EDIT',
-subrubroObraId: sr.id,
-recetaId: sr.recetaId,
-codigo: sr.codigo,
-nombre: sr.nombre,
-rubroPadre: sr.rubroPadre,
-unidad: sr.unidad,
-precioUnitario: sr.precioUnitario,
-scope: sr.scope || 'GLOBAL'
-});
-if (Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0) {
-setCalcRefs(sr.referenciasCalc);
-} else {
-setCalcRefs([
-{
-id: 'ref-' + Date.now(),
-referencia: sr.nombre,
-veces: 1,
-largo: Number(sr.cantidad) || 1,
-ancho: 1,
-alto: 1
-}
-]);
-}
-setCalcOpen(true);
-};
-
-const guardarCalculadoraEnPresupuesto = () => {
-if (!calcContext) return;
-const totalCant = calcRefs.reduce(
-(acc, r) => acc + calcularMetrajeReferencia(r, calcContext.unidad),
-0
-);
-const cantFinal = Number(totalCant.toFixed(2)) || 1;
-
-if (calcContext.mode === 'EDIT' && calcContext.subrubroObraId) {
-  setSubrubrosObra((prev) =>
-    prev.map((x) =>
-      x.id === calcContext.subrubroObraId
-        ? { ...x, cantidad: cantFinal, referenciasCalc: calcRefs }
-        : x
-    )
-  );
-  mostrarToast(`Metraje actualizado: ${cantFinal} ${calcContext.unidad}`);
-} else {
-  const nuevo = {
-    id: 'sr-' + Date.now(),
-    codigo: calcContext.codigo || 'SUB',
-    nombre: calcContext.nombre,
-    rubroPadre: calcContext.rubroPadre,
-    unidad: calcContext.unidad,
-    cantidad: cantFinal,
-    precioUnitario: Number(calcContext.precioUnitario) || 0,
-    recetaId: calcContext.recetaId || null,
-    referenciasCalc: calcRefs,
-    scope: calcContext.scope || 'GLOBAL'
+    setCustomInsumosExtra((prev) => [...prev, nuevoIns]);
+    agregarComponenteNuevoSub(nuevoIns);
+    setInsumoRapidoForm({ nombre: '', familia: 'Materiales', unidad: 'u', precio: 10 });
+    setCrearInsumoRapidoOpen(false);
+    mostrarToast('Insumo creado y sumado al sub-rubro');
   };
-  setSubrubrosObra((prev) => [...prev, nuevo]);
-  setSubSeleccionadoId('');
-  setBusquedaSubrubro('');
-  mostrarToast(`Cargado en ${nuevo.rubroPadre}: ${cantFinal} ${nuevo.unidad}`);
-}
 
-setCalcOpen(false);
-setCalcContext(null);
-
-
-};
-
-const agregarComponenteNuevoSub = (insumoObj) => {
-if (!insumoObj) return;
-const cantRubro = Math.max(0.0001, Number(nuevoSubForm.cantidadRubro) || 1);
-setNuevoSubForm((prev) => ({
-...prev,
-componentes: [
-...prev.componentes,
-{
-id: 'comp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
-insumoId: insumoObj.id,
-cantPorUnidad: 1,
-cantTotal: Number((1 * cantRubro).toFixed(3))
-}
-]
-}));
-setBusquedaComponenteInsumo('');
-};
-
-const actualizarCantidadRubroEnNuevoSub = (nuevaCantRubroRaw) => {
-const nuevaCant = Number(nuevaCantRubroRaw) || 0;
-const divisor = Math.max(0.0001, nuevaCant);
-setNuevoSubForm((prev) => ({
-...prev,
-cantidadRubro: nuevaCant,
-componentes: prev.componentes.map((c) =>
-prev.modoCarga === 'UNIDAD'
-? { ...c, cantTotal: Number(((Number(c.cantPorUnidad) || 0) * nuevaCant).toFixed(3)) }
-: { ...c, cantPorUnidad: Number(((Number(c.cantTotal) || 0) / divisor).toFixed(4)) }
-)
-}));
-};
-
-const actualizarComponenteBidireccional = (compId, campoEditado, valorRaw) => {
-const val = Number(valorRaw) || 0;
-const cantRubro = Math.max(0.0001, Number(nuevoSubForm.cantidadRubro) || 1);
-setNuevoSubForm((prev) => ({
-...prev,
-componentes: prev.componentes.map((c) => {
-if (c.id !== compId) return c;
-if (campoEditado === 'UNIDAD') {
-return {
-...c,
-cantPorUnidad: val,
-cantTotal: Number((val * cantRubro).toFixed(3))
-};
-}
-return {
-...c,
-cantTotal: val,
-cantPorUnidad: Number((val / cantRubro).toFixed(4))
-};
-})
-}));
-};
-
-const crearInsumoRapidoYAgregarlo = () => {
-if (!insumoRapidoForm.nombre.trim()) return;
-const ownerId = currentAccount?.id || 'anon';
-const nuevoIns = {
-id: 'ins-priv-' + Date.now(),
-codigo: INS-${insumosEfectivos.length + 1},
-familia: insumoRapidoForm.familia,
-nombre: insumoRapidoForm.nombre.trim(),
-unidad: insumoRapidoForm.unidad || 'u',
-precio: Number(insumoRapidoForm.precio) || 0,
-vigenciaDias: 60,
-actualizado: HOY_ISO,
-scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
-ownerId
-};
-setCustomInsumosExtra((prev) => [...prev, nuevoIns]);
-agregarComponenteNuevoSub(nuevoIns);
-setInsumoRapidoForm({ nombre: '', familia: 'Materiales', unidad: 'u', precio: 10 });
-setCrearInsumoRapidoOpen(false);
-mostrarToast('Insumo creado y sumado al sub-rubro');
-};
-
-const registrarPropuestaEnNube = async (propuesta) => {
-setProposals((prev) => [propuesta, ...prev]);
-if (!db) {
-try {
-const prev = JSON.parse(localStorage.getItem('presu_proposals_v3') || '[]');
-localStorage.setItem('presu_proposals_v3', JSON.stringify([propuesta, ...prev]));
-} catch {}
-return;
-}
-try {
-await setDoc(
-doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', propuesta.id),
-propuesta
-);
-} catch (err) {
-console.warn('Propuesta en respaldo local:', err);
-}
-};
-
-const guardarNuevoSubrubroEnBaseYObra = async (e) => {
-e.preventDefault();
-if (!nuevoSubForm.nombre.trim()) {
-mostrarToast('Ingresá el nombre del sub-rubro', 'warn');
-return;
-}
-if (nuevoSubForm.componentes.length === 0) {
-mostrarToast('Agregá al menos un material o mano de obra con el botón +', 'warn');
-return;
-}
-
-const ownerId = currentAccount?.id || 'anon';
-const ownerEmail = currentAccount?.email || '';
-const ownerNombre = currentAccount?.nombre || 'Profesional';
-const rubroPadreElegido =
-  (filtroRubroPadreInput || nuevoSubForm.rubroPadre || '03. Mampostería y Cerramientos').trim();
-
-const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
-let horasPorUnidad = 0;
-const insumosReceta = nuevoSubForm.componentes.map((c) => {
-  const ins = insMap.get(c.insumoId);
-  if (ins && (normalizarTexto(ins.unidad) === 'hs' || normalizarTexto(ins.familia).includes('mano de obra'))) {
-    horasPorUnidad += Number(c.cantPorUnidad) || 0;
-  }
-  return {
-    insumoId: c.insumoId,
-    cantidad: Number(c.cantPorUnidad) || 0
+  const registrarPropuestaEnNube = async (propuesta) => {
+    setProposals((prev) => [propuesta, ...prev]);
+    if (!db) {
+      try {
+        const prev = JSON.parse(localStorage.getItem('presu_proposals_v3') || '[]');
+        localStorage.setItem('presu_proposals_v3', JSON.stringify([propuesta, ...prev]));
+      } catch {}
+      return;
+    }
+    try {
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', propuesta.id),
+        propuesta
+      );
+    } catch (err) {
+      console.warn('Propuesta en respaldo local:', err);
+    }
   };
-});
 
-const recetaIdNueva = 'rec-custom-' + Date.now();
-const nuevaReceta = {
-  id: recetaIdNueva,
-  codigo: nuevoSubForm.codigo.trim() || `SUB-${recetasEfectivas.length + 1}`,
-  rubroPadre: rubroPadreElegido,
-  rubro: nuevoSubForm.nombre.trim(),
-  unidad: nuevoSubForm.unidad || 'm²',
-  rendimientoHs: Number(horasPorUnidad.toFixed(2)),
-  scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
-  ownerId,
-  ownerEmail,
-  status: isAdminSession ? 'APROBADO' : 'PENDIENTE',
-  insumos: insumosReceta
-};
+  const guardarNuevoSubrubroEnBaseYObra = async (e) => {
+    e.preventDefault();
+    if (!nuevoSubForm.nombre.trim()) {
+      mostrarToast('Ingresá el nombre del sub-rubro', 'warn');
+      return;
+    }
+    if (nuevoSubForm.componentes.length === 0) {
+      mostrarToast('Agregá al menos un material o mano de obra con el botón +', 'warn');
+      return;
+    }
 
-if (isAdminSession) {
-  const nextCatalog = {
-    insumos: masterCatalog.insumos || [],
-    recetas: [...(masterCatalog.recetas || []), nuevaReceta]
-  };
-  setMasterCatalog(nextCatalog);
-  if (db) {
-    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
-      ...nextCatalog,
-      updatedAt: new Date().toISOString()
+    const ownerId = currentAccount?.id || 'anon';
+    const ownerEmail = currentAccount?.email || '';
+    const ownerNombre = currentAccount?.nombre || 'Profesional';
+    const rubroPadreElegido =
+      (filtroRubroPadreInput || nuevoSubForm.rubroPadre || '03. Mampostería y Cerramientos').trim();
+
+    const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
+    let horasPorUnidad = 0;
+    const insumosReceta = nuevoSubForm.componentes.map((c) => {
+      const ins = insMap.get(c.insumoId);
+      if (ins && (normalizarTexto(ins.unidad) === 'hs' || normalizarTexto(ins.familia).includes('mano de obra'))) {
+        horasPorUnidad += Number(c.cantPorUnidad) || 0;
+      }
+      return {
+        insumoId: c.insumoId,
+        cantidad: Number(c.cantPorUnidad) || 0
+      };
     });
-  } else {
-    localStorage.setItem('presu_master_catalog_v3', JSON.stringify(nextCatalog));
-  }
-} else {
-  setCustomRecetasExtra((prev) => [...prev, nuevaReceta]);
-  await registrarPropuestaEnNube({
-    id: 'prop-' + Date.now(),
-    status: 'PENDIENTE',
-    ownerId,
-    ownerEmail,
-    ownerNombre,
-    createdAt: new Date().toISOString(),
-    receta: nuevaReceta,
-    insumosPrivados: customInsumosExtra.filter((i) =>
-      insumosReceta.some((ir) => ir.insumoId === i.id)
-    )
-  });
-}
 
-const desglose = calcularDesgloseUnitarioReceta(nuevaReceta);
-const cantObra = Number(nuevoSubForm.cantidadRubro) || 1;
+    const recetaIdNueva = 'rec-custom-' + Date.now();
+    const nuevaReceta = {
+      id: recetaIdNueva,
+      codigo: nuevoSubForm.codigo.trim() || `SUB-${recetasEfectivas.length + 1}`,
+      rubroPadre: rubroPadreElegido,
+      rubro: nuevoSubForm.nombre.trim(),
+      unidad: nuevoSubForm.unidad || 'm²',
+      rendimientoHs: Number(horasPorUnidad.toFixed(2)),
+      scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
+      ownerId,
+      ownerEmail,
+      status: isAdminSession ? 'APROBADO' : 'PENDIENTE',
+      insumos: insumosReceta
+    };
 
-setSubrubrosObra((prev) => [
-  ...prev,
-  {
-    id: 'sr-' + Date.now(),
-    codigo: nuevaReceta.codigo,
-    nombre: nuevaReceta.rubro,
-    rubroPadre: rubroPadreElegido,
-    unidad: nuevaReceta.unidad,
-    cantidad: cantObra,
-    precioUnitario: Number(desglose.unitarioConBeneficio.toFixed(2)),
-    recetaId: recetaIdNueva,
-    referenciasCalc: [],
-    scope: nuevaReceta.scope
-  }
-]);
+    if (isAdminSession) {
+      const nextCatalog = {
+        insumos: masterCatalog.insumos || [],
+        recetas: [...(masterCatalog.recetas || []), nuevaReceta]
+      };
+      setMasterCatalog(nextCatalog);
+      if (db) {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
+          ...nextCatalog,
+          updatedAt: new Date().toISOString()
+        });
+      } else {
+        localStorage.setItem('presu_master_catalog_v3', JSON.stringify(nextCatalog));
+      }
+    } else {
+      setCustomRecetasExtra((prev) => [...prev, nuevaReceta]);
+      await registrarPropuestaEnNube({
+        id: 'prop-' + Date.now(),
+        status: 'PENDIENTE',
+        ownerId,
+        ownerEmail,
+        ownerNombre,
+        createdAt: new Date().toISOString(),
+        receta: nuevaReceta,
+        insumosPrivados: customInsumosExtra.filter((i) =>
+          insumosReceta.some((ir) => ir.insumoId === i.id)
+        )
+      });
+    }
 
-setNuevoSubOpen(false);
-setBusquedaSubrubro('');
-setNuevoSubForm({
-  codigo: `SUB-${recetasEfectivas.length + 2}`,
-  nombre: '',
-  rubroPadre: rubroPadreElegido,
-  unidad: 'm²',
-  cantidadRubro: 10,
-  modoCarga: 'UNIDAD',
-  componentes: []
-});
-mostrarToast(
-  isAdminSession
-    ? 'Sub-rubro guardado globalmente y cargado al presupuesto'
-    : 'Sub-rubro guardado en tu base, cargado a la obra y enviado a aprobación Admin'
-);
+    const desglose = calcularDesgloseUnitarioReceta(nuevaReceta);
+    const cantObra = Number(nuevoSubForm.cantidadRubro) || 1;
 
+    setSubrubrosObra((prev) => [
+      ...prev,
+      {
+        id: 'sr-' + Date.now(),
+        codigo: nuevaReceta.codigo,
+        nombre: nuevaReceta.rubro,
+        rubroPadre: rubroPadreElegido,
+        unidad: nuevaReceta.unidad,
+        cantidad: cantObra,
+        precioUnitario: Number(desglose.unitarioConBeneficio.toFixed(2)),
+        recetaId: recetaIdNueva,
+        referenciasCalc: [],
+        scope: nuevaReceta.scope
+      }
+    ]);
 
-};
+    setNuevoSubOpen(false);
+    setBusquedaSubrubro('');
+    setNuevoSubForm({
+      codigo: `SUB-${recetasEfectivas.length + 2}`,
+      nombre: '',
+      rubroPadre: rubroPadreElegido,
+      unidad: 'm²',
+      cantidadRubro: 10,
+      modoCarga: 'UNIDAD',
+      componentes: []
+    });
+    mostrarToast(
+      isAdminSession
+        ? 'Sub-rubro guardado globalmente y cargado al presupuesto'
+        : 'Sub-rubro guardado en tu base, cargado a la obra y enviado a aprobación Admin'
+    );
+  };
 
-const aprobarPropuestaAdmin = async (prop) => {
-const nextInsumos = [...(masterCatalog.insumos || [])];
-const listaPrivados = prop.insumosPrivados || (prop.insumoPrivado ? [prop.insumoPrivado] : []);
-listaPrivados.forEach((ip) => {
-if (ip && !nextInsumos.some((i) => i.id === ip.id)) {
-nextInsumos.push({ ...ip, scope: 'GLOBAL', status: 'APROBADO' });
-}
-});
+  const aprobarPropuestaAdmin = async (prop) => {
+    const nextInsumos = [...(masterCatalog.insumos || [])];
+    const listaPrivados = prop.insumosPrivados || (prop.insumoPrivado ? [prop.insumoPrivado] : []);
+    listaPrivados.forEach((ip) => {
+      if (ip && !nextInsumos.some((i) => i.id === ip.id)) {
+        nextInsumos.push({ ...ip, scope: 'GLOBAL', status: 'APROBADO' });
+      }
+    });
 
-const nextRecetas = [...(masterCatalog.recetas || [])];
-if (prop.receta && !nextRecetas.some((r) => r.id === prop.receta.id)) {
-  nextRecetas.push({ ...prop.receta, scope: 'GLOBAL', status: 'APROBADO' });
-}
-const nuevoCatalogo = { insumos: nextInsumos, recetas: nextRecetas };
-setMasterCatalog(nuevoCatalogo);
+    const nextRecetas = [...(masterCatalog.recetas || [])];
+    if (prop.receta && !nextRecetas.some((r) => r.id === prop.receta.id)) {
+      nextRecetas.push({ ...prop.receta, scope: 'GLOBAL', status: 'APROBADO' });
+    }
+    const nuevoCatalogo = { insumos: nextInsumos, recetas: nextRecetas };
+    setMasterCatalog(nuevoCatalogo);
 
-if (db) {
-  await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
-    ...nuevoCatalogo,
-    updatedAt: new Date().toISOString()
-  });
-  await setDoc(
-    doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
-    { status: 'APROBADO', reviewedAt: new Date().toISOString() },
-    { merge: true }
+    if (db) {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
+        ...nuevoCatalogo,
+        updatedAt: new Date().toISOString()
+      });
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
+        { status: 'APROBADO', reviewedAt: new Date().toISOString() },
+        { merge: true }
+      );
+    } else {
+      localStorage.setItem('presu_master_catalog_v3', JSON.stringify(nuevoCatalogo));
+    }
+    setProposals((prev) => prev.map((p) => (p.id === prop.id ? { ...p, status: 'APROBADO' } : p)));
+    mostrarToast('Sub-rubro aprobado: disponible para todos los clientes');
+  };
+
+  const crearNuevaObraCloud = async () => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta) return;
+    const nuevoCodigo = Math.max(580, ...userWorks.map((w) => Number(w.config?.codigo) || 580)) + 1;
+    const nuevaId = 'obra_' + Date.now();
+    const nuevaData = {
+      ownerAccountId: currentAccount.id,
+      ownerEmail: currentAccount.email,
+      firebaseUid: fbUser.uid,
+      config: {
+        ...INITIAL_CONFIG,
+        codigo: nuevoCodigo,
+        proyecto: `OBRA NUEVA #${nuevoCodigo}`,
+        superficie: 120
+      },
+      customInsumoPrices: {},
+      customInsumosExtra: [],
+      customRecetasExtra: [],
+      recetaOverrides: {},
+      subrubrosObra: [],
+      ganttPlan: {},
+      updatedAt: new Date().toISOString()
+    };
+
+    if (db) {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, nuevaId), nuevaData);
+    } else {
+      const next = [{ id: nuevaId, ...nuevaData }, ...userWorks];
+      setUserWorks(next);
+      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+    }
+    cargarObraEnMemoria({ id: nuevaId, ...nuevaData });
+    setModalMisObrasOpen(false);
+    mostrarToast(`Obra #${nuevoCodigo} creada en blanco`);
+  };
+
+  const duplicarObraCloud = async (obra) => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta || !obra) return;
+    const nuevoCodigo = Math.max(580, ...userWorks.map((w) => Number(w.config?.codigo) || 580)) + 1;
+    const nuevaId = 'obra_' + Date.now();
+    const { id: _oldId, ...resto } = obra;
+    const copia = {
+      ...resto,
+      config: {
+        ...(obra.config || INITIAL_CONFIG),
+        codigo: nuevoCodigo,
+        proyecto: `${obra.config?.proyecto || 'OBRA'} (COPIA)`
+      },
+      updatedAt: new Date().toISOString()
+    };
+    if (db) {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, nuevaId), copia);
+    } else {
+      const next = [{ id: nuevaId, ...copia }, ...userWorks];
+      setUserWorks(next);
+      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+    }
+    cargarObraEnMemoria({ id: nuevaId, ...copia });
+    mostrarToast('Obra duplicada');
+  };
+
+  const eliminarObraCloud = async (obraId) => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta) return;
+    if (userWorks.length <= 1) {
+      mostrarToast('Debe mantener al menos una obra activa', 'warn');
+      return;
+    }
+    if (db) {
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, obraId));
+    } else {
+      const next = userWorks.filter((w) => w.id !== obraId);
+      setUserWorks(next);
+      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+    }
+    if (obraId === activeWorkId) {
+      const otra = userWorks.find((w) => w.id !== obraId);
+      if (otra) cargarObraEnMemoria(otra);
+    }
+    mostrarToast('Obra eliminada');
+  };
+
+  const exportarCSV = () => {
+    const filas = [
+      ['Rubro', 'Codigo', 'SubRubro', 'Unidad', 'Cantidad', 'PrecioUnitario', 'Subtotal'],
+      ...subrubrosObra.map((sr) => [
+        `"${String(sr.rubroPadre || '').replace(/"/g, '""')}"`,
+        sr.codigo || '',
+        `"${String(sr.nombre || '').replace(/"/g, '""')}"`,
+        sr.unidad || '',
+        sr.cantidad || 0,
+        sr.precioUnitario || 0,
+        ((Number(sr.cantidad) || 0) * (Number(sr.precioUnitario) || 0)).toFixed(2)
+      ]),
+      ['', '', 'SUBTOTALES', '', '', '', totalesObra.sumaSubtotales.toFixed(2)],
+      ['', '', `LLSS (${config.llssPct || 0}% s/ MO)`, '', '', '', totalesObra.llssMonto.toFixed(2)],
+      ['', '', `IVA (${config.ivaPct || 0}% - ${config.tipoObra})`, '', '', '', totalesObra.ivaMonto.toFixed(2)],
+      ['', '', 'TOTAL COSTO DE LA OBRA', '', '', '', totalesObra.totalCostoObra.toFixed(2)]
+    ];
+    const csv = filas.map((r) => r.join(';')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `presupuesto_obra_${config.codigo || '1'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    mostrarToast('CSV exportado con LLSS e IVA');
+  };
+
+  const propuestasPendientesCount = useMemo(
+    () => proposals.filter((p) => p.status === 'PENDIENTE').length,
+    [proposals]
   );
-} else {
-  localStorage.setItem('presu_master_catalog_v3', JSON.stringify(nuevoCatalogo));
-}
-setProposals((prev) => prev.map((p) => (p.id === prop.id ? { ...p, status: 'APROBADO' } : p)));
-mostrarToast('Sub-rubro aprobado: disponible para todos los clientes');
 
+  // ============================================================================
+  // RENDERIZADO CONDICIONAL DE SESIÓN
+  // ============================================================================
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
+        <div className="flex items-center gap-3 text-sm">
+          <Cloud className="w-5 h-5 animate-pulse text-blue-400" />
+          <span>Cargando entorno de presupuestos...</span>
+        </div>
+      </div>
+    );
+  }
 
-};
-
-const crearNuevaObraCloud = async () => {
-if (!fbUser || !currentAccount || !coleccionObrasCuenta) return;
-const nuevoCodigo = Math.max(580, ...userWorks.map((w) => Number(w.config?.codigo) || 580)) + 1;
-const nuevaId = 'obra_' + Date.now();
-const nuevaData = {
-ownerAccountId: currentAccount.id,
-ownerEmail: currentAccount.email,
-firebaseUid: fbUser.uid,
-config: {
-...INITIAL_CONFIG,
-codigo: nuevoCodigo,
-proyecto: OBRA NUEVA #${nuevoCodigo},
-superficie: 120
-},
-customInsumoPrices: {},
-customInsumosExtra: [],
-customRecetasExtra: [],
-recetaOverrides: {},
-subrubrosObra: [],
-ganttPlan: {},
-updatedAt: new Date().toISOString()
-};
-
-if (db) {
-  await setDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, nuevaId), nuevaData);
-} else {
-  const next = [{ id: nuevaId, ...nuevaData }, ...userWorks];
-  setUserWorks(next);
-  localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
-}
-cargarObraEnMemoria({ id: nuevaId, ...nuevaData });
-setModalMisObrasOpen(false);
-mostrarToast(`Obra #${nuevoCodigo} creada en blanco`);
-
-
-};
-
-const duplicarObraCloud = async (obra) => {
-if (!fbUser || !currentAccount || !coleccionObrasCuenta || !obra) return;
-const nuevoCodigo = Math.max(580, ...userWorks.map((w) => Number(w.config?.codigo) || 580)) + 1;
-const nuevaId = 'obra_' + Date.now();
-const { id: _oldId, ...resto } = obra;
-const copia = {
-...resto,
-config: {
-...(obra.config || INITIAL_CONFIG),
-codigo: nuevoCodigo,
-proyecto: ${obra.config?.proyecto || 'OBRA'} (COPIA)
-},
-updatedAt: new Date().toISOString()
-};
-if (db) {
-await setDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, nuevaId), copia);
-} else {
-const next = [{ id: nuevaId, ...copia }, ...userWorks];
-setUserWorks(next);
-localStorage.setItem(presu_${coleccionObrasCuenta}, JSON.stringify(next));
-}
-cargarObraEnMemoria({ id: nuevaId, ...copia });
-mostrarToast('Obra duplicada');
-};
-
-const eliminarObraCloud = async (obraId) => {
-if (!fbUser || !currentAccount || !coleccionObrasCuenta) return;
-if (userWorks.length <= 1) {
-mostrarToast('Debe mantener al menos una obra activa', 'warn');
-return;
-}
-if (db) {
-await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, obraId));
-} else {
-const next = userWorks.filter((w) => w.id !== obraId);
-setUserWorks(next);
-localStorage.setItem(presu_${coleccionObrasCuenta}, JSON.stringify(next));
-}
-if (obraId === activeWorkId) {
-const otra = userWorks.find((w) => w.id !== obraId);
-if (otra) cargarObraEnMemoria(otra);
-}
-mostrarToast('Obra eliminada');
-};
-
-const exportarCSV = () => {
-const filas = [
-['Rubro', 'Codigo', 'SubRubro', 'Unidad', 'Cantidad', 'PrecioUnitario', 'Subtotal'],
-...subrubrosObra.map((sr) => [
-"${String(sr.rubroPadre || '').replace(/"/g, '""')}",
-sr.codigo || '',
-"${String(sr.nombre || '').replace(/"/g, '""')}",
-sr.unidad || '',
-sr.cantidad || 0,
-sr.precioUnitario || 0,
-((Number(sr.cantidad) || 0) * (Number(sr.precioUnitario) || 0)).toFixed(2)
-]),
-['', '', 'SUBTOTALES', '', '', '', totalesObra.sumaSubtotales.toFixed(2)],
-['', '', LLSS (${config.llssPct || 0}% s/ MO), '', '', '', totalesObra.llssMonto.toFixed(2)],
-['', '', IVA (${config.ivaPct || 0}% - ${config.tipoObra}), '', '', '', totalesObra.ivaMonto.toFixed(2)],
-['', '', 'TOTAL COSTO DE LA OBRA', '', '', '', totalesObra.totalCostoObra.toFixed(2)]
-];
-const csv = filas.map((r) => r.join(';')).join('\n');
-const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-const url = URL.createObjectURL(blob);
-const a = document.createElement('a');
-a.href = url;
-a.download = presupuesto_obra_${config.codigo || '1'}.csv;
-a.click();
-URL.revokeObjectURL(url);
-mostrarToast('CSV exportado con LLSS e IVA');
-};
-
-const propuestasPendientesCount = useMemo(
-() => proposals.filter((p) => p.status === 'PENDIENTE').length,
-[proposals]
-);
-
-// ============================================================================
-// RENDERIZADO CONDICIONAL DE SESIÓN
-// ============================================================================
-if (!authReady) {
-return (
-
-
-
-Cargando entorno de presupuestos...
-
-
-);
-}
-
-if (!currentAccount) {
-return (
-<>
-<AuthPortalMinimalista
-fbUser={fbUser}
-registeredUsers={registeredUsers}
-systemSettings={systemSettings}
-onRegisterLocalUser={(nuevaCuentaConId) => {
-setRegisteredUsers((prev) => {
-const existe = prev.some((u) => u.id === nuevaCuentaConId.id);
-const next = existe
-? prev.map((u) => (u.id === nuevaCuentaConId.id ? { ...u, ...nuevaCuentaConId } : u))
-: [nuevaCuentaConId, ...prev];
-try {
-localStorage.setItem('presu_reg_users_v3', JSON.stringify(next));
-} catch {}
-return next;
-});
-}}
-onAbrirManual={() => {
-setPlacaManualIdx(0);
-setModalManualOpen(true);
-}}
-onLoginSuccess={(cuenta, comoAdmin) => {
-setCurrentAccount(cuenta);
-setIsAdminSession(Boolean(comoAdmin));
-setVistaActiva(comoAdmin ? 5 : 0);
-mostrarToast(comoAdmin ? 'Sesión iniciada como Administrador' : Bienvenido, ${cuenta.nombre});
-}}
-/>
-{modalManualOpen && (
-<ModalVisorManual
-placaIdx={placaManualIdx}
-setPlacaIdx={setPlacaManualIdx}
-onClose={() => setModalManualOpen(false)}
-/>
-)}
-</>
-);
-}
-
-const navItems = [
-{ id: 6, label: 'Obra', icon: Building2 },
-{ id: 0, label: 'Presupuesto', icon: FileText },
-{ id: 1, label: 'Calculadora', icon: Calculator },
-{ id: 2, label: 'Insumos', icon: Package },
-{ id: 3, label: 'Recetas', icon: Layers },
-{ id: 4, label: 'Cronograma Gantt', icon: CalendarRange },
-...(isAdminSession
-? [{ id: 5, label: Admin${propuestasPendientesCount ?  (${propuestasPendientesCount}) : ''}, icon: ShieldCheck }]
-: [])
-];
-
-const insumosFiltradosParaComponente = insumosEfectivos
-.filter((i) => {
-const q = normalizarTexto(busquedaComponenteInsumo);
-if (!q) return true;
-return normalizarTexto(${i.codigo} ${i.nombre} ${i.familia}).includes(q);
-})
-.slice(0, 10);
-
-return (
-
-{/* BARRA SUPERIOR Y PESTAÑAS */}
-
-
-
-
-
-
-
-
-{config.proyecto}
-
-#{config.codigo}
-
-
-
-{currentAccount.nombre}
-•
-{config.tipoObra === 'ADMINISTRACION' ? 'Por Administración' : 'Por Contrato'}
-•
-
-{syncState === 'guardando' && }
-{syncState === 'sincronizado' && }
-{syncState === 'error' && }
-
-{syncState === 'guardando' ? 'Guardando...' : syncState === 'error' ? 'Error sync' : 'Sincronizado'}
-
-
-
-
-
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setModalMisObrasOpen(true)}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-        >
-          <FolderOpen className="w-4 h-4 text-blue-400" />
-          <span>Mis Obras ({userWorks.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={exportarCSV}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-        >
-          <Download className="w-4 h-4 text-amber-400" />
-          <span>CSV</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
+  if (!currentAccount) {
+    return (
+      <>
+        <AuthPortalMinimalista
+          fbUser={fbUser}
+          registeredUsers={registeredUsers}
+          systemSettings={systemSettings}
+          onRegisterLocalUser={(nuevaCuentaConId) => {
+            setRegisteredUsers((prev) => {
+              const existe = prev.some((u) => u.id === nuevaCuentaConId.id);
+              const next = existe
+                ? prev.map((u) => (u.id === nuevaCuentaConId.id ? { ...u, ...nuevaCuentaConId } : u))
+                : [nuevaCuentaConId, ...prev];
+              try {
+                localStorage.setItem('presu_reg_users_v3', JSON.stringify(next));
+              } catch {}
+              return next;
+            });
+          }}
+          onAbrirManual={() => {
             setPlacaManualIdx(0);
             setModalManualOpen(true);
           }}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-        >
-          <BookOpen className="w-4 h-4 text-emerald-400" />
-          <span>Guía</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-        >
-          <Printer className="w-4 h-4" />
-          <span>Imprimir</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setCurrentAccount(null);
-            setIsAdminSession(false);
+          onLoginSuccess={(cuenta, comoAdmin) => {
+            setCurrentAccount(cuenta);
+            setIsAdminSession(Boolean(comoAdmin));
+            setVistaActiva(comoAdmin ? 5 : 0);
+            mostrarToast(comoAdmin ? 'Sesión iniciada como Administrador' : `Bienvenido, ${cuenta.nombre}`);
           }}
-          className="px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-xs font-medium inline-flex items-center gap-1.5"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>Salir</span>
-        </button>
-      </div>
-    </div>
+        />
+        {modalManualOpen && (
+          <ModalVisorManual
+            placaIdx={placaManualIdx}
+            setPlacaIdx={setPlacaManualIdx}
+            onClose={() => setModalManualOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
 
-    <div className="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto pb-2">
-      {navItems.map((item) => {
-        const Icon = item.icon;
-        const active = vistaActiva === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setVistaActiva(item.id)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition ${
-              active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
-            }`}
-          >
-            {Icon && <Icon className="w-3.5 h-3.5" />}
-            <span>{item.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  </header>
+  const navItems = [
+    { id: 6, label: 'Obra', icon: Building2 },
+    { id: 0, label: 'Presupuesto', icon: FileText },
+    { id: 1, label: 'Calculadora', icon: Calculator },
+    { id: 2, label: 'Insumos', icon: Package },
+    { id: 3, label: 'Recetas', icon: Layers },
+    { id: 4, label: 'Cronograma Gantt', icon: CalendarRange },
+    ...(isAdminSession
+      ? [{ id: 5, label: `Admin${propuestasPendientesCount ? ` (${propuestasPendientesCount})` : ''}`, icon: ShieldCheck }]
+      : [])
+  ];
 
-  <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-4 space-y-4">
-    {/* ====================================================================
-        PESTAÑA "OBRA": DATOS DE OBRA E INDICADORES GLOBALES
-    ==================================================================== */}
-    {vistaActiva === 6 && (
-      <section className="space-y-4">
-        <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-5 space-y-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-            <div>
-              <h2 className="text-sm font-bold uppercase tracking-wider text-blue-300">
-                Datos de Obra e Indicadores Globales (Aplican a todos los rubros y sub-rubros)
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Nota Moneda UI: la cotización de la Unidad Indexada (UI) se descargará actualizada desde la página del BROU (aún no habilitada).
-              </p>
+  const insumosFiltradosParaComponente = insumosEfectivos
+    .filter((i) => {
+      const q = normalizarTexto(busquedaComponenteInsumo);
+      if (!q) return true;
+      return normalizarTexto(`${i.codigo} ${i.nombre} ${i.familia}`).includes(q);
+    })
+    .slice(0, 10);
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
+      {/* BARRA SUPERIOR Y PESTAÑAS */}
+      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 print:hidden">
+        <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow">
+              <Building2 className="w-5 h-5" />
             </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm sm:text-base tracking-tight">{config.proyecto}</span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                  #{config.codigo}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span>{currentAccount.nombre}</span>
+                <span>•</span>
+                <span>{config.tipoObra === 'ADMINISTRACION' ? 'Por Administración' : 'Por Contrato'}</span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1">
+                  {syncState === 'guardando' && <Cloud className="w-3.5 h-3.5 text-amber-400 animate-pulse" />}
+                  {syncState === 'sincronizado' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
+                  {syncState === 'error' && <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />}
+                  <span>
+                    {syncState === 'guardando' ? 'Guardando...' : syncState === 'error' ? 'Error sync' : 'Sincronizado'}
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setVistaActiva(0)}
-              className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold"
+              onClick={() => setModalMisObrasOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
             >
-              Ir a Presupuesto →
+              <FolderOpen className="w-4 h-4 text-blue-400" />
+              <span>Mis Obras ({userWorks.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={exportarCSV}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Download className="w-4 h-4 text-amber-400" />
+              <span>CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPlacaManualIdx(0);
+                setModalManualOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <BookOpen className="w-4 h-4 text-emerald-400" />
+              <span>Guía</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Imprimir</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCurrentAccount(null);
+                setIsAdminSession(false);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Salir</span>
             </button>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Nombre Proyecto / Obra</label>
-              <input
-                value={config.proyecto || ''}
-                onChange={(e) => setConfig({ ...config, proyecto: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Cliente</label>
-              <input
-                value={config.comitente || ''}
-                onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
-                placeholder="Nombre del cliente"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Domicilio de Obra</label>
-              <input
-                value={config.domicilio || ''}
-                onChange={(e) => setConfig({ ...config, domicilio: e.target.value })}
-                placeholder="Dirección"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Teléfono</label>
-              <input
-                value={config.telefono || ''}
-                onChange={(e) => setConfig({ ...config, telefono: e.target.value })}
-                placeholder="Teléfono"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Correo</label>
-              <input
-                value={config.correo || ''}
-                onChange={(e) => setConfig({ ...config, correo: e.target.value })}
-                placeholder="correo@cliente.com"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 pt-1">
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Moneda</label>
-              <select
-                value={config.moneda || 'USD'}
-                onChange={(e) => setConfig({ ...config, moneda: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
-              >
-                <option value="USD">USD</option>
-                <option value="URU">$ URU</option>
-                <option value="ARS">$ ARG</option>
-                <option value="UI" disabled>
-                  UI (BROU - no habilitado aún)
-                </option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Tipo de Obra</label>
-              <select
-                value={config.tipoObra || 'CONTRATO'}
-                onChange={(e) => setConfig({ ...config, tipoObra: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
-              >
-                <option value="CONTRATO">Contrato</option>
-                <option value="ADMINISTRACION">Administración</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-semibold text-amber-300 uppercase">LLSS % (s/ MO)</label>
-              <input
-                type="number"
-                step="0.1"
-                value={config.llssPct ?? 0}
-                onChange={(e) => setConfig({ ...config, llssPct: Number(e.target.value) || 0 })}
-                className="mt-1 w-full rounded-lg border border-amber-500/60 bg-slate-800 text-white px-3 py-2 text-sm font-semibold"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">IVA (%)</label>
-              <input
-                type="number"
-                step="0.1"
-                value={config.ivaPct}
-                onChange={(e) => setConfig({ ...config, ivaPct: Number(e.target.value) || 0 })}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Beneficio (%)</label>
-              <input
-                type="number"
-                step="0.1"
-                value={config.beneficioPct}
-                onChange={(e) => setConfig({ ...config, beneficioPct: Number(e.target.value) || 0 })}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Desperdicio Mat. %</label>
-              <input
-                type="number"
-                step="0.1"
-                value={config.desperdicioMatPct ?? 0}
-                onChange={(e) => setConfig({ ...config, desperdicioMatPct: Number(e.target.value) || 0 })}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Rendimiento MO %</label>
-              <input
-                type="number"
-                value={config.rendimientoMoPct ?? 100}
-                onChange={(e) => setConfig({ ...config, rendimientoMoPct: Number(e.target.value) || 100 })}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] font-semibold text-slate-300 uppercase">Superficie (m²)</label>
-              <input
-                type="number"
-                value={config.superficie}
-                onChange={(e) => setConfig({ ...config, superficie: Number(e.target.value) || 0 })}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-              />
-            </div>
-          </div>
         </div>
-      </section>
-    )}
 
-    {/* ====================================================================
-        INDICADORES COMPACTOS (30% DEL TAMAÑO ANTERIOR):
-        "Costo Directo", "Neto", "Materiales", "Mano de Obra", "Beneficio", "Total Final"
-    ==================================================================== */}
-    {vistaActiva !== 5 && (
-      <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-        <CompactKpiButton
-          label="Costo Directo"
-          value={formatMoney(totalesObra.costoDirecto, config.moneda)}
-          sub={`${rubrosActivosConSubrubros.length} rubros activos`}
-        />
-        <CompactKpiButton
-          label="Neto"
-          value={formatMoney(totalesObra.neto, config.moneda)}
-          sub="Subtotales s/ imp."
-        />
-        <CompactKpiButton
-          label="Materiales"
-          value={formatMoney(totalesObra.totalMateriales, config.moneda)}
-          sub={`Desp. +${config.desperdicioMatPct || 0}%`}
-        />
-        <CompactKpiButton
-          label="Mano de Obra"
-          value={formatMoney(totalesObra.totalManoObra, config.moneda)}
-          sub={`${totalesObra.totalHorasMO} hs · LLSS ${config.llssPct || 0}%`}
-        />
-        <CompactKpiButton
-          label="Beneficio"
-          value={formatMoney(totalesObra.beneficio, config.moneda)}
-          sub={`Margen ${config.beneficioPct || 0}%`}
-        />
-        <CompactKpiButton
-          label="Total Final"
-          value={formatMoney(totalesObra.totalCostoObra, config.moneda)}
-          sub={`c/ LLSS + IVA ${config.ivaPct}%`}
-          highlight
-        />
-      </section>
-    )}
-
-    {/* ====================================================================
-        PESTAÑA "PRESUPUESTO"
-    ==================================================================== */}
-    {vistaActiva === 0 && (
-      <section className="space-y-4">
-        {/* 1) FORMULARIO INDEPENDIENTE: CALCULADORA (+ref / Guardar) */}
-        {calcOpen && calcContext && (
-          <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 space-y-3 shadow-md print:hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 pb-2">
-              <div>
-                <span className="text-[11px] font-bold uppercase text-emerald-700">
-                  Calculadora de Metrajes por Referencia
-                </span>
-                <h3 className="text-sm font-extrabold text-slate-900">
-                  {calcContext.codigo} — {calcContext.nombre}{' '}
-                  <span className="text-emerald-700">({calcContext.unidad})</span>
-                </h3>
-                <p className="text-[11px] text-slate-600">
-                  Rubro destino: <strong>{calcContext.rubroPadre}</strong>
-                </p>
-              </div>
+        <div className="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto pb-2">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = vistaActiva === item.id;
+            return (
               <button
+                key={item.id}
                 type="button"
-                onClick={() => setCalcOpen(false)}
-                className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                onClick={() => setVistaActiva(item.id)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition ${
+                  active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+                }`}
               >
-                Cerrar
+                {Icon && <Icon className="w-3.5 h-3.5" />}
+                <span>{item.label}</span>
               </button>
-            </div>
+            );
+          })}
+        </div>
+      </header>
 
-            {(() => {
-              const tipoDim = tipoDimensionUnidad(calcContext.unidad);
-              const sumaTotal = calcRefs.reduce(
-                (s, r) => s + calcularMetrajeReferencia(r, calcContext.unidad),
-                0
-              );
-
-              return (
-                <>
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-12 gap-2 text-[11px] font-bold uppercase text-slate-500 px-1">
-                      <div className="col-span-4">Referencia (ej: Patín P1, Viga V1)</div>
-                      <div className="col-span-1 text-right">Cant.</div>
-                      {tipoDim !== 'U' && <div className="col-span-2 text-right">Largo (m)</div>}
-                      {(tipoDim === 'M2' || tipoDim === 'M3') && (
-                        <div className="col-span-2 text-right">Ancho (m)</div>
-                      )}
-                      {tipoDim === 'M3' && <div className="col-span-1 text-right">Alto (m)</div>}
-                      <div className="col-span-2 text-right">Subtotal ({calcContext.unidad})</div>
-                    </div>
-
-                    {calcRefs.map((fila, idx) => {
-                      const parcial = calcularMetrajeReferencia(fila, calcContext.unidad);
-                      return (
-                        <div key={fila.id} className="grid grid-cols-12 gap-2 items-center text-xs">
-                          <input
-                            value={fila.referencia}
-                            onChange={(e) =>
-                              setCalcRefs((p) =>
-                                p.map((r, i) => (i === idx ? { ...r, referencia: e.target.value } : r))
-                              )
-                            }
-                            placeholder="Ej: Patín C1 / Viga 2"
-                            className="col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-                          />
-                          <input
-                            type="number"
-                            step="1"
-                            value={fila.veces ?? 1}
-                            onChange={(e) =>
-                              setCalcRefs((p) =>
-                                p.map((r, i) =>
-                                  i === idx ? { ...r, veces: Number(e.target.value) || 0 } : r
-                                )
-                              )
-                            }
-                            title="Cantidad de elementos iguales"
-                            className="col-span-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
-                          />
-                          {tipoDim !== 'U' && (
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={fila.largo}
-                              onChange={(e) =>
-                                setCalcRefs((p) =>
-                                  p.map((r, i) =>
-                                    i === idx ? { ...r, largo: Number(e.target.value) || 0 } : r
-                                  )
-                                )
-                              }
-                              placeholder="Largo"
-                              className="col-span-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
-                            />
-                          )}
-                          {(tipoDim === 'M2' || tipoDim === 'M3') && (
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={fila.ancho}
-                              onChange={(e) =>
-                                setCalcRefs((p) =>
-                                  p.map((r, i) =>
-                                    i === idx ? { ...r, ancho: Number(e.target.value) || 0 } : r
-                                  )
-                                )
-                              }
-                              placeholder="Ancho"
-                              className="col-span-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
-                            />
-                          )}
-                          {tipoDim === 'M3' && (
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={fila.alto}
-                              onChange={(e) =>
-                                setCalcRefs((p) =>
-                                  p.map((r, i) =>
-                                    i === idx ? { ...r, alto: Number(e.target.value) || 0 } : r
-                                  )
-                                )
-                              }
-                              placeholder="Alto"
-                              className="col-span-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
-                            />
-                          )}
-                          <div className="col-span-2 flex items-center justify-end gap-1.5">
-                            <span className="font-bold text-slate-900 bg-white border rounded-lg px-2.5 py-1.5">
-                              {parcial.toFixed(2)} {calcContext.unidad}
-                            </span>
-                            {calcRefs.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCalcRefs((p) => p.filter((_, i) => i !== idx))
-                                }
-                                className="text-rose-600 hover:text-rose-800 p-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-200 text-xs">
-                    <div className="font-bold text-emerald-950 text-sm">
-                      Cantidad Total Acumulada: {sumaTotal.toFixed(2)} {calcContext.unidad} ·{' '}
-                      <span className="text-emerald-700">
-                        Subtotal: {formatMoney(sumaTotal * (Number(calcContext.precioUnitario) || 0), config.moneda)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCalcRefs((p) => [
-                            ...p,
-                            {
-                              id: 'ref-' + Date.now(),
-                              referencia: `Ref ${p.length + 1}`,
-                              veces: 1,
-                              largo: 1,
-                              ancho: 1,
-                              alto: 0.2
-                            }
-                          ])
-                        }
-                        className="px-3.5 py-1.5 rounded-lg bg-white border border-emerald-600 text-emerald-800 hover:bg-emerald-100 font-bold"
-                      >
-                        +ref
-                      </button>
-                      <button
-                        type="button"
-                        onClick={guardarCalculadoraEnPresupuesto}
-                        className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
-                      >
-                        Guardar
-                      </button>
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* 2) FORMULARIO INDEPENDIENTE: CARGAR SUB-RUBRO NUEVO */}
-        {nuevoSubOpen && (
-          <form
-            onSubmit={guardarNuevoSubrubroEnBaseYObra}
-            className="bg-indigo-50 border-2 border-indigo-400 rounded-2xl p-4 space-y-4 shadow-md print:hidden"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200 pb-2">
-              <div>
-                <span className="text-[11px] font-bold uppercase text-indigo-700">
-                  Formulario Independiente — Alta de Sub-rubro y Rendimientos
-                </span>
-                <h3 className="text-sm font-extrabold text-slate-900">
-                  Cargar Nuevo Sub-rubro (queda en tu listado base y pasa a validación Admin)
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNuevoSubOpen(false)}
-                className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
-              <div className="sm:col-span-4">
-                <label className="font-bold text-slate-700">Nombre del Sub-rubro</label>
-                <input
-                  required
-                  value={nuevoSubForm.nombre}
-                  onChange={(e) => setNuevoSubForm((p) => ({ ...p, nombre: e.target.value }))}
-                  placeholder="Ej: Tabique yeso doble placa acústico"
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                />
-              </div>
-
-              <div className="sm:col-span-4">
-                <label className="font-bold text-slate-700">Aplica al Rubro (casillero inteligente)</label>
-                <input
-                  list="lista-rubros-existentes"
-                  value={filtroRubroPadreInput}
-                  onChange={(e) => {
-                    setFiltroRubroPadreInput(e.target.value);
-                    setNuevoSubForm((p) => ({ ...p, rubroPadre: e.target.value }));
-                  }}
-                  placeholder="Elegí o escribí el rubro principal..."
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
-                />
-                <datalist id="lista-rubros-existentes">
-                  {rubrosPadreDisponibles.map((rp) => (
-                    <option key={rp} value={rp} />
-                  ))}
-                </datalist>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700">Unidad</label>
-                <select
-                  value={nuevoSubForm.unidad}
-                  onChange={(e) => setNuevoSubForm((p) => ({ ...p, unidad: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2"
-                >
-                  <option value="m²">m²</option>
-                  <option value="m³">m³</option>
-                  <option value="ml">ml</option>
-                  <option value="u">u</option>
-                  <option value="gl">gl</option>
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700">Cantidad ({nuevoSubForm.unidad})</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={nuevoSubForm.cantidadRubro}
-                  onChange={(e) => actualizarCantidadRubroEnNuevoSub(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-right font-bold"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-indigo-200 p-3 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-bold text-slate-700">Cargar rendimientos por:</span>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-4 space-y-4">
+        {/* ====================================================================
+            PESTAÑA "OBRA": DATOS DE OBRA E INDICADORES GLOBALES
+        ==================================================================== */}
+        {vistaActiva === 6 && (
+          <section className="space-y-4">
+            <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-5 space-y-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <div>
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-blue-300">
+                    Datos de Obra e Indicadores Globales (Aplican a todos los rubros y sub-rubros)
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Nota Moneda UI: la cotización de la Unidad Indexada (UI) se descargará actualizada desde la página del BROU (aún no habilitada).
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setNuevoSubForm((p) => ({ ...p, modoCarga: 'UNIDAD' }))}
-                  className={`px-3 py-1 rounded-lg font-semibold ${
-                    nuevoSubForm.modoCarga === 'UNIDAD'
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 text-slate-700'
-                  }`}
+                  onClick={() => setVistaActiva(0)}
+                  className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold"
                 >
-                  Por 1 {nuevoSubForm.unidad} (calcula el total)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNuevoSubForm((p) => ({ ...p, modoCarga: 'TOTAL' }))}
-                  className={`px-3 py-1 rounded-lg font-semibold ${
-                    nuevoSubForm.modoCarga === 'TOTAL'
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  Por el total de {nuevoSubForm.cantidadRubro} {nuevoSubForm.unidad} (calcula por {nuevoSubForm.unidad})
+                  Ir a Presupuesto →
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setCrearInsumoRapidoOpen((v) => !v)}
-                className="text-indigo-700 font-bold hover:underline"
-              >
-                {crearInsumoRapidoOpen ? 'Cancelar insumo nuevo' : '+ Crear material/MO que no existe'}
-              </button>
-            </div>
 
-            {crearInsumoRapidoOpen && (
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-white p-3 rounded-xl border border-amber-300 text-xs items-end">
-                <div className="sm:col-span-5">
-                  <label className="font-semibold text-slate-600">Nombre material o mano de obra</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Nombre Proyecto / Obra</label>
                   <input
-                    value={insumoRapidoForm.nombre}
-                    onChange={(e) => setInsumoRapidoForm((p) => ({ ...p, nombre: e.target.value }))}
-                    placeholder="Ej: Placa yeso verde RH 12.5mm"
-                    className="mt-1 w-full rounded border px-2.5 py-1.5"
+                    value={config.proyecto || ''}
+                    onChange={(e) => setConfig({ ...config, proyecto: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                   />
                 </div>
-                <div className="sm:col-span-3">
-                  <label className="font-semibold text-slate-600">Tipo</label>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Cliente</label>
+                  <input
+                    value={config.comitente || ''}
+                    onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
+                    placeholder="Nombre del cliente"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Domicilio de Obra</label>
+                  <input
+                    value={config.domicilio || ''}
+                    onChange={(e) => setConfig({ ...config, domicilio: e.target.value })}
+                    placeholder="Dirección"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Teléfono</label>
+                  <input
+                    value={config.telefono || ''}
+                    onChange={(e) => setConfig({ ...config, telefono: e.target.value })}
+                    placeholder="Teléfono"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Correo</label>
+                  <input
+                    value={config.correo || ''}
+                    onChange={(e) => setConfig({ ...config, correo: e.target.value })}
+                    placeholder="correo@cliente.com"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 pt-1">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Moneda</label>
                   <select
-                    value={insumoRapidoForm.familia}
-                    onChange={(e) =>
-                      setInsumoRapidoForm((p) => ({
-                        ...p,
-                        familia: e.target.value,
-                        unidad: e.target.value === 'Mano de Obra' ? 'hs' : p.unidad
-                      }))
-                    }
-                    className="mt-1 w-full rounded border px-2 py-1.5 bg-white"
+                    value={config.moneda || 'USD'}
+                    onChange={(e) => setConfig({ ...config, moneda: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
                   >
-                    <option value="Materiales">Material</option>
-                    <option value="Mano de Obra">Mano de Obra</option>
+                    <option value="USD">USD</option>
+                    <option value="URU">$ URU</option>
+                    <option value="ARS">$ ARG</option>
+                    <option value="UI" disabled>
+                      UI (BROU - no habilitado aún)
+                    </option>
                   </select>
                 </div>
-                <div className="sm:col-span-1">
-                  <label className="font-semibold text-slate-600">Unid.</label>
-                  <input
-                    value={insumoRapidoForm.unidad}
-                    onChange={(e) => setInsumoRapidoForm((p) => ({ ...p, unidad: e.target.value }))}
-                    className="mt-1 w-full rounded border px-2 py-1.5 text-center"
-                  />
+
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Tipo de Obra</label>
+                  <select
+                    value={config.tipoObra || 'CONTRATO'}
+                    onChange={(e) => setConfig({ ...config, tipoObra: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
+                  >
+                    <option value="CONTRATO">Contrato</option>
+                    <option value="ADMINISTRACION">Administración</option>
+                  </select>
                 </div>
-                <div className="sm:col-span-2">
-                  <label className="font-semibold text-slate-600">Costo Unit.</label>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-amber-300 uppercase">LLSS % (s/ MO)</label>
                   <input
                     type="number"
-                    step="0.01"
-                    value={insumoRapidoForm.precio}
-                    onChange={(e) => setInsumoRapidoForm((p) => ({ ...p, precio: e.target.value }))}
-                    className="mt-1 w-full rounded border px-2 py-1.5 text-right"
+                    step="0.1"
+                    value={config.llssPct ?? 0}
+                    onChange={(e) => setConfig({ ...config, llssPct: Number(e.target.value) || 0 })}
+                    className="mt-1 w-full rounded-lg border border-amber-500/60 bg-slate-800 text-white px-3 py-2 text-sm font-semibold"
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={crearInsumoRapidoYAgregarlo}
-                  className="sm:col-span-1 py-1.5 rounded bg-amber-600 text-white font-bold"
-                >
-                  +
-                </button>
-              </div>
-            )}
 
-            <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-3 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 min-w-[240px]">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">IVA (%)</label>
                   <input
-                    value={busquedaComponenteInsumo}
-                    onChange={(e) => setBusquedaComponenteInsumo(e.target.value)}
-                    placeholder="Buscar Mano de Obra o Material para agregar con + (ej: oficial, cemento, hierro)..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300"
+                    type="number"
+                    step="0.1"
+                    value={config.ivaPct}
+                    onChange={(e) => setConfig({ ...config, ivaPct: Number(e.target.value) || 0 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                   />
                 </div>
-                {insumosFiltradosParaComponente[0] && (
-                  <button
-                    type="button"
-                    onClick={() => agregarComponenteNuevoSub(insumosFiltradosParaComponente[0])}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold inline-flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Agregar "{insumosFiltradosParaComponente[0].nombre}"</span>
-                  </button>
-                )}
+
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Beneficio (%)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={config.beneficioPct}
+                    onChange={(e) => setConfig({ ...config, beneficioPct: Number(e.target.value) || 0 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Desperdicio Mat. %</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={config.desperdicioMatPct ?? 0}
+                    onChange={(e) => setConfig({ ...config, desperdicioMatPct: Number(e.target.value) || 0 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Rendimiento MO %</label>
+                  <input
+                    type="number"
+                    value={config.rendimientoMoPct ?? 100}
+                    onChange={(e) => setConfig({ ...config, rendimientoMoPct: Number(e.target.value) || 100 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Superficie (m²)</label>
+                  <input
+                    type="number"
+                    value={config.superficie}
+                    onChange={(e) => setConfig({ ...config, superficie: Number(e.target.value) || 0 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
-
-              {busquedaComponenteInsumo.trim().length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {insumosFiltradosParaComponente.map((ins) => (
-                    <button
-                      key={ins.id}
-                      type="button"
-                      onClick={() => agregarComponenteNuevoSub(ins)}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-800 font-medium inline-flex items-center gap-1"
-                    >
-                      <Plus className="w-3 h-3 text-indigo-600" />
-                      <span>{ins.nombre}</span>
-                      <span className="text-slate-400">({ins.unidad})</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {nuevoSubForm.componentes.length > 0 && (
-                <div className="border rounded-xl overflow-hidden">
-                  <div className="grid grid-cols-12 gap-2 bg-slate-100 px-3 py-2 font-bold text-slate-600 text-[11px] uppercase">
-                    <div className="col-span-5">Material / Mano de Obra</div>
-                    <div className="col-span-1 text-center">Unid.</div>
-                    <div className="col-span-2 text-right">
-                      Cant. por 1 {nuevoSubForm.unidad}
-                    </div>
-                    <div className="col-span-3 text-right">
-                      Cant. Total ({nuevoSubForm.cantidadRubro} {nuevoSubForm.unidad})
-                    </div>
-                    <div className="col-span-1"></div>
-                  </div>
-                  <div className="divide-y">
-                    {nuevoSubForm.componentes.map((comp) => {
-                      const ins = insumosEfectivos.find((i) => i.id === comp.insumoId);
-                      return (
-                        <div key={comp.id} className="grid grid-cols-12 gap-2 items-center px-3 py-2">
-                          <div className="col-span-5 font-medium text-slate-800 truncate">
-                            {ins?.nombre || 'Insumo'}
-                          </div>
-                          <div className="col-span-1 text-center text-slate-500">{ins?.unidad}</div>
-                          <div className="col-span-2">
-                            <input
-                              type="number"
-                              step="0.0001"
-                              value={comp.cantPorUnidad}
-                              onChange={(e) =>
-                                actualizarComponenteBidireccional(comp.id, 'UNIDAD', e.target.value)
-                              }
-                              className={`w-full rounded border px-2 py-1 text-right ${
-                                nuevoSubForm.modoCarga === 'UNIDAD'
-                                  ? 'border-indigo-500 bg-indigo-50/40 font-bold'
-                                  : 'border-slate-200 bg-slate-50'
-                              }`}
-                            />
-                          </div>
-                          <div className="col-span-3">
-                            <input
-                              type="number"
-                              step="0.001"
-                              value={comp.cantTotal}
-                              onChange={(e) =>
-                                actualizarComponenteBidireccional(comp.id, 'TOTAL', e.target.value)
-                              }
-                              className={`w-full rounded border px-2 py-1 text-right ${
-                                nuevoSubForm.modoCarga === 'TOTAL'
-                                  ? 'border-indigo-500 bg-indigo-50/40 font-bold'
-                                  : 'border-slate-200 bg-slate-50'
-                              }`}
-                            />
-                          </div>
-                          <div className="col-span-1 text-right">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setNuevoSubForm((p) => ({
-                                  ...p,
-                                  componentes: p.componentes.filter((x) => x.id !== comp.id)
-                                }))
-                              }
-                              className="text-rose-500 hover:text-rose-700"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
             </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setNuevoSubOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm"
-              >
-                Guardar en listado de rendimientos y cargar a la obra
-              </button>
-            </div>
-          </form>
+          </section>
         )}
 
-        {/* 3) BUSCADOR INTELIGENTE DE SUB-RUBROS */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-              Buscador Inteligente de Sub-rubro
-            </h2>
-            <button
-              type="button"
-              onClick={() => setNuevoSubOpen(true)}
-              className="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold inline-flex items-center gap-1"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Cargar sub-rubro nuevo</span>
-            </button>
-          </div>
+        {/* ====================================================================
+            INDICADORES COMPACTOS (30% DEL TAMAÑO ANTERIOR):
+            "Costo Directo", "Neto", "Materiales", "Mano de Obra", "Beneficio", "Total Final"
+        ==================================================================== */}
+        {vistaActiva !== 5 && (
+          <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            <CompactKpiButton
+              label="Costo Directo"
+              value={formatMoney(totalesObra.costoDirecto, config.moneda)}
+              sub={`${rubrosActivosConSubrubros.length} rubros activos`}
+            />
+            <CompactKpiButton
+              label="Neto"
+              value={formatMoney(totalesObra.neto, config.moneda)}
+              sub="Subtotales s/ imp."
+            />
+            <CompactKpiButton
+              label="Materiales"
+              value={formatMoney(totalesObra.totalMateriales, config.moneda)}
+              sub={`Desp. +${config.desperdicioMatPct || 0}%`}
+            />
+            <CompactKpiButton
+              label="Mano de Obra"
+              value={formatMoney(totalesObra.totalManoObra, config.moneda)}
+              sub={`${totalesObra.totalHorasMO} hs · LLSS ${config.llssPct || 0}%`}
+            />
+            <CompactKpiButton
+              label="Beneficio"
+              value={formatMoney(totalesObra.beneficio, config.moneda)}
+              sub={`Margen ${config.beneficioPct || 0}%`}
+            />
+            <CompactKpiButton
+              label="Total Final"
+              value={formatMoney(totalesObra.totalCostoObra, config.moneda)}
+              sub={`c/ LLSS + IVA ${config.ivaPct}%`}
+              highlight
+            />
+          </section>
+        )}
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end text-xs">
-            <div className="md:col-span-5 relative">
-              <label className="text-[10px] font-bold uppercase text-slate-500">
-                Sub-rubro (filtrá por nombre, código o rubro)
-              </label>
-              <input
-                value={busquedaSubrubro}
-                onChange={(e) => {
-                  setBusquedaSubrubro(e.target.value);
-                  if (subSeleccionadoObj && e.target.value !== subSeleccionadoObj.nombre) {
-                    setSubSeleccionadoId('');
-                  }
-                }}
-                placeholder="Ej: patines, muro cerámico, revoque exterior, porcelanato..."
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium"
-              />
-            </div>
-
-            <div className="md:col-span-1">
-              <label className="text-[10px] font-bold uppercase text-slate-500">Unidad</label>
-              <input
-                readOnly
-                value={subSeleccionadoObj?.unidad || '—'}
-                className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-100 px-2 py-2 text-center font-bold text-slate-700"
-              />
-            </div>
-
-            <div className="md:col-span-1">
-              <label className="text-[10px] font-bold uppercase text-slate-500">Cantidad</label>
-              <input
-                type="number"
-                step="0.01"
-                value={cantidadSeleccionada}
-                onChange={(e) => setCantidadSeleccionada(Number(e.target.value) || 0)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-right font-bold"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="text-[10px] font-bold uppercase text-slate-500">
-                Unitario (c/ Desp. y Ben.)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={precioSeleccionado}
-                onChange={(e) => setPrecioSeleccionado(Number(e.target.value) || 0)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-semibold"
-              />
-            </div>
-
-            <div className="md:col-span-1">
-              <label className="text-[10px] font-bold uppercase text-slate-500">Subtotal</label>
-              <div className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-right font-extrabold text-slate-900 truncate">
-                {formatMoney((Number(cantidadSeleccionada) || 0) * (Number(precioSeleccionado) || 0), config.moneda)}
-              </div>
-            </div>
-
-            <div className="md:col-span-2 flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={!subSeleccionadoObj}
-                onClick={() => subSeleccionadoObj && abrirCalculadoraParaCatalogo(subSeleccionadoObj)}
-                className="flex-1 py-2 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold inline-flex items-center justify-center gap-1"
-                title="Abrir calculadora independiente de metrajes (+ref)"
-              >
-                <Calculator className="w-3.5 h-3.5" />
-                <span>Calc.</span>
-              </button>
-              <button
-                type="button"
-                disabled={!subSeleccionadoObj}
-                onClick={agregarSubrubroDirectoAlPresupuesto}
-                className="flex-1 py-2 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-bold"
-              >
-                + Cargar
-              </button>
-            </div>
-          </div>
-
-          {busquedaSubrubro.trim().length > 0 && !subSeleccionadoObj && (
-            <div className="border border-slate-200 rounded-xl bg-slate-50 p-2 space-y-1.5 max-h-64 overflow-y-auto">
-              {sugerenciasSubrubrosFiltradas.length === 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs">
-                  <span className="text-amber-950 font-medium">
-                    El sub-rubro <strong>"{busquedaSubrubro}"</strong> no existe en el buscador. ¿Desea cargar rubro nuevo?
-                  </span>
+        {/* ====================================================================
+            PESTAÑA "PRESUPUESTO"
+        ==================================================================== */}
+        {vistaActiva === 0 && (
+          <section className="space-y-4">
+            {/* 1) FORMULARIO INDEPENDIENTE: CALCULADORA (+ref / Guardar) */}
+            {calcOpen && calcContext && (
+              <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 space-y-3 shadow-md print:hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 pb-2">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase text-emerald-700">
+                      Calculadora de Metrajes por Referencia
+                    </span>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      {calcContext.codigo} — {calcContext.nombre}{' '}
+                      <span className="text-emerald-700">({calcContext.unidad})</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-600">
+                      Rubro destino: <strong>{calcContext.rubroPadre}</strong>
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setNuevoSubForm((p) => ({ ...p, nombre: busquedaSubrubro }));
-                      setNuevoSubOpen(true);
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                    onClick={() => setCalcOpen(false)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    Sí, cargar sub-rubro nuevo
+                    Cerrar
                   </button>
                 </div>
-              ) : (
-                sugerenciasSubrubrosFiltradas.map((item) => (
-                  <div
-                    key={item.recetaId}
-                    className="flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-blue-50/70 border border-slate-200/80 rounded-lg px-3 py-2 text-xs transition"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => seleccionarSubrubroDelBuscador(item)}
-                      className="flex-1 text-left min-w-[200px]"
-                    >
-                      <div className="font-bold text-slate-800">
-                        <span className="text-blue-600 mr-1.5">{item.codigo}</span>
-                        <span>{item.nombre}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Rubro: {item.rubroPadre} · Unidad: <strong>{item.unidad}</strong> · Unitario c/Desp+Ben:{' '}
-                        <strong>{formatMoney(item.unitarioConBeneficio, config.moneda, 2)}</strong>
-                      </div>
-                    </button>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => seleccionarSubrubroDelBuscador(item)}
-                        className="px-2.5 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-700 font-semibold"
-                      >
-                        Elegir
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => abrirCalculadoraParaCatalogo(item)}
-                        className="px-2.5 py-1 rounded-md bg-emerald-600 text-white font-semibold inline-flex items-center gap-1"
-                      >
-                        <Calculator className="w-3 h-3" />
-                        <span>Calcular (+ref)</span>
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </div>
 
-        {/* 4) LISTADO DE PRESUPUESTO: SOLO APARECEN RUBROS CON SUB-RUBROS CARGADOS */}
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-          <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
-            <div>
-              <h2 className="font-bold text-slate-800 text-sm">
-                Presupuesto de Obra por Rubros y Sub-rubros
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Solo se muestran los rubros con sub-rubros cargados · Modalidad:{' '}
-                <strong>{config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'}</strong>
-              </p>
-            </div>
-            {subrubrosObra.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSubrubrosObra([]);
-                  mostrarToast('Listado de sub-rubros vaciado');
-                }}
-                className="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-white text-xs font-semibold text-slate-600 inline-flex items-center gap-1 print:hidden"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Vaciar presupuesto</span>
-              </button>
-            )}
-          </div>
+                {(() => {
+                  const tipoDim = tipoDimensionUnidad(calcContext.unidad);
+                  const sumaTotal = calcRefs.reduce(
+                    (s, r) => s + calcularMetrajeReferencia(r, calcContext.unidad),
+                    0
+                  );
 
-          {rubrosActivosConSubrubros.length === 0 ? (
-            <div className="p-10 text-center space-y-2">
-              <div className="text-sm font-bold text-slate-700">
-                Aún no hay sub-rubros cargados en esta obra
-              </div>
-              <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                Usá el <strong>Buscador Inteligente de Sub-rubro</strong> de arriba para filtrar cualquier tarea (por ejemplo: <em>patines, muro, revoque, porcelanato</em>), calcular sus metrajes con <strong>+ref</strong> o cargar un sub-rubro nuevo. Los rubros principales aparecerán automáticamente con la suma de sus sub-rubros.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs sm:text-sm">
-                <thead className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b border-slate-200">
-                  <tr>
-                    <th className="text-left px-4 py-2.5">Rubro / Sub-rubros Cargados</th>
-                    <th className="text-center px-2 py-2.5 w-20">Unidad</th>
-                    <th className="text-right px-2 py-2.5 w-28">Cantidad</th>
-                    <th className="text-right px-2 py-2.5 w-32">Precio Unit.</th>
-                    <th className="text-right px-4 py-2.5 w-36">Subtotal</th>
-                    <th className="text-center px-2 py-2.5 w-24 print:hidden">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {rubrosActivosConSubrubros.map((grupo) => (
-                    <React.Fragment key={grupo.rubroNombre}>
-                      <tr className="bg-slate-800 text-white">
-                        <td colSpan={4} className="px-4 py-2 font-bold text-xs sm:text-sm tracking-tight">
-                          <span>{grupo.rubroNombre}</span>
-                          <span className="ml-2 text-[11px] font-normal text-slate-300">
-                            ({grupo.subrubros.length} {grupo.subrubros.length === 1 ? 'sub-rubro' : 'sub-rubros'})
-                          </span>
-                        </td>
-                        <td className="px-4 py-2 text-right font-extrabold text-emerald-300">
-                          {formatMoney(grupo.totalRubro, config.moneda)}
-                        </td>
-                        <td className="print:hidden"></td>
-                      </tr>
+                  return (
+                    <>
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-12 gap-2 text-[11px] font-bold uppercase text-slate-500 px-1">
+                          <div className="col-span-4">Referencia (ej: Patín P1, Viga V1)</div>
+                          <div className="col-span-1 text-right">Cant.</div>
+                          {tipoDim !== 'U' && <div className="col-span-2 text-right">Largo (m)</div>}
+                          {(tipoDim === 'M2' || tipoDim === 'M3') && (
+                            <div className="col-span-2 text-right">Ancho (m)</div>
+                          )}
+                          {tipoDim === 'M3' && <div className="col-span-1 text-right">Alto (m)</div>}
+                          <div className="col-span-2 text-right">Subtotal ({calcContext.unidad})</div>
+                        </div>
 
-                      {grupo.subrubros.map((sr) => {
-                        const sub = (Number(sr.cantidad) || 0) * (Number(sr.precioUnitario) || 0);
-                        return (
-                          <tr key={sr.id} className="hover:bg-slate-50">
-                            <td className="px-4 py-2 pl-7">
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">
-                                  {sr.codigo}
-                                </span>
+                        {calcRefs.map((fila, idx) => {
+                          const parcial = calcularMetrajeReferencia(fila, calcContext.unidad);
+                          return (
+                            <div key={fila.id} className="grid grid-cols-12 gap-2 items-center text-xs">
+                              <input
+                                value={fila.referencia}
+                                onChange={(e) =>
+                                  setCalcRefs((p) =>
+                                    p.map((r, i) => (i === idx ? { ...r, referencia: e.target.value } : r))
+                                  )
+                                }
+                                placeholder="Ej: Patín C1 / Viga 2"
+                                className="col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+                              />
+                              <input
+                                type="number"
+                                step="1"
+                                value={fila.veces ?? 1}
+                                onChange={(e) =>
+                                  setCalcRefs((p) =>
+                                    p.map((r, i) =>
+                                      i === idx ? { ...r, veces: Number(e.target.value) || 0 } : r
+                                    )
+                                  )
+                                }
+                                title="Cantidad de elementos iguales"
+                                className="col-span-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
+                              />
+                              {tipoDim !== 'U' && (
                                 <input
-                                  value={sr.nombre}
+                                  type="number"
+                                  step="0.01"
+                                  value={fila.largo}
                                   onChange={(e) =>
-                                    setSubrubrosObra((prev) =>
-                                      prev.map((x) => (x.id === sr.id ? { ...x, nombre: e.target.value } : x))
+                                    setCalcRefs((p) =>
+                                      p.map((r, i) =>
+                                        i === idx ? { ...r, largo: Number(e.target.value) || 0 } : r
+                                      )
                                     )
                                   }
-                                  className="w-full bg-transparent border-b border-transparent focus:border-slate-300 focus:bg-white px-1 py-0.5 font-medium text-slate-800"
+                                  placeholder="Largo"
+                                  className="col-span-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
                                 />
-                                {sr.scope === 'PRIVATE' && (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold shrink-0">
-                                    Privado
-                                  </span>
+                              )}
+                              {(tipoDim === 'M2' || tipoDim === 'M3') && (
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  value={fila.ancho}
+                                  onChange={(e) =>
+                                    setCalcRefs((p) =>
+                                      p.map((r, i) =>
+                                        i === idx ? { ...r, ancho: Number(e.target.value) || 0 } : r
+                                      )
+                                    )
+                                  }
+                                  placeholder="Ancho"
+                                  className="col-span-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
+                                />
+                              )}
+                              {tipoDim === 'M3' && (
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  value={fila.alto}
+                                  onChange={(e) =>
+                                    setCalcRefs((p) =>
+                                      p.map((r, i) =>
+                                        i === idx ? { ...r, alto: Number(e.target.value) || 0 } : r
+                                      )
+                                    )
+                                  }
+                                  placeholder="Alto"
+                                  className="col-span-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
+                                />
+                              )}
+                              <div className="col-span-2 flex items-center justify-end gap-1.5">
+                                <span className="font-bold text-slate-900 bg-white border rounded-lg px-2.5 py-1.5">
+                                  {parcial.toFixed(2)} {calcContext.unidad}
+                                </span>
+                                {calcRefs.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCalcRefs((p) => p.filter((_, i) => i !== idx))
+                                    }
+                                    className="text-rose-600 hover:text-rose-800 p-1"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
                                 )}
                               </div>
-                              {Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0 && (
-                                <div className="text-[10px] text-emerald-700 pl-1 mt-0.5">
-                                  Calculado con {sr.referenciasCalc.length} ref.:{' '}
-                                  {sr.referenciasCalc.map((r) => r.referencia).join(', ')}
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-2 py-2 text-center text-slate-500 font-medium">{sr.unidad}</td>
-                            <td className="px-2 py-2">
-                              <input
-                                type="number"
-                                step="0.01"
-                                value={sr.cantidad}
-                                onChange={(e) =>
-                                  setSubrubrosObra((prev) =>
-                                    prev.map((x) =>
-                                      x.id === sr.id ? { ...x, cantidad: Number(e.target.value) || 0 } : x
-                                    )
-                                  )
-                                }
-                                className="w-full text-right rounded-lg border border-slate-200 px-2 py-1 font-semibold"
-                              />
-                            </td>
-                            <td className="px-2 py-2">
-                              <input
-                                type="number"
-                                step="0.01"
-                                value={sr.precioUnitario}
-                                onChange={(e) =>
-                                  setSubrubrosObra((prev) =>
-                                    prev.map((x) =>
-                                      x.id === sr.id ? { ...x, precioUnitario: Number(e.target.value) || 0 } : x
-                                    )
-                                  )
-                                }
-                                className="w-full text-right rounded-lg border border-slate-200 px-2 py-1"
-                              />
-                            </td>
-                            <td className="px-4 py-2 text-right font-bold text-slate-900">
-                              {formatMoney(sub, config.moneda)}
-                            </td>
-                            <td className="px-2 py-2 text-center whitespace-nowrap print:hidden">
-                              <button
-                                type="button"
-                                onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
-                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg"
-                                title="Abrir calculadora (+ref)"
-                              >
-                                <Calculator className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSubrubrosObra((prev) => prev.filter((x) => x.id !== sr.id))
-                                }
-                                className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
-                                title="Quitar sub-rubro"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </React.Fragment>
-                  ))}
-                </tbody>
+                            </div>
+                          );
+                        })}
+                      </div>
 
-                {/* CIERRE ALINEADO CON COLUMNA SUBTOTALES: SUBTOTALES, LLSS, IVA Y TOTAL COSTO OBRA */}
-                <tfoot className="bg-slate-900 text-white text-xs sm:text-sm">
-                  <tr className="border-t-2 border-slate-700">
-                    <td colSpan={4} className="px-4 py-2.5 text-right font-semibold text-slate-300">
-                      SUBTOTALES (Suma de todos los sub-rubros)
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-bold">
-                      {formatMoney(totalesObra.sumaSubtotales, config.moneda)}
-                    </td>
-                    <td className="print:hidden"></td>
-                  </tr>
-                  <tr className="border-t border-slate-800">
-                    <td colSpan={4} className="px-4 py-2 text-right font-semibold text-amber-300">
-                      LLSS — Leyes Sociales ({config.llssPct || 0}% sobre Mano de Obra:{' '}
-                      {formatMoney(totalesObra.totalManoObra, config.moneda)})
-                    </td>
-                    <td className="px-4 py-2 text-right font-bold text-amber-300">
-                      {formatMoney(totalesObra.llssMonto, config.moneda)}
-                    </td>
-                    <td className="print:hidden"></td>
-                  </tr>
-                  <tr className="border-t border-slate-800">
-                    <td colSpan={4} className="px-4 py-2 text-right font-semibold text-blue-200">
-                      IVA ({config.ivaPct || 0}% —{' '}
-                      {config.tipoObra === 'ADMINISTRACION'
-                        ? 'Por Administración: aplica solo a Materiales'
-                        : 'Por Contrato: aplica a Materiales + Mano de Obra + Beneficio'}
-                      )
-                    </td>
-                    <td className="px-4 py-2 text-right font-bold text-blue-200">
-                      {formatMoney(totalesObra.ivaMonto, config.moneda)}
-                    </td>
-                    <td className="print:hidden"></td>
-                  </tr>
-                  <tr className="border-t-2 border-emerald-500 bg-slate-950">
-                    <td colSpan={4} className="px-4 py-3 text-right font-extrabold text-sm sm:text-base text-emerald-400">
-                      TOTAL DE COSTO DE LA OBRA
-                    </td>
-                    <td className="px-4 py-3 text-right font-extrabold text-sm sm:text-base text-emerald-400">
-                      {formatMoney(totalesObra.totalCostoObra, config.moneda)}
-                    </td>
-                    <td className="print:hidden"></td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
-    )}
-
-    {/* ====================================================================
-        PESTAÑA "CALCULADORA"
-    ==================================================================== */}
-    {vistaActiva === 1 && (
-      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-slate-800">Planilla de Metrajes por Sub-rubro</h2>
-            <p className="text-xs text-slate-500">
-              Hacé clic en cualquier sub-rubro para abrir su calculadora con <strong>+ref</strong> en Presupuesto.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setVistaActiva(0)}
-            className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
-          >
-            Ir a Presupuesto
-          </button>
-        </div>
-        {subrubrosObra.length === 0 ? (
-          <p className="text-xs text-slate-500">Todavía no hay sub-rubros cargados en la obra.</p>
-        ) : (
-          <div className="divide-y border rounded-xl">
-            {subrubrosObra.map((sr) => (
-              <div key={sr.id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div>
-                  <span className="font-bold text-blue-600 mr-2">{sr.codigo}</span>
-                  <span className="font-semibold text-slate-800">{sr.nombre}</span>
-                  <span className="text-slate-400 ml-2">({sr.rubroPadre})</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-bold">
-                    {sr.cantidad} {sr.unidad}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVistaActiva(0);
-                      abrirCalculadoraParaSubrubroCargado(sr);
-                    }}
-                    className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
-                  >
-                    Editar +ref
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-    )}
-
-    {/* ====================================================================
-        PESTAÑA "INSUMOS"
-    ==================================================================== */}
-    {vistaActiva === 2 && (
-      <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <div className="px-4 py-3 border-b flex items-center justify-between">
-          <h2 className="font-bold text-slate-800 text-sm">Catálogo de Materiales y Mano de Obra</h2>
-          <button
-            type="button"
-            onClick={() => {
-              const nuevo = {
-                id: 'ins-extra-' + Date.now(),
-                codigo: `MAT-${insumosEfectivos.length + 1}`,
-                familia: 'Materiales',
-                nombre: 'Nuevo insumo de obra',
-                unidad: 'u',
-                precio: 20,
-                vigenciaDias: 60,
-                actualizado: HOY_ISO,
-                scope: 'PRIVATE',
-                ownerId: currentAccount?.id
-              };
-              setCustomInsumosExtra((prev) => [...prev, nuevo]);
-            }}
-            className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nuevo Insumo</span>
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs sm:text-sm">
-            <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 border-b">
-              <tr>
-                <th className="text-left px-4 py-2.5">Insumo</th>
-                <th className="text-left px-3 py-2.5">Familia</th>
-                <th className="text-center px-3 py-2.5">Alcance</th>
-                <th className="text-center px-3 py-2.5">Unidad</th>
-                <th className="text-right px-4 py-2.5">Costo ({config.moneda})</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {insumosEfectivos.map((ins) => (
-                <tr key={ins.id}>
-                  <td className="px-4 py-2 font-medium">{ins.nombre}</td>
-                  <td className="px-3 py-2 text-slate-500">{ins.familia}</td>
-                  <td className="px-3 py-2 text-center">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                        ins.scope === 'PRIVATE' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {ins.scope === 'PRIVATE' ? 'Privado' : 'Global'}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-center">{ins.unidad}</td>
-                  <td className="px-4 py-2 text-right">
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={ins.precioEfectivo}
-                      onChange={(e) =>
-                        setCustomInsumoPrices((prev) => ({
-                          ...prev,
-                          [ins.id]: Number(e.target.value) || 0
-                        }))
-                      }
-                      className="w-28 text-right rounded-lg border border-slate-200 px-2.5 py-1"
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    )}
-
-    {/* ====================================================================
-        PESTAÑA "RECETAS"
-    ==================================================================== */}
-    {vistaActiva === 3 && (
-      <section className="space-y-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[260px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              value={filtroRecetasCliente}
-              onChange={(e) => setFiltroRecetasCliente(e.target.value)}
-              placeholder="Buscar sub-rubro en base de rendimientos..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setVistaActiva(0);
-              setNuevoSubOpen(true);
-            }}
-            className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
-          >
-            + Nuevo Sub-rubro
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {recetasEfectivas
-            .filter((rec) => {
-              const q = normalizarTexto(filtroRecetasCliente);
-              if (!q) return true;
-              return normalizarTexto(`${rec.codigo} ${rec.rubro} ${rec.rubroPadre}`).includes(q);
-            })
-            .map((rec) => {
-              const estaEditando = recetaClienteEditId === rec.id && recetaClienteDraft;
-              const baseRec = estaEditando ? recetaClienteDraft : rec;
-              const desglose = calcularDesgloseUnitarioReceta(baseRec);
-
-              return (
-                <div
-                  key={rec.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-blue-600">{rec.codigo}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (estaEditando) {
-                            setRecetaClienteEditId(null);
-                            setRecetaClienteDraft(null);
-                          } else {
-                            setRecetaClienteEditId(rec.id);
-                            setRecetaClienteDraft({ ...rec, insumos: [...(rec.insumos || [])] });
-                          }
-                        }}
-                        className="text-[11px] font-semibold text-indigo-600 hover:underline"
-                      >
-                        {estaEditando ? 'Cerrar' : 'Editar rendimientos'}
-                      </button>
-                    </div>
-                    <div className="text-[10px] font-semibold uppercase text-slate-400">{rec.rubroPadre}</div>
-                    <h3 className="font-bold text-slate-800 text-sm">{rec.rubro}</h3>
-                    <p className="text-xs text-slate-500">
-                      Unitario c/Desp+Ben:{' '}
-                      <strong className="text-slate-900">
-                        {formatMoney(desglose.unitarioConBeneficio, config.moneda, 2)}
-                      </strong>{' '}
-                      / {baseRec.unidad}
-                    </p>
-
-                    {estaEditando && (
-                      <div className="border rounded-xl p-2.5 bg-slate-50 space-y-2 text-xs mt-2">
-                        {(recetaClienteDraft.insumos || []).map((linea, idxLinea) => (
-                          <div key={idxLinea} className="grid grid-cols-12 gap-1 items-center">
-                            <select
-                              value={linea.insumoId}
-                              onChange={(e) =>
-                                setRecetaClienteDraft((p) => {
-                                  const next = [...(p.insumos || [])];
-                                  next[idxLinea] = { ...next[idxLinea], insumoId: e.target.value };
-                                  return { ...p, insumos: next };
-                                })
-                              }
-                              className="col-span-7 border rounded px-1.5 py-1 bg-white"
-                            >
-                              {insumosEfectivos.map((ins) => (
-                                <option key={ins.id} value={ins.id}>
-                                  {ins.nombre}
-                                </option>
-                              ))}
-                            </select>
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={linea.cantidad}
-                              onChange={(e) =>
-                                setRecetaClienteDraft((p) => {
-                                  const next = [...(p.insumos || [])];
-                                  next[idxLinea] = { ...next[idxLinea], cantidad: Number(e.target.value) || 0 };
-                                  return { ...p, insumos: next };
-                                })
-                              }
-                              className="col-span-3 border rounded px-1.5 py-1 bg-white text-right"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setRecetaClienteDraft((p) => ({
-                                  ...p,
-                                  insumos: (p.insumos || []).filter((_, i) => i !== idxLinea)
-                                }))
-                              }
-                              className="col-span-2 text-rose-600 text-center"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                        <div className="flex items-center justify-between pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-200 text-xs">
+                        <div className="font-bold text-emerald-950 text-sm">
+                          Cantidad Total Acumulada: {sumaTotal.toFixed(2)} {calcContext.unidad} ·{' '}
+                          <span className="text-emerald-700">
+                            Subtotal: {formatMoney(sumaTotal * (Number(calcContext.precioUnitario) || 0), config.moneda)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() =>
-                              setRecetaClienteDraft((p) => ({
+                              setCalcRefs((p) => [
                                 ...p,
-                                insumos: [
-                                  ...(p.insumos || []),
-                                  { insumoId: insumosEfectivos[0]?.id || 'ins-1', cantidad: 1 }
-                                ]
-                              }))
+                                {
+                                  id: 'ref-' + Date.now(),
+                                  referencia: `Ref ${p.length + 1}`,
+                                  veces: 1,
+                                  largo: 1,
+                                  ancho: 1,
+                                  alto: 0.2
+                                }
+                              ])
                             }
-                            className="text-blue-600 font-semibold"
+                            className="px-3.5 py-1.5 rounded-lg bg-white border border-emerald-600 text-emerald-800 hover:bg-emerald-100 font-bold"
                           >
-                            + Insumo
+                            +ref
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              const editada = {
-                                ...recetaClienteDraft,
-                                scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
-                                ownerId: currentAccount?.id
-                              };
-                              setCustomRecetasExtra((prev) => {
-                                const existe = prev.some((x) => x.id === editada.id);
-                                return existe
-                                  ? prev.map((x) => (x.id === editada.id ? editada : x))
-                                  : [...prev, editada];
-                              });
-                              setRecetaClienteEditId(null);
-                              setRecetaClienteDraft(null);
-                              mostrarToast('Rendimiento actualizado');
-                            }}
-                            className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
+                            onClick={guardarCalculadoraEnPresupuesto}
+                            className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
                           >
                             Guardar
                           </button>
                         </div>
                       </div>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* 2) FORMULARIO INDEPENDIENTE: CARGAR SUB-RUBRO NUEVO */}
+            {nuevoSubOpen && (
+              <form
+                onSubmit={guardarNuevoSubrubroEnBaseYObra}
+                className="bg-indigo-50 border-2 border-indigo-400 rounded-2xl p-4 space-y-4 shadow-md print:hidden"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200 pb-2">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase text-indigo-700">
+                      Formulario Independiente — Alta de Sub-rubro y Rendimientos
+                    </span>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      Cargar Nuevo Sub-rubro (queda en tu listado base y pasa a validación Admin)
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNuevoSubOpen(false)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                  <div className="sm:col-span-4">
+                    <label className="font-bold text-slate-700">Nombre del Sub-rubro</label>
+                    <input
+                      required
+                      value={nuevoSubForm.nombre}
+                      onChange={(e) => setNuevoSubForm((p) => ({ ...p, nombre: e.target.value }))}
+                      placeholder="Ej: Tabique yeso doble placa acústico"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <label className="font-bold text-slate-700">Aplica al Rubro (casillero inteligente)</label>
+                    <input
+                      list="lista-rubros-existentes"
+                      value={filtroRubroPadreInput}
+                      onChange={(e) => {
+                        setFiltroRubroPadreInput(e.target.value);
+                        setNuevoSubForm((p) => ({ ...p, rubroPadre: e.target.value }));
+                      }}
+                      placeholder="Elegí o escribí el rubro principal..."
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                    />
+                    <datalist id="lista-rubros-existentes">
+                      {rubrosPadreDisponibles.map((rp) => (
+                        <option key={rp} value={rp} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="font-bold text-slate-700">Unidad</label>
+                    <select
+                      value={nuevoSubForm.unidad}
+                      onChange={(e) => setNuevoSubForm((p) => ({ ...p, unidad: e.target.value }))}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2"
+                    >
+                      <option value="m²">m²</option>
+                      <option value="m³">m³</option>
+                      <option value="ml">ml</option>
+                      <option value="u">u</option>
+                      <option value="gl">gl</option>
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="font-bold text-slate-700">Cantidad ({nuevoSubForm.unidad})</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={nuevoSubForm.cantidadRubro}
+                      onChange={(e) => actualizarCantidadRubroEnNuevoSub(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-right font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-indigo-200 p-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-slate-700">Cargar rendimientos por:</span>
+                    <button
+                      type="button"
+                      onClick={() => setNuevoSubForm((p) => ({ ...p, modoCarga: 'UNIDAD' }))}
+                      className={`px-3 py-1 rounded-lg font-semibold ${
+                        nuevoSubForm.modoCarga === 'UNIDAD'
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      Por 1 {nuevoSubForm.unidad} (calcula el total)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNuevoSubForm((p) => ({ ...p, modoCarga: 'TOTAL' }))}
+                      className={`px-3 py-1 rounded-lg font-semibold ${
+                        nuevoSubForm.modoCarga === 'TOTAL'
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      Por el total de {nuevoSubForm.cantidadRubro} {nuevoSubForm.unidad} (calcula por {nuevoSubForm.unidad})
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCrearInsumoRapidoOpen((v) => !v)}
+                    className="text-indigo-700 font-bold hover:underline"
+                  >
+                    {crearInsumoRapidoOpen ? 'Cancelar insumo nuevo' : '+ Crear material/MO que no existe'}
+                  </button>
+                </div>
+
+                {crearInsumoRapidoOpen && (
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-white p-3 rounded-xl border border-amber-300 text-xs items-end">
+                    <div className="sm:col-span-5">
+                      <label className="font-semibold text-slate-600">Nombre material o mano de obra</label>
+                      <input
+                        value={insumoRapidoForm.nombre}
+                        onChange={(e) => setInsumoRapidoForm((p) => ({ ...p, nombre: e.target.value }))}
+                        placeholder="Ej: Placa yeso verde RH 12.5mm"
+                        className="mt-1 w-full rounded border px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="font-semibold text-slate-600">Tipo</label>
+                      <select
+                        value={insumoRapidoForm.familia}
+                        onChange={(e) =>
+                          setInsumoRapidoForm((p) => ({
+                            ...p,
+                            familia: e.target.value,
+                            unidad: e.target.value === 'Mano de Obra' ? 'hs' : p.unidad
+                          }))
+                        }
+                        className="mt-1 w-full rounded border px-2 py-1.5 bg-white"
+                      >
+                        <option value="Materiales">Material</option>
+                        <option value="Mano de Obra">Mano de Obra</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-1">
+                      <label className="font-semibold text-slate-600">Unid.</label>
+                      <input
+                        value={insumoRapidoForm.unidad}
+                        onChange={(e) => setInsumoRapidoForm((p) => ({ ...p, unidad: e.target.value }))}
+                        className="mt-1 w-full rounded border px-2 py-1.5 text-center"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="font-semibold text-slate-600">Costo Unit.</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={insumoRapidoForm.precio}
+                        onChange={(e) => setInsumoRapidoForm((p) => ({ ...p, precio: e.target.value }))}
+                        className="mt-1 w-full rounded border px-2 py-1.5 text-right"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={crearInsumoRapidoYAgregarlo}
+                      className="sm:col-span-1 py-1.5 rounded bg-amber-600 text-white font-bold"
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
+
+                <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[240px]">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                      <input
+                        value={busquedaComponenteInsumo}
+                        onChange={(e) => setBusquedaComponenteInsumo(e.target.value)}
+                        placeholder="Buscar Mano de Obra o Material para agregar con + (ej: oficial, cemento, hierro)..."
+                        className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300"
+                      />
+                    </div>
+                    {insumosFiltradosParaComponente[0] && (
+                      <button
+                        type="button"
+                        onClick={() => agregarComponenteNuevoSub(insumosFiltradosParaComponente[0])}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold inline-flex items-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Agregar "{insumosFiltradosParaComponente[0].nombre}"</span>
+                      </button>
                     )}
                   </div>
 
+                  {busquedaComponenteInsumo.trim().length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {insumosFiltradosParaComponente.map((ins) => (
+                        <button
+                          key={ins.id}
+                          type="button"
+                          onClick={() => agregarComponenteNuevoSub(ins)}
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-800 font-medium inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3 h-3 text-indigo-600" />
+                          <span>{ins.nombre}</span>
+                          <span className="text-slate-400">({ins.unidad})</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {nuevoSubForm.componentes.length > 0 && (
+                    <div className="border rounded-xl overflow-hidden">
+                      <div className="grid grid-cols-12 gap-2 bg-slate-100 px-3 py-2 font-bold text-slate-600 text-[11px] uppercase">
+                        <div className="col-span-5">Material / Mano de Obra</div>
+                        <div className="col-span-1 text-center">Unid.</div>
+                        <div className="col-span-2 text-right">
+                          Cant. por 1 {nuevoSubForm.unidad}
+                        </div>
+                        <div className="col-span-3 text-right">
+                          Cant. Total ({nuevoSubForm.cantidadRubro} {nuevoSubForm.unidad})
+                        </div>
+                        <div className="col-span-1"></div>
+                      </div>
+                      <div className="divide-y">
+                        {nuevoSubForm.componentes.map((comp) => {
+                          const ins = insumosEfectivos.find((i) => i.id === comp.insumoId);
+                          return (
+                            <div key={comp.id} className="grid grid-cols-12 gap-2 items-center px-3 py-2">
+                              <div className="col-span-5 font-medium text-slate-800 truncate">
+                                {ins?.nombre || 'Insumo'}
+                              </div>
+                              <div className="col-span-1 text-center text-slate-500">{ins?.unidad}</div>
+                              <div className="col-span-2">
+                                <input
+                                  type="number"
+                                  step="0.0001"
+                                  value={comp.cantPorUnidad}
+                                  onChange={(e) =>
+                                    actualizarComponenteBidireccional(comp.id, 'UNIDAD', e.target.value)
+                                  }
+                                  className={`w-full rounded border px-2 py-1 text-right ${
+                                    nuevoSubForm.modoCarga === 'UNIDAD'
+                                      ? 'border-indigo-500 bg-indigo-50/40 font-bold'
+                                      : 'border-slate-200 bg-slate-50'
+                                  }`}
+                                />
+                              </div>
+                              <div className="col-span-3">
+                                <input
+                                  type="number"
+                                  step="0.001"
+                                  value={comp.cantTotal}
+                                  onChange={(e) =>
+                                    actualizarComponenteBidireccional(comp.id, 'TOTAL', e.target.value)
+                                  }
+                                  className={`w-full rounded border px-2 py-1 text-right ${
+                                    nuevoSubForm.modoCarga === 'TOTAL'
+                                      ? 'border-indigo-500 bg-indigo-50/40 font-bold'
+                                      : 'border-slate-200 bg-slate-50'
+                                  }`}
+                                />
+                              </div>
+                              <div className="col-span-1 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setNuevoSubForm((p) => ({
+                                      ...p,
+                                      componentes: p.componentes.filter((x) => x.id !== comp.id)
+                                    }))
+                                  }
+                                  className="text-rose-500 hover:text-rose-700"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNuevoSubOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm"
+                  >
+                    Guardar en listado de rendimientos y cargar a la obra
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* 3) BUSCADOR INTELIGENTE DE SUB-RUBROS */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm print:hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                  Buscador Inteligente de Sub-rubro
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setNuevoSubOpen(true)}
+                  className="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold inline-flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Cargar sub-rubro nuevo</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end text-xs">
+                <div className="md:col-span-5 relative">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">
+                    Sub-rubro (filtrá por nombre, código o rubro)
+                  </label>
+                  <input
+                    value={busquedaSubrubro}
+                    onChange={(e) => {
+                      setBusquedaSubrubro(e.target.value);
+                      if (subSeleccionadoObj && e.target.value !== subSeleccionadoObj.nombre) {
+                        setSubSeleccionadoId('');
+                      }
+                    }}
+                    placeholder="Ej: patines, muro cerámico, revoque exterior, porcelanato..."
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium"
+                  />
+                </div>
+
+                <div className="md:col-span-1">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">Unidad</label>
+                  <input
+                    readOnly
+                    value={subSeleccionadoObj?.unidad || '—'}
+                    className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-100 px-2 py-2 text-center font-bold text-slate-700"
+                  />
+                </div>
+
+                <div className="md:col-span-1">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">Cantidad</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={cantidadSeleccionada}
+                    onChange={(e) => setCantidadSeleccionada(Number(e.target.value) || 0)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-right font-bold"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">
+                    Unitario (c/ Desp. y Ben.)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={precioSeleccionado}
+                    onChange={(e) => setPrecioSeleccionado(Number(e.target.value) || 0)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-semibold"
+                  />
+                </div>
+
+                <div className="md:col-span-1">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">Subtotal</label>
+                  <div className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-right font-extrabold text-slate-900 truncate">
+                    {formatMoney((Number(cantidadSeleccionada) || 0) * (Number(precioSeleccionado) || 0), config.moneda)}
+                  </div>
+                </div>
+
+                <div className="md:col-span-2 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!subSeleccionadoObj}
+                    onClick={() => subSeleccionadoObj && abrirCalculadoraParaCatalogo(subSeleccionadoObj)}
+                    className="flex-1 py-2 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold inline-flex items-center justify-center gap-1"
+                    title="Abrir calculadora independiente de metrajes (+ref)"
+                  >
+                    <Calculator className="w-3.5 h-3.5" />
+                    <span>Calc.</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!subSeleccionadoObj}
+                    onClick={agregarSubrubroDirectoAlPresupuesto}
+                    className="flex-1 py-2 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-bold"
+                  >
+                    + Cargar
+                  </button>
+                </div>
+              </div>
+
+              {busquedaSubrubro.trim().length > 0 && !subSeleccionadoObj && (
+                <div className="border border-slate-200 rounded-xl bg-slate-50 p-2 space-y-1.5 max-h-64 overflow-y-auto">
+                  {sugerenciasSubrubrosFiltradas.length === 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs">
+                      <span className="text-amber-950 font-medium">
+                        El sub-rubro <strong>"{busquedaSubrubro}"</strong> no existe en el buscador. ¿Desea cargar rubro nuevo?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNuevoSubForm((p) => ({ ...p, nombre: busquedaSubrubro }));
+                          setNuevoSubOpen(true);
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                      >
+                        Sí, cargar sub-rubro nuevo
+                      </button>
+                    </div>
+                  ) : (
+                    sugerenciasSubrubrosFiltradas.map((item) => (
+                      <div
+                        key={item.recetaId}
+                        className="flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-blue-50/70 border border-slate-200/80 rounded-lg px-3 py-2 text-xs transition"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => seleccionarSubrubroDelBuscador(item)}
+                          className="flex-1 text-left min-w-[200px]"
+                        >
+                          <div className="font-bold text-slate-800">
+                            <span className="text-blue-600 mr-1.5">{item.codigo}</span>
+                            <span>{item.nombre}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            Rubro: {item.rubroPadre} · Unidad: <strong>{item.unidad}</strong> · Unitario c/Desp+Ben:{' '}
+                            <strong>{formatMoney(item.unitarioConBeneficio, config.moneda, 2)}</strong>
+                          </div>
+                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => seleccionarSubrubroDelBuscador(item)}
+                            className="px-2.5 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-700 font-semibold"
+                          >
+                            Elegir
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => abrirCalculadoraParaCatalogo(item)}
+                            className="px-2.5 py-1 rounded-md bg-emerald-600 text-white font-semibold inline-flex items-center gap-1"
+                          >
+                            <Calculator className="w-3 h-3" />
+                            <span>Calcular (+ref)</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 4) LISTADO DE PRESUPUESTO: SOLO APARECEN RUBROS CON SUB-RUBROS CARGADOS */}
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+              <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+                <div>
+                  <h2 className="font-bold text-slate-800 text-sm">
+                    Presupuesto de Obra por Rubros y Sub-rubros
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Solo se muestran los rubros con sub-rubros cargados · Modalidad:{' '}
+                    <strong>{config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'}</strong>
+                  </p>
+                </div>
+                {subrubrosObra.length > 0 && (
                   <button
                     type="button"
                     onClick={() => {
-                      setVistaActiva(0);
-                      abrirCalculadoraParaCatalogo({
-                        recetaId: rec.id,
-                        codigo: rec.codigo,
-                        nombre: rec.rubro,
-                        rubroPadre: rec.rubroPadre,
-                        unidad: rec.unidad,
-                        unitarioConBeneficio: desglose.unitarioConBeneficio,
-                        scope: rec.scope
-                      });
+                      setSubrubrosObra([]);
+                      mostrarToast('Listado de sub-rubros vaciado');
                     }}
-                    className="w-full py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                    className="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-white text-xs font-semibold text-slate-600 inline-flex items-center gap-1 print:hidden"
                   >
-                    Calcular y Cargar a Obra
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Vaciar presupuesto</span>
                   </button>
-                </div>
-              );
-            })}
-        </div>
-      </section>
-    )}
+                )}
+              </div>
 
-    {/* ====================================================================
-        PESTAÑA "CRONOGRAMA GANTT"
-    ==================================================================== */}
-    {vistaActiva === 4 && (
-      <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-        <h2 className="text-base font-bold text-slate-800">Cronograma Gantt por Rubros Activos (12 Semanas)</h2>
-        {rubrosActivosConSubrubros.length === 0 ? (
-          <p className="text-xs text-slate-500">Cargá sub-rubros en Presupuesto para planificar sus rubros.</p>
-        ) : (
-          <div className="space-y-3">
-            {rubrosActivosConSubrubros.map((grupo, idx) => {
-              const plan = ganttPlan[grupo.rubroNombre] || { inicio: Math.min(10, idx * 2 + 1), duracion: 3 };
-              return (
-                <div
-                  key={grupo.rubroNombre}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center border-b pb-3"
-                >
-                  <div className="md:col-span-4 text-xs font-bold text-slate-800">{grupo.rubroNombre}</div>
-                  <div className="md:col-span-2 flex items-center gap-1.5 text-xs">
-                    <label>Inicio</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={12}
-                      value={plan.inicio}
-                      onChange={(e) =>
-                        setGanttPlan((prev) => ({
-                          ...prev,
-                          [grupo.rubroNombre]: {
-                            ...plan,
-                            inicio: Math.min(12, Math.max(1, Number(e.target.value) || 1))
-                          }
-                        }))
-                      }
-                      className="w-14 rounded border px-2 py-1"
-                    />
+              {rubrosActivosConSubrubros.length === 0 ? (
+                <div className="p-10 text-center space-y-2">
+                  <div className="text-sm font-bold text-slate-700">
+                    Aún no hay sub-rubros cargados en esta obra
                   </div>
-                  <div className="md:col-span-2 flex items-center gap-1.5 text-xs">
-                    <label>Sem.</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={12}
-                      value={plan.duracion}
-                      onChange={(e) =>
-                        setGanttPlan((prev) => ({
-                          ...prev,
-                          [grupo.rubroNombre]: {
-                            ...plan,
-                            duracion: Math.min(12, Math.max(1, Number(e.target.value) || 1))
-                          }
-                        }))
-                      }
-                      className="w-14 rounded border px-2 py-1"
-                    />
+                  <p className="text-xs text-slate-500 max-w-lg mx-auto">
+                    Usá el <strong>Buscador Inteligente de Sub-rubro</strong> de arriba para filtrar cualquier tarea (por ejemplo: <em>patines, muro, revoque, porcelanato</em>), calcular sus metrajes con <strong>+ref</strong> o cargar un sub-rubro nuevo. Los rubros principales aparecerán automáticamente con la suma de sus sub-rubros.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs sm:text-sm">
+                    <thead className="bg-slate-100 text-slate-600 text-[11px] uppercase border-b border-slate-200">
+                      <tr>
+                        <th className="text-left px-4 py-2.5">Rubro / Sub-rubros Cargados</th>
+                        <th className="text-center px-2 py-2.5 w-20">Unidad</th>
+                        <th className="text-right px-2 py-2.5 w-28">Cantidad</th>
+                        <th className="text-right px-2 py-2.5 w-32">Precio Unit.</th>
+                        <th className="text-right px-4 py-2.5 w-36">Subtotal</th>
+                        <th className="text-center px-2 py-2.5 w-24 print:hidden">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {rubrosActivosConSubrubros.map((grupo) => (
+                        <React.Fragment key={grupo.rubroNombre}>
+                          <tr className="bg-slate-800 text-white">
+                            <td colSpan={4} className="px-4 py-2 font-bold text-xs sm:text-sm tracking-tight">
+                              <span>{grupo.rubroNombre}</span>
+                              <span className="ml-2 text-[11px] font-normal text-slate-300">
+                                ({grupo.subrubros.length} {grupo.subrubros.length === 1 ? 'sub-rubro' : 'sub-rubros'})
+                              </span>
+                            </td>
+                            <td className="px-4 py-2 text-right font-extrabold text-emerald-300">
+                              {formatMoney(grupo.totalRubro, config.moneda)}
+                            </td>
+                            <td className="print:hidden"></td>
+                          </tr>
+
+                          {grupo.subrubros.map((sr) => {
+                            const sub = (Number(sr.cantidad) || 0) * (Number(sr.precioUnitario) || 0);
+                            return (
+                              <tr key={sr.id} className="hover:bg-slate-50">
+                                <td className="px-4 py-2 pl-7">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">
+                                      {sr.codigo}
+                                    </span>
+                                    <input
+                                      value={sr.nombre}
+                                      onChange={(e) =>
+                                        setSubrubrosObra((prev) =>
+                                          prev.map((x) => (x.id === sr.id ? { ...x, nombre: e.target.value } : x))
+                                        )
+                                      }
+                                      className="w-full bg-transparent border-b border-transparent focus:border-slate-300 focus:bg-white px-1 py-0.5 font-medium text-slate-800"
+                                    />
+                                    {sr.scope === 'PRIVATE' && (
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold shrink-0">
+                                        Privado
+                                      </span>
+                                    )}
+                                  </div>
+                                  {Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0 && (
+                                    <div className="text-[10px] text-emerald-700 pl-1 mt-0.5">
+                                      Calculado con {sr.referenciasCalc.length} ref.:{' '}
+                                      {sr.referenciasCalc.map((r) => r.referencia).join(', ')}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-2 py-2 text-center text-slate-500 font-medium">{sr.unidad}</td>
+                                <td className="px-2 py-2">
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={sr.cantidad}
+                                    onChange={(e) =>
+                                      setSubrubrosObra((prev) =>
+                                        prev.map((x) =>
+                                          x.id === sr.id ? { ...x, cantidad: Number(e.target.value) || 0 } : x
+                                        )
+                                      )
+                                    }
+                                    className="w-full text-right rounded-lg border border-slate-200 px-2 py-1 font-semibold"
+                                  />
+                                </td>
+                                <td className="px-2 py-2">
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={sr.precioUnitario}
+                                    onChange={(e) =>
+                                      setSubrubrosObra((prev) =>
+                                        prev.map((x) =>
+                                          x.id === sr.id ? { ...x, precioUnitario: Number(e.target.value) || 0 } : x
+                                        )
+                                      )
+                                    }
+                                    className="w-full text-right rounded-lg border border-slate-200 px-2 py-1"
+                                  />
+                                </td>
+                                <td className="px-4 py-2 text-right font-bold text-slate-900">
+                                  {formatMoney(sub, config.moneda)}
+                                </td>
+                                <td className="px-2 py-2 text-center whitespace-nowrap print:hidden">
+                                  <button
+                                    type="button"
+                                    onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
+                                    className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg"
+                                    title="Abrir calculadora (+ref)"
+                                  >
+                                    <Calculator className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSubrubrosObra((prev) => prev.filter((x) => x.id !== sr.id))
+                                    }
+                                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                                    title="Quitar sub-rubro"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </React.Fragment>
+                      ))}
+                    </tbody>
+
+                    {/* CIERRE ALINEADO CON COLUMNA SUBTOTALES: SUBTOTALES, LLSS, IVA Y TOTAL COSTO OBRA */}
+                    <tfoot className="bg-slate-900 text-white text-xs sm:text-sm">
+                      <tr className="border-t-2 border-slate-700">
+                        <td colSpan={4} className="px-4 py-2.5 text-right font-semibold text-slate-300">
+                          SUBTOTALES (Suma de todos los sub-rubros)
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-bold">
+                          {formatMoney(totalesObra.sumaSubtotales, config.moneda)}
+                        </td>
+                        <td className="print:hidden"></td>
+                      </tr>
+                      <tr className="border-t border-slate-800">
+                        <td colSpan={4} className="px-4 py-2 text-right font-semibold text-amber-300">
+                          LLSS — Leyes Sociales ({config.llssPct || 0}% sobre Mano de Obra:{' '}
+                          {formatMoney(totalesObra.totalManoObra, config.moneda)})
+                        </td>
+                        <td className="px-4 py-2 text-right font-bold text-amber-300">
+                          {formatMoney(totalesObra.llssMonto, config.moneda)}
+                        </td>
+                        <td className="print:hidden"></td>
+                      </tr>
+                      <tr className="border-t border-slate-800">
+                        <td colSpan={4} className="px-4 py-2 text-right font-semibold text-blue-200">
+                          IVA ({config.ivaPct || 0}% —{' '}
+                          {config.tipoObra === 'ADMINISTRACION'
+                            ? 'Por Administración: aplica solo a Materiales'
+                            : 'Por Contrato: aplica a Materiales + Mano de Obra + Beneficio'}
+                          )
+                        </td>
+                        <td className="px-4 py-2 text-right font-bold text-blue-200">
+                          {formatMoney(totalesObra.ivaMonto, config.moneda)}
+                        </td>
+                        <td className="print:hidden"></td>
+                      </tr>
+                      <tr className="border-t-2 border-emerald-500 bg-slate-950">
+                        <td colSpan={4} className="px-4 py-3 text-right font-extrabold text-sm sm:text-base text-emerald-400">
+                          TOTAL DE COSTO DE LA OBRA
+                        </td>
+                        <td className="px-4 py-3 text-right font-extrabold text-sm sm:text-base text-emerald-400">
+                          {formatMoney(totalesObra.totalCostoObra, config.moneda)}
+                        </td>
+                        <td className="print:hidden"></td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* ====================================================================
+            PESTAÑA "CALCULADORA"
+        ==================================================================== */}
+        {vistaActiva === 1 && (
+          <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-slate-800">Planilla de Metrajes por Sub-rubro</h2>
+                <p className="text-xs text-slate-500">
+                  Hacé clic en cualquier sub-rubro para abrir su calculadora con <strong>+ref</strong> en Presupuesto.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVistaActiva(0)}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+              >
+                Ir a Presupuesto
+              </button>
+            </div>
+            {subrubrosObra.length === 0 ? (
+              <p className="text-xs text-slate-500">Todavía no hay sub-rubros cargados en la obra.</p>
+            ) : (
+              <div className="divide-y border rounded-xl">
+                {subrubrosObra.map((sr) => (
+                  <div key={sr.id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                      <span className="font-bold text-blue-600 mr-2">{sr.codigo}</span>
+                      <span className="font-semibold text-slate-800">{sr.nombre}</span>
+                      <span className="text-slate-400 ml-2">({sr.rubroPadre})</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-bold">
+                        {sr.cantidad} {sr.unidad}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVistaActiva(0);
+                          abrirCalculadoraParaSubrubroCargado(sr);
+                        }}
+                        className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
+                      >
+                        Editar +ref
+                      </button>
+                    </div>
                   </div>
-                  <div className="md:col-span-4 grid grid-cols-12 gap-1">
-                    {Array.from({ length: 12 }).map((_, sIdx) => {
-                      const sem = sIdx + 1;
-                      const activa = sem >= plan.inicio && sem < plan.inicio + plan.duracion;
-                      return (
-                        <div
-                          key={sem}
-                          className={`h-6 rounded text-[10px] flex items-center justify-center font-semibold ${
-                            activa ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ====================================================================
+            PESTAÑA "INSUMOS"
+        ==================================================================== */}
+        {vistaActiva === 2 && (
+          <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="px-4 py-3 border-b flex items-center justify-between">
+              <h2 className="font-bold text-slate-800 text-sm">Catálogo de Materiales y Mano de Obra</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  const nuevo = {
+                    id: 'ins-extra-' + Date.now(),
+                    codigo: `MAT-${insumosEfectivos.length + 1}`,
+                    familia: 'Materiales',
+                    nombre: 'Nuevo insumo de obra',
+                    unidad: 'u',
+                    precio: 20,
+                    vigenciaDias: 60,
+                    actualizado: HOY_ISO,
+                    scope: 'PRIVATE',
+                    ownerId: currentAccount?.id
+                  };
+                  setCustomInsumosExtra((prev) => [...prev, nuevo]);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Nuevo Insumo</span>
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs sm:text-sm">
+                <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 border-b">
+                  <tr>
+                    <th className="text-left px-4 py-2.5">Insumo</th>
+                    <th className="text-left px-3 py-2.5">Familia</th>
+                    <th className="text-center px-3 py-2.5">Alcance</th>
+                    <th className="text-center px-3 py-2.5">Unidad</th>
+                    <th className="text-right px-4 py-2.5">Costo ({config.moneda})</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {insumosEfectivos.map((ins) => (
+                    <tr key={ins.id}>
+                      <td className="px-4 py-2 font-medium">{ins.nombre}</td>
+                      <td className="px-3 py-2 text-slate-500">{ins.familia}</td>
+                      <td className="px-3 py-2 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                            ins.scope === 'PRIVATE' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
                           }`}
                         >
-                          {sem}
+                          {ins.scope === 'PRIVATE' ? 'Privado' : 'Global'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-center">{ins.unidad}</td>
+                      <td className="px-4 py-2 text-right">
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={ins.precioEfectivo}
+                          onChange={(e) =>
+                            setCustomInsumoPrices((prev) => ({
+                              ...prev,
+                              [ins.id]: Number(e.target.value) || 0
+                            }))
+                          }
+                          className="w-28 text-right rounded-lg border border-slate-200 px-2.5 py-1"
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* ====================================================================
+            PESTAÑA "RECETAS"
+        ==================================================================== */}
+        {vistaActiva === 3 && (
+          <section className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-[260px]">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  value={filtroRecetasCliente}
+                  onChange={(e) => setFiltroRecetasCliente(e.target.value)}
+                  placeholder="Buscar sub-rubro en base de rendimientos..."
+                  className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setVistaActiva(0);
+                  setNuevoSubOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+              >
+                + Nuevo Sub-rubro
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {recetasEfectivas
+                .filter((rec) => {
+                  const q = normalizarTexto(filtroRecetasCliente);
+                  if (!q) return true;
+                  return normalizarTexto(`${rec.codigo} ${rec.rubro} ${rec.rubroPadre}`).includes(q);
+                })
+                .map((rec) => {
+                  const estaEditando = recetaClienteEditId === rec.id && recetaClienteDraft;
+                  const baseRec = estaEditando ? recetaClienteDraft : rec;
+                  const desglose = calcularDesgloseUnitarioReceta(baseRec);
+
+                  return (
+                    <div
+                      key={rec.id}
+                      className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-blue-600">{rec.codigo}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (estaEditando) {
+                                setRecetaClienteEditId(null);
+                                setRecetaClienteDraft(null);
+                              } else {
+                                setRecetaClienteEditId(rec.id);
+                                setRecetaClienteDraft({ ...rec, insumos: [...(rec.insumos || [])] });
+                              }
+                            }}
+                            className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                          >
+                            {estaEditando ? 'Cerrar' : 'Editar rendimientos'}
+                          </button>
                         </div>
-                      );
-                    })}
+                        <div className="text-[10px] font-semibold uppercase text-slate-400">{rec.rubroPadre}</div>
+                        <h3 className="font-bold text-slate-800 text-sm">{rec.rubro}</h3>
+                        <p className="text-xs text-slate-500">
+                          Unitario c/Desp+Ben:{' '}
+                          <strong className="text-slate-900">
+                            {formatMoney(desglose.unitarioConBeneficio, config.moneda, 2)}
+                          </strong>{' '}
+                          / {baseRec.unidad}
+                        </p>
+
+                        {estaEditando && (
+                          <div className="border rounded-xl p-2.5 bg-slate-50 space-y-2 text-xs mt-2">
+                            {(recetaClienteDraft.insumos || []).map((linea, idxLinea) => (
+                              <div key={idxLinea} className="grid grid-cols-12 gap-1 items-center">
+                                <select
+                                  value={linea.insumoId}
+                                  onChange={(e) =>
+                                    setRecetaClienteDraft((p) => {
+                                      const next = [...(p.insumos || [])];
+                                      next[idxLinea] = { ...next[idxLinea], insumoId: e.target.value };
+                                      return { ...p, insumos: next };
+                                    })
+                                  }
+                                  className="col-span-7 border rounded px-1.5 py-1 bg-white"
+                                >
+                                  {insumosEfectivos.map((ins) => (
+                                    <option key={ins.id} value={ins.id}>
+                                      {ins.nombre}
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  value={linea.cantidad}
+                                  onChange={(e) =>
+                                    setRecetaClienteDraft((p) => {
+                                      const next = [...(p.insumos || [])];
+                                      next[idxLinea] = { ...next[idxLinea], cantidad: Number(e.target.value) || 0 };
+                                      return { ...p, insumos: next };
+                                    })
+                                  }
+                                  className="col-span-3 border rounded px-1.5 py-1 bg-white text-right"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRecetaClienteDraft((p) => ({
+                                      ...p,
+                                      insumos: (p.insumos || []).filter((_, i) => i !== idxLinea)
+                                    }))
+                                  }
+                                  className="col-span-2 text-rose-600 text-center"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                            <div className="flex items-center justify-between pt-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRecetaClienteDraft((p) => ({
+                                    ...p,
+                                    insumos: [
+                                      ...(p.insumos || []),
+                                      { insumoId: insumosEfectivos[0]?.id || 'ins-1', cantidad: 1 }
+                                    ]
+                                  }))
+                                }
+                                className="text-blue-600 font-semibold"
+                              >
+                                + Insumo
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const editada = {
+                                    ...recetaClienteDraft,
+                                    scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
+                                    ownerId: currentAccount?.id
+                                  };
+                                  setCustomRecetasExtra((prev) => {
+                                    const existe = prev.some((x) => x.id === editada.id);
+                                    return existe
+                                      ? prev.map((x) => (x.id === editada.id ? editada : x))
+                                      : [...prev, editada];
+                                  });
+                                  setRecetaClienteEditId(null);
+                                  setRecetaClienteDraft(null);
+                                  mostrarToast('Rendimiento actualizado');
+                                }}
+                                className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
+                              >
+                                Guardar
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVistaActiva(0);
+                          abrirCalculadoraParaCatalogo({
+                            recetaId: rec.id,
+                            codigo: rec.codigo,
+                            nombre: rec.rubro,
+                            rubroPadre: rec.rubroPadre,
+                            unidad: rec.unidad,
+                            unitarioConBeneficio: desglose.unitarioConBeneficio,
+                            scope: rec.scope
+                          });
+                        }}
+                        className="w-full py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                      >
+                        Calcular y Cargar a Obra
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+          </section>
+        )}
+
+        {/* ====================================================================
+            PESTAÑA "CRONOGRAMA GANTT"
+        ==================================================================== */}
+        {vistaActiva === 4 && (
+          <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <h2 className="text-base font-bold text-slate-800">Cronograma Gantt por Rubros Activos (12 Semanas)</h2>
+            {rubrosActivosConSubrubros.length === 0 ? (
+              <p className="text-xs text-slate-500">Cargá sub-rubros en Presupuesto para planificar sus rubros.</p>
+            ) : (
+              <div className="space-y-3">
+                {rubrosActivosConSubrubros.map((grupo, idx) => {
+                  const plan = ganttPlan[grupo.rubroNombre] || { inicio: Math.min(10, idx * 2 + 1), duracion: 3 };
+                  return (
+                    <div
+                      key={grupo.rubroNombre}
+                      className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center border-b pb-3"
+                    >
+                      <div className="md:col-span-4 text-xs font-bold text-slate-800">{grupo.rubroNombre}</div>
+                      <div className="md:col-span-2 flex items-center gap-1.5 text-xs">
+                        <label>Inicio</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={12}
+                          value={plan.inicio}
+                          onChange={(e) =>
+                            setGanttPlan((prev) => ({
+                              ...prev,
+                              [grupo.rubroNombre]: {
+                                ...plan,
+                                inicio: Math.min(12, Math.max(1, Number(e.target.value) || 1))
+                              }
+                            }))
+                          }
+                          className="w-14 rounded border px-2 py-1"
+                        />
+                      </div>
+                      <div className="md:col-span-2 flex items-center gap-1.5 text-xs">
+                        <label>Sem.</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={12}
+                          value={plan.duracion}
+                          onChange={(e) =>
+                            setGanttPlan((prev) => ({
+                              ...prev,
+                              [grupo.rubroNombre]: {
+                                ...plan,
+                                duracion: Math.min(12, Math.max(1, Number(e.target.value) || 1))
+                              }
+                            }))
+                          }
+                          className="w-14 rounded border px-2 py-1"
+                        />
+                      </div>
+                      <div className="md:col-span-4 grid grid-cols-12 gap-1">
+                        {Array.from({ length: 12 }).map((_, sIdx) => {
+                          const sem = sIdx + 1;
+                          const activa = sem >= plan.inicio && sem < plan.inicio + plan.duracion;
+                          return (
+                            <div
+                              key={sem}
+                              className={`h-6 rounded text-[10px] flex items-center justify-center font-semibold ${
+                                activa ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'
+                              }`}
+                            >
+                              {sem}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ====================================================================
+            PESTAÑA "ADMIN"
+        ==================================================================== */}
+        {vistaActiva === 5 && isAdminSession && (
+          <PanelAdministradorView
+            systemSettings={systemSettings}
+            registeredUsers={registeredUsers}
+            masterCatalog={masterCatalog}
+            proposals={proposals}
+            onApproveProposal={aprobarPropuestaAdmin}
+            onKeepPrivateProposal={async (prop) => {
+              if (db) {
+                await setDoc(
+                  doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
+                  { status: 'MANTENIDO_PRIVADO', reviewedAt: new Date().toISOString() },
+                  { merge: true }
+                );
+              }
+              setProposals((prev) =>
+                prev.map((p) => (p.id === prop.id ? { ...p, status: 'MANTENIDO_PRIVADO' } : p))
+              );
+              mostrarToast('Se mantiene privado para el cliente');
+            }}
+            onUpdateSystemSettings={async (parcial) => {
+              const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
+              setSystemSettings(nuevo);
+              if (db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global'), nuevo, {
+                  merge: true
+                });
+              } else {
+                localStorage.setItem('presu_sys_settings_v3', JSON.stringify(nuevo));
+              }
+              mostrarToast('Configuración global actualizada');
+            }}
+            onSaveMasterCatalog={async (nuevoCatalogo) => {
+              setMasterCatalog(nuevoCatalogo);
+              if (db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
+                  ...nuevoCatalogo,
+                  updatedAt: new Date().toISOString()
+                });
+              } else {
+                localStorage.setItem('presu_master_catalog_v3', JSON.stringify(nuevoCatalogo));
+              }
+              mostrarToast('Catálogo maestro publicado en la nube');
+            }}
+          />
+        )}
+      </main>
+
+      {/* MODAL MIS OBRAS */}
+      {modalMisObrasOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Mis Obras en la Nube</h3>
+              <button
+                type="button"
+                onClick={() => setModalMisObrasOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={crearNuevaObraCloud}
+              className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nueva Obra en Blanco</span>
+            </button>
+            <div className="divide-y max-h-80 overflow-y-auto border rounded-xl">
+              {userWorks.map((w) => (
+                <div key={w.id} className="p-3 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-sm">{w.config?.proyecto || 'Obra'}</div>
+                    <div className="text-xs text-slate-500">
+                      #{w.config?.codigo} · {(w.subrubrosObra || []).length} sub-rubros
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cargarObraEnMemoria(w);
+                        setModalMisObrasOpen(false);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold"
+                    >
+                      Abrir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => duplicarObraCloud(w)}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => eliminarObraCloud(w.id)}
+                      className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-    )}
-
-    {/* ====================================================================
-        PESTAÑA "ADMIN"
-    ==================================================================== */}
-    {vistaActiva === 5 && isAdminSession && (
-      <PanelAdministradorView
-        systemSettings={systemSettings}
-        registeredUsers={registeredUsers}
-        masterCatalog={masterCatalog}
-        proposals={proposals}
-        onApproveProposal={aprobarPropuestaAdmin}
-        onKeepPrivateProposal={async (prop) => {
-          if (db) {
-            await setDoc(
-              doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
-              { status: 'MANTENIDO_PRIVADO', reviewedAt: new Date().toISOString() },
-              { merge: true }
-            );
-          }
-          setProposals((prev) =>
-            prev.map((p) => (p.id === prop.id ? { ...p, status: 'MANTENIDO_PRIVADO' } : p))
-          );
-          mostrarToast('Se mantiene privado para el cliente');
-        }}
-        onUpdateSystemSettings={async (parcial) => {
-          const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
-          setSystemSettings(nuevo);
-          if (db) {
-            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global'), nuevo, {
-              merge: true
-            });
-          } else {
-            localStorage.setItem('presu_sys_settings_v3', JSON.stringify(nuevo));
-          }
-          mostrarToast('Configuración global actualizada');
-        }}
-        onSaveMasterCatalog={async (nuevoCatalogo) => {
-          setMasterCatalog(nuevoCatalogo);
-          if (db) {
-            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
-              ...nuevoCatalogo,
-              updatedAt: new Date().toISOString()
-            });
-          } else {
-            localStorage.setItem('presu_master_catalog_v3', JSON.stringify(nuevoCatalogo));
-          }
-          mostrarToast('Catálogo maestro publicado en la nube');
-        }}
-      />
-    )}
-  </main>
-
-  {/* MODAL MIS OBRAS */}
-  {modalMisObrasOpen && (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold">Mis Obras en la Nube</h3>
-          <button
-            type="button"
-            onClick={() => setModalMisObrasOpen(false)}
-            className="p-1.5 rounded-lg hover:bg-slate-100"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={crearNuevaObraCloud}
-          className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1.5"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nueva Obra en Blanco</span>
-        </button>
-        <div className="divide-y max-h-80 overflow-y-auto border rounded-xl">
-          {userWorks.map((w) => (
-            <div key={w.id} className="p-3 flex items-center justify-between gap-2">
-              <div>
-                <div className="font-semibold text-sm">{w.config?.proyecto || 'Obra'}</div>
-                <div className="text-xs text-slate-500">
-                  #{w.config?.codigo} · {(w.subrubrosObra || []).length} sub-rubros
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    cargarObraEnMemoria(w);
-                    setModalMisObrasOpen(false);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold"
-                >
-                  Abrir
-                </button>
-                <button
-                  type="button"
-                  onClick={() => duplicarObraCloud(w)}
-                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
-                >
-                  <Copy className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => eliminarObraCloud(w.id)}
-                  className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
-      </div>
+      )}
+
+      {modalManualOpen && (
+        <ModalVisorManual
+          placaIdx={placaManualIdx}
+          setPlacaIdx={setPlacaManualIdx}
+          onClose={() => setModalManualOpen(false)}
+        />
+      )}
+
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-xs font-semibold shadow-lg ${
+            toast.tipo === 'warn' ? 'bg-amber-600' : 'bg-slate-900'
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
     </div>
-  )}
-
-  {modalManualOpen && (
-    <ModalVisorManual
-      placaIdx={placaManualIdx}
-      setPlacaIdx={setPlacaManualIdx}
-      onClose={() => setModalManualOpen(false)}
-    />
-  )}
-
-  {toast && (
-    <div
-      className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-xs font-semibold shadow-lg ${
-        toast.tipo === 'warn' ? 'bg-amber-600' : 'bg-slate-900'
-      }`}
-    >
-      {toast.msg}
-    </div>
-  )}
-</div>
-
-
-);
+  );
 }
 
 // ============================================================================
 // SUBCOMPONENTES COMPACTOS Y PANELES
 // ============================================================================
 function CompactKpiButton({ label, value, sub, highlight = false }) {
-return (
-<div
-className={rounded-xl border px-3 py-2 transition ${ highlight ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-900 border-slate-200' }}
->
-<div className={text-[10px] font-bold uppercase tracking-wide ${highlight ? 'text-blue-100' : 'text-slate-500'}}>
-{label}
-
-{value}
-<div className={text-[10px] truncate ${highlight ? 'text-blue-100' : 'text-slate-400'}}>{sub}
-
-);
+  return (
+    <div
+      className={`rounded-xl border px-3 py-2 transition ${
+        highlight
+          ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+          : 'bg-white text-slate-900 border-slate-200'
+      }`}
+    >
+      <div className={`text-[10px] font-bold uppercase tracking-wide ${highlight ? 'text-blue-100' : 'text-slate-500'}`}>
+        {label}
+      </div>
+      <div className="text-sm sm:text-base font-extrabold leading-tight mt-0.5 truncate">{value}</div>
+      <div className={`text-[10px] truncate ${highlight ? 'text-blue-100' : 'text-slate-400'}`}>{sub}</div>
+    </div>
+  );
 }
 
 function ModalVisorManual({ placaIdx, setPlacaIdx, onClose }) {
-const actual = MANUAL_PLACAS[placaIdx] || MANUAL_PLACAS[0];
-return (
-
-
-
-
-Guía Rápida ({placaIdx + 1}/{MANUAL_PLACAS.length})
-
-
-
-
-
-{actual.titulo}
-{actual.texto}
-
-<button
-type="button"
-disabled={placaIdx === 0}
-onClick={() => setPlacaIdx((i) => Math.max(0, i - 1))}
-className="px-3 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1"
->
-
-Anterior
-
-<button
-type="button"
-onClick={() => {
-if (placaIdx < MANUAL_PLACAS.length - 1) setPlacaIdx((i) => i + 1);
-else onClose();
-}}
-className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
->
-{placaIdx < MANUAL_PLACAS.length - 1 ? 'Siguiente' : 'Entendido'}
-
-
-
-
-
-);
+  const actual = MANUAL_PLACAS[placaIdx] || MANUAL_PLACAS[0];
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase text-blue-600">
+            Guía Rápida ({placaIdx + 1}/{MANUAL_PLACAS.length})
+          </span>
+          <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <h3 className="text-lg font-bold text-slate-900">{actual.titulo}</h3>
+        <p className="text-sm text-slate-600 leading-relaxed">{actual.texto}</p>
+        <div className="flex items-center justify-between pt-2">
+          <button
+            type="button"
+            disabled={placaIdx === 0}
+            onClick={() => setPlacaIdx((i) => Math.max(0, i - 1))}
+            className="px-3 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>Anterior</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (placaIdx < MANUAL_PLACAS.length - 1) setPlacaIdx((i) => i + 1);
+              else onClose();
+            }}
+            className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
+          >
+            <span>{placaIdx < MANUAL_PLACAS.length - 1 ? 'Siguiente' : 'Entendido'}</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function AuthPortalMinimalista({
-fbUser,
-registeredUsers,
-systemSettings,
-onRegisterLocalUser,
-onAbrirManual,
-onLoginSuccess
+  fbUser,
+  registeredUsers,
+  systemSettings,
+  onRegisterLocalUser,
+  onAbrirManual,
+  onLoginSuccess
 }) {
-const [pestanaAcceso, setPestanaAcceso] = useState('USUARIO');
-const [modoRegistro, setModoRegistro] = useState(false);
-const [nombre, setNombre] = useState('');
-const [email, setEmail] = useState('');
-const [password, setPassword] = useState('');
-const [claveAdmin, setClaveAdmin] = useState('');
-const [errorMsg, setErrorMsg] = useState('');
-const [procesando, setProcesando] = useState(false);
+  const [pestanaAcceso, setPestanaAcceso] = useState('USUARIO');
+  const [modoRegistro, setModoRegistro] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [claveAdmin, setClaveAdmin] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [procesando, setProcesando] = useState(false);
 
-const claveMaestraActual = systemSettings?.claveMaestra || 'admin123';
+  const claveMaestraActual = systemSettings?.claveMaestra || 'admin123';
 
-const handleSubmit = async (e) => {
-e.preventDefault();
-setErrorMsg('');
-setProcesando(true);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setProcesando(true);
 
-try {
-  if (pestanaAcceso === 'ADMIN') {
-    if (claveAdmin.trim() !== claveMaestraActual) {
-      setErrorMsg('Clave de administrador incorrecta.');
+    try {
+      if (pestanaAcceso === 'ADMIN') {
+        if (claveAdmin.trim() !== claveMaestraActual) {
+          setErrorMsg('Clave de administrador incorrecta.');
+          setProcesando(false);
+          return;
+        }
+        const mailAdm = (email || 'admin@estudio.com').trim().toLowerCase();
+        const accId = 'acc_' + mailAdm.replace(/[^a-z0-9]/g, '_');
+        const cuentaAdmin = {
+          id: accId,
+          nombre: nombre.trim() || 'Dirección / Administrador',
+          email: mailAdm,
+          isAdmin: true
+        };
+        if (db) {
+          try {
+            await setDoc(
+              doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
+              { ...cuentaAdmin, lastLoginAt: new Date().toISOString() },
+              { merge: true }
+            );
+          } catch {}
+        }
+        onRegisterLocalUser?.(cuentaAdmin);
+        onLoginSuccess(cuentaAdmin, true);
+        return;
+      }
+
+      const mailLimpio = email.trim().toLowerCase();
+      if (!mailLimpio || !password.trim()) {
+        setErrorMsg('Completá email y contraseña.');
+        return;
+      }
+
+      const accId = 'acc_' + mailLimpio.replace(/[^a-z0-9]/g, '_');
+      const existente = registeredUsers.find((u) => u.id === accId || u.email === mailLimpio);
+
+      if (modoRegistro) {
+        const nuevaCuenta = {
+          id: accId,
+          nombre: nombre.trim() || mailLimpio.split('@')[0],
+          email: mailLimpio,
+          passwordHash: hashClaveSimple(password),
+          createdAt: HOY_ISO
+        };
+        if (db) {
+          try {
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId), nuevaCuenta);
+          } catch {}
+        }
+        onRegisterLocalUser?.(nuevaCuenta);
+        onLoginSuccess(nuevaCuenta, false);
+      } else {
+        if (!existente) {
+          setErrorMsg('Cuenta no encontrada. Activá "¿Primera vez? Crear cuenta nueva".');
+          return;
+        }
+        if (existente.passwordHash && existente.passwordHash !== hashClaveSimple(password)) {
+          setErrorMsg('Contraseña incorrecta.');
+          return;
+        }
+        onLoginSuccess(existente, false);
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo procesar el ingreso.');
+    } finally {
       setProcesando(false);
-      return;
     }
-    const mailAdm = (email || 'admin@estudio.com').trim().toLowerCase();
-    const accId = 'acc_' + mailAdm.replace(/[^a-z0-9]/g, '_');
-    const cuentaAdmin = {
-      id: accId,
-      nombre: nombre.trim() || 'Dirección / Administrador',
-      email: mailAdm,
-      isAdmin: true
-    };
-    if (db) {
-      try {
-        await setDoc(
-          doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
-          { ...cuentaAdmin, lastLoginAt: new Date().toISOString() },
-          { merge: true }
-        );
-      } catch {}
-    }
-    onRegisterLocalUser?.(cuentaAdmin);
-    onLoginSuccess(cuentaAdmin, true);
-    return;
-  }
+  };
 
-  const mailLimpio = email.trim().toLowerCase();
-  if (!mailLimpio || !password.trim()) {
-    setErrorMsg('Completá email y contraseña.');
-    return;
-  }
-
-  const accId = 'acc_' + mailLimpio.replace(/[^a-z0-9]/g, '_');
-  const existente = registeredUsers.find((u) => u.id === accId || u.email === mailLimpio);
-
-  if (modoRegistro) {
-    const nuevaCuenta = {
-      id: accId,
-      nombre: nombre.trim() || mailLimpio.split('@')[0],
-      email: mailLimpio,
-      passwordHash: hashClaveSimple(password),
-      createdAt: HOY_ISO
-    };
-    if (db) {
-      try {
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId), nuevaCuenta);
-      } catch {}
-    }
-    onRegisterLocalUser?.(nuevaCuenta);
-    onLoginSuccess(nuevaCuenta, false);
-  } else {
-    if (!existente) {
-      setErrorMsg('Cuenta no encontrada. Activá "¿Primera vez? Crear cuenta nueva".');
-      return;
-    }
-    if (existente.passwordHash && existente.passwordHash !== hashClaveSimple(password)) {
-      setErrorMsg('Contraseña incorrecta.');
-      return;
-    }
-    onLoginSuccess(existente, false);
-  }
-} catch (err) {
-  setErrorMsg(err?.message || 'No se pudo procesar el ingreso.');
-} finally {
-  setProcesando(false);
-}
-
-
-};
-
-return (
-
-
-
-
-
-
-
-
-Presupuestador de Obra
-Cómputo, Rendimientos, LLSS e Impuestos
-
-
-
-Ver guía
-
-
-
-    <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-      <button
-        type="button"
-        onClick={() => {
-          setPestanaAcceso('USUARIO');
-          setErrorMsg('');
-        }}
-        className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
-          pestanaAcceso === 'USUARIO' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
-        }`}
-      >
-        <UserCheck className="w-4 h-4" />
-        <span>Profesional</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          setPestanaAcceso('ADMIN');
-          setErrorMsg('');
-        }}
-        className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
-          pestanaAcceso === 'ADMIN' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
-        }`}
-      >
-        <Lock className="w-4 h-4" />
-        <span>Administrador</span>
-      </button>
-    </div>
-
-    <form onSubmit={handleSubmit} className="space-y-3">
-      {(modoRegistro || pestanaAcceso === 'ADMIN') && (
-        <input
-          type="text"
-          placeholder="Nombre o Estudio"
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-        />
-      )}
-      <input
-        type="email"
-        placeholder="correo@estudio.com"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-      />
-      {pestanaAcceso === 'USUARIO' ? (
-        <input
-          type="password"
-          placeholder="Contraseña"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-        />
-      ) : (
-        <input
-          type="password"
-          placeholder="Clave maestra (ej: admin123)"
-          value={claveAdmin}
-          onChange={(e) => setClaveAdmin(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-        />
-      )}
-
-      {errorMsg && (
-        <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
-          {errorMsg}
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-3xl p-7 shadow-2xl space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="font-extrabold text-slate-900 text-base">Presupuestador de Obra</h1>
+              <p className="text-xs text-slate-500">Cómputo, Rendimientos, LLSS e Impuestos</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onAbrirManual}
+            className="text-xs text-blue-600 hover:underline font-medium"
+          >
+            Ver guía
+          </button>
         </div>
-      )}
 
-      <button
-        type="submit"
-        disabled={procesando}
-        className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm disabled:opacity-60"
-      >
-        {procesando
-          ? 'Ingresando...'
-          : pestanaAcceso === 'ADMIN'
-          ? 'Entrar como Admin'
-          : modoRegistro
-          ? 'Crear cuenta'
-          : 'Ingresar'}
-      </button>
-    </form>
+        <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => {
+              setPestanaAcceso('USUARIO');
+              setErrorMsg('');
+            }}
+            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
+              pestanaAcceso === 'USUARIO' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            <UserCheck className="w-4 h-4" />
+            <span>Profesional</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPestanaAcceso('ADMIN');
+              setErrorMsg('');
+            }}
+            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
+              pestanaAcceso === 'ADMIN' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            <Lock className="w-4 h-4" />
+            <span>Administrador</span>
+          </button>
+        </div>
 
-    {pestanaAcceso === 'USUARIO' && (
-      <button
-        type="button"
-        onClick={() => setModoRegistro((v) => !v)}
-        className="w-full text-center text-xs text-slate-600 hover:text-slate-900"
-      >
-        {modoRegistro ? 'Ya tengo cuenta — Iniciar sesión' : '¿Primera vez? Crear cuenta nueva'}
-      </button>
-    )}
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {(modoRegistro || pestanaAcceso === 'ADMIN') && (
+            <input
+              type="text"
+              placeholder="Nombre o Estudio"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          )}
+          <input
+            type="email"
+            placeholder="correo@estudio.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+          />
+          {pestanaAcceso === 'USUARIO' ? (
+            <input
+              type="password"
+              placeholder="Contraseña"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          ) : (
+            <input
+              type="password"
+              placeholder="Clave maestra (ej: admin123)"
+              value={claveAdmin}
+              onChange={(e) => setClaveAdmin(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          )}
 
-    <div className="text-[11px] text-slate-400 text-center">
-      Sincronización: {fbUser?.uid ? 'Nube activa' : 'Local'}
+          {errorMsg && (
+            <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              {errorMsg}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={procesando}
+            className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm disabled:opacity-60"
+          >
+            {procesando
+              ? 'Ingresando...'
+              : pestanaAcceso === 'ADMIN'
+              ? 'Entrar como Admin'
+              : modoRegistro
+              ? 'Crear cuenta'
+              : 'Ingresar'}
+          </button>
+        </form>
+
+        {pestanaAcceso === 'USUARIO' && (
+          <button
+            type="button"
+            onClick={() => setModoRegistro((v) => !v)}
+            className="w-full text-center text-xs text-slate-600 hover:text-slate-900"
+          >
+            {modoRegistro ? 'Ya tengo cuenta — Iniciar sesión' : '¿Primera vez? Crear cuenta nueva'}
+          </button>
+        )}
+
+        <div className="text-[11px] text-slate-400 text-center">
+          Sincronización: {fbUser?.uid ? 'Nube activa' : 'Local'}
+        </div>
+      </div>
     </div>
-  </div>
-</div>
-
-
-);
+  );
 }
 
 // ============================================================================
 // PANEL ADMINISTRADOR CON PARSER INTELIGENTE DE SUB-RUBROS / MATERIALES CSV
 // ============================================================================
 function PanelAdministradorView({
-systemSettings,
-registeredUsers,
-masterCatalog,
-proposals = [],
-onApproveProposal,
-onKeepPrivateProposal,
-onUpdateSystemSettings,
-onSaveMasterCatalog
+  systemSettings,
+  registeredUsers,
+  masterCatalog,
+  proposals = [],
+  onApproveProposal,
+  onKeepPrivateProposal,
+  onUpdateSystemSettings,
+  onSaveMasterCatalog
 }) {
-const [clave, setClave] = useState(systemSettings.claveMaestra || 'admin123');
-const [filtroRendimientos, setFiltroRendimientos] = useState('');
-const [filtroMateriales, setFiltroMateriales] = useState('');
-const [csvResumen, setCsvResumen] = useState('');
+  const [clave, setClave] = useState(systemSettings.claveMaestra || 'admin123');
+  const [filtroRendimientos, setFiltroRendimientos] = useState('');
+  const [filtroMateriales, setFiltroMateriales] = useState('');
+  const [csvResumen, setCsvResumen] = useState('');
 
-const [insumosEdit, setInsumosEdit] = useState(masterCatalog?.insumos || INITIAL_INSUMOS);
-const [recetasEdit, setRecetasEdit] = useState(masterCatalog?.recetas || INITIAL_RECETAS);
+  const [insumosEdit, setInsumosEdit] = useState(masterCatalog?.insumos || INITIAL_INSUMOS);
+  const [recetasEdit, setRecetasEdit] = useState(masterCatalog?.recetas || INITIAL_RECETAS);
 
-useEffect(() => {
-setInsumosEdit(masterCatalog?.insumos || INITIAL_INSUMOS);
-setRecetasEdit(masterCatalog?.recetas || INITIAL_RECETAS);
-}, [masterCatalog]);
+  useEffect(() => {
+    setInsumosEdit(masterCatalog?.insumos || INITIAL_INSUMOS);
+    setRecetasEdit(masterCatalog?.recetas || INITIAL_RECETAS);
+  }, [masterCatalog]);
 
-const parsearLineasCsv = (texto) => {
-const lineas = String(texto || '')
-.split(/\r?\n/)
-.map((l) => l.trim())
-.filter(Boolean);
-if (!lineas.length) return [];
-const sep = lineas[0].includes(';') ? ';' : lineas[0].includes('\t') ? '\t' : ',';
-return lineas.map((fila) => fila.split(sep).map((c) => c.replace(/^"|"$/g, '').trim()));
-};
+  const parsearLineasCsv = (texto) => {
+    const lineas = String(texto || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lineas.length) return [];
+    const sep = lineas[0].includes(';') ? ';' : lineas[0].includes('\t') ? '\t' : ',';
+    return lineas.map((fila) => fila.split(sep).map((c) => c.replace(/^"|"$/g, '').trim()));
+  };
 
-const importarArchivosListadosCsv = async (e) => {
-const archivos = Array.from(e.target.files || []);
-if (!archivos.length) return;
+  const importarArchivosListadosCsv = async (e) => {
+    const archivos = Array.from(e.target.files || []);
+    if (!archivos.length) return;
 
-let insumosMerge = [...insumosEdit];
-let recetasMerge = [...recetasEdit];
-let matCount = 0;
-let recCount = 0;
+    let insumosMerge = [...insumosEdit];
+    let recetasMerge = [...recetasEdit];
+    let matCount = 0;
+    let recCount = 0;
 
-for (const file of archivos) {
-  const texto = await file.text();
-  const filas = parsearLineasCsv(texto);
-  if (!filas.length) continue;
+    for (const file of archivos) {
+      const texto = await file.text();
+      const filas = parsearLineasCsv(texto);
+      if (!filas.length) continue;
 
-  const nombreLower = file.name.toLowerCase();
-  const esMateriales = nombreLower.includes('material') || nombreLower.includes('insum');
+      const nombreLower = file.name.toLowerCase();
+      const esMateriales = nombreLower.includes('material') || nombreLower.includes('insum');
 
-  const header = filas[0].map((h) => normalizarTexto(h));
-  const tieneHeader = header.some((h) =>
-    ['codigo', 'cod', 'nombre', 'insumo', 'rubro', 'subrubro', 'tarea', 'descripcion', 'unidad', 'precio', 'rendimiento'].some((k) =>
-      h.includes(k)
-    )
-  );
+      const header = filas[0].map((h) => normalizarTexto(h));
+      const tieneHeader = header.some((h) =>
+        ['codigo', 'cod', 'nombre', 'insumo', 'rubro', 'subrubro', 'tarea', 'descripcion', 'unidad', 'precio', 'rendimiento'].some((k) =>
+          h.includes(k)
+        )
+      );
 
-  const idxCodigo = header.findIndex((h) => h === 'codigo' || h === 'cod' || h.includes('cod'));
-  const idxRubroPadre = header.findIndex(
-    (h) => (h.includes('rubro') && !h.includes('sub')) || h.includes('capitulo')
-  );
-  const idxSubrubro = header.findIndex(
-    (h) => h.includes('subrubro') || h.includes('sub_rubro') || h.includes('sub rubro') || h.includes('tarea') || h.includes('descrip') || h.includes('item')
-  );
-  const idxNombreMat = header.findIndex((h) => h.includes('nombre') || h.includes('material') || h.includes('insumo') || h.includes('descrip'));
-  const idxUnidad = header.findIndex((h) => h.includes('unid') || h === 'u' || h === 'und');
-  const idxPrecio = header.findIndex((h) => h.includes('precio') || h.includes('costo') || h.includes('usd') || h.includes('valor'));
-  const idxRend = header.findIndex((h) => h.includes('rend') || h.includes('hs') || h.includes('hora'));
-  const idxFamilia = header.findIndex((h) => h.includes('fam') || h.includes('categ') || h.includes('grupo'));
+      const idxCodigo = header.findIndex((h) => h === 'codigo' || h === 'cod' || h.includes('cod'));
+      const idxRubroPadre = header.findIndex(
+        (h) => (h.includes('rubro') && !h.includes('sub')) || h.includes('capitulo')
+      );
+      const idxSubrubro = header.findIndex(
+        (h) => h.includes('subrubro') || h.includes('sub_rubro') || h.includes('sub rubro') || h.includes('tarea') || h.includes('descrip') || h.includes('item')
+      );
+      const idxNombreMat = header.findIndex((h) => h.includes('nombre') || h.includes('material') || h.includes('insumo') || h.includes('descrip'));
+      const idxUnidad = header.findIndex((h) => h.includes('unid') || h === 'u' || h === 'und');
+      const idxPrecio = header.findIndex((h) => h.includes('precio') || h.includes('costo') || h.includes('usd') || h.includes('valor'));
+      const idxRend = header.findIndex((h) => h.includes('rend') || h.includes('hs') || h.includes('hora'));
+      const idxFamilia = header.findIndex((h) => h.includes('fam') || h.includes('categ') || h.includes('grupo'));
 
-  filas.forEach((cols, idx) => {
-    if (idx === 0 && tieneHeader) return;
-    const limpias = cols.map((c) => String(c || '').trim());
-    if (limpias.every((c) => !c)) return;
+      filas.forEach((cols, idx) => {
+        if (idx === 0 && tieneHeader) return;
+        const limpias = cols.map((c) => String(c || '').trim());
+        if (limpias.every((c) => !c)) return;
 
-    if (esMateriales) {
-      const nombre =
-        (idxNombreMat >= 0 ? limpias[idxNombreMat] : '') ||
-        limpias.find((c) => c.length > 3 && !esUnidadConocida(c) && parseNumeroSeguro(c) === 0) ||
-        '';
-      if (!nombre) return;
+        if (esMateriales) {
+          const nombre =
+            (idxNombreMat >= 0 ? limpias[idxNombreMat] : '') ||
+            limpias.find((c) => c.length > 3 && !esUnidadConocida(c) && parseNumeroSeguro(c) === 0) ||
+            '';
+          if (!nombre) return;
 
-      const unidadDetectada =
-        (idxUnidad >= 0 && esUnidadConocida(limpias[idxUnidad]) ? limpias[idxUnidad] : '') ||
-        limpias.find((c) => esUnidadConocida(c)) ||
-        'u';
-      const precio =
-        idxPrecio >= 0
-          ? parseNumeroSeguro(limpias[idxPrecio])
-          : parseNumeroSeguro([...limpias].reverse().find((c) => parseNumeroSeguro(c) > 0));
-      const codigo =
-        (idxCodigo >= 0 ? limpias[idxCodigo] : '') || `MAT-${insumosMerge.length + 1}`;
-      const familia =
-        (idxFamilia >= 0 ? limpias[idxFamilia] : '') ||
-        (normalizarTexto(unidadDetectada) === 'hs' ? 'Mano de Obra' : 'Materiales');
+          const unidadDetectada =
+            (idxUnidad >= 0 && esUnidadConocida(limpias[idxUnidad]) ? limpias[idxUnidad] : '') ||
+            limpias.find((c) => esUnidadConocida(c)) ||
+            'u';
+          const precio =
+            idxPrecio >= 0
+              ? parseNumeroSeguro(limpias[idxPrecio])
+              : parseNumeroSeguro([...limpias].reverse().find((c) => parseNumeroSeguro(c) > 0));
+          const codigo =
+            (idxCodigo >= 0 ? limpias[idxCodigo] : '') || `MAT-${insumosMerge.length + 1}`;
+          const familia =
+            (idxFamilia >= 0 ? limpias[idxFamilia] : '') ||
+            (normalizarTexto(unidadDetectada) === 'hs' ? 'Mano de Obra' : 'Materiales');
 
-      insumosMerge.push({
-        id: `ins-csv-${Date.now()}-${matCount}`,
-        codigo,
-        familia,
-        nombre,
-        unidad: unidadDetectada,
-        precio,
-        vigenciaDias: 60,
-        actualizado: HOY_ISO,
-        scope: 'GLOBAL'
-      });
-      matCount += 1;
-    } else {
-      const estadosIgnorar = new Set(['oficial', 'a para validar', 'para validar', 'pendiente', 'borrador']);
+          insumosMerge.push({
+            id: `ins-csv-${Date.now()}-${matCount}`,
+            codigo,
+            familia,
+            nombre,
+            unidad: unidadDetectada,
+            precio,
+            vigenciaDias: 60,
+            actualizado: HOY_ISO,
+            scope: 'GLOBAL'
+          });
+          matCount += 1;
+        } else {
+          const estadosIgnorar = new Set(['oficial', 'a para validar', 'para validar', 'pendiente', 'borrador']);
 
-      let rubroPadre = idxRubroPadre >= 0 ? limpias[idxRubroPadre] : '';
-      if (!rubroPadre) {
-        rubroPadre = limpias.find((c) => /^\d{1,2}\s*[.-]/.test(c)) || '';
-      }
+          let rubroPadre = idxRubroPadre >= 0 ? limpias[idxRubroPadre] : '';
+          if (!rubroPadre) {
+            rubroPadre = limpias.find((c) => /^\d{1,2}\s*[.-]/.test(c)) || '';
+          }
 
-      let unidad =
-        idxUnidad >= 0 && esUnidadConocida(limpias[idxUnidad]) ? limpias[idxUnidad] : '';
-      if (!unidad) {
-        unidad = limpias.find((c) => esUnidadConocida(c)) || 'm²';
-      }
+          let unidad =
+            idxUnidad >= 0 && esUnidadConocida(limpias[idxUnidad]) ? limpias[idxUnidad] : '';
+          if (!unidad) {
+            unidad = limpias.find((c) => esUnidadConocida(c)) || 'm²';
+          }
 
-      let subrubroNombre = idxSubrubro >= 0 ? limpias[idxSubrubro] : '';
-      if (!subrubroNombre) {
-        const candidatosTexto = limpias.filter(
-          (c) =>
-            c.length > 3 &&
-            !estadosIgnorar.has(normalizarTexto(c)) &&
-            !esUnidadConocida(c) &&
-            c !== rubroPadre &&
-            !/^-?\d+([.,]\d+)?$/.test(c)
-        );
-        subrubroNombre = candidatosTexto[candidatosTexto.length - 1] || '';
-      }
-
-      if (!subrubroNombre) return;
-
-      const rendimientoHs =
-        idxRend >= 0
-          ? parseNumeroSeguro(limpias[idxRend])
-          : parseNumeroSeguro(
-              limpias.find((c) => /^-?\d+([.,]\d+)?$/.test(c) && parseNumeroSeguro(c) > 0)
+          let subrubroNombre = idxSubrubro >= 0 ? limpias[idxSubrubro] : '';
+          if (!subrubroNombre) {
+            const candidatosTexto = limpias.filter(
+              (c) =>
+                c.length > 3 &&
+                !estadosIgnorar.has(normalizarTexto(c)) &&
+                !esUnidadConocida(c) &&
+                c !== rubroPadre &&
+                !/^-?\d+([.,]\d+)?$/.test(c)
             );
+            subrubroNombre = candidatosTexto[candidatosTexto.length - 1] || '';
+          }
 
-      const precioBaseMat = idxPrecio >= 0 ? parseNumeroSeguro(limpias[idxPrecio]) : 0;
+          if (!subrubroNombre) return;
 
-      let codigo = idxCodigo >= 0 ? limpias[idxCodigo] : '';
-      if (!codigo || estadosIgnorar.has(normalizarTexto(codigo))) {
-        codigo = `SUB-${recetasMerge.length + 1}`;
-      }
+          const rendimientoHs =
+            idxRend >= 0
+              ? parseNumeroSeguro(limpias[idxRend])
+              : parseNumeroSeguro(
+                  limpias.find((c) => /^-?\d+([.,]\d+)?$/.test(c) && parseNumeroSeguro(c) > 0)
+                );
 
-      recetasMerge.push({
-        id: `rec-csv-${Date.now()}-${recCount}`,
-        codigo,
-        rubroPadre: rubroPadre || inferirRubroPadre({ codigo, rubro: subrubroNombre }),
-        rubro: subrubroNombre,
-        unidad,
-        rendimientoHs,
-        precioBaseMat,
-        scope: 'GLOBAL',
-        insumos: []
+          const precioBaseMat = idxPrecio >= 0 ? parseNumeroSeguro(limpias[idxPrecio]) : 0;
+
+          let codigo = idxCodigo >= 0 ? limpias[idxCodigo] : '';
+          if (!codigo || estadosIgnorar.has(normalizarTexto(codigo))) {
+            codigo = `SUB-${recetasMerge.length + 1}`;
+          }
+
+          recetasMerge.push({
+            id: `rec-csv-${Date.now()}-${recCount}`,
+            codigo,
+            rubroPadre: rubroPadre || inferirRubroPadre({ codigo, rubro: subrubroNombre }),
+            rubro: subrubroNombre,
+            unidad,
+            rendimientoHs,
+            precioBaseMat,
+            scope: 'GLOBAL',
+            insumos: []
+          });
+          recCount += 1;
+        }
       });
-      recCount += 1;
     }
-  });
-}
 
-setInsumosEdit(insumosMerge);
-setRecetasEdit(recetasMerge);
-await onSaveMasterCatalog({ insumos: insumosMerge, recetas: recetasMerge });
-setCsvResumen(`Importados ${recCount} sub-rubros y ${matCount} materiales correctamente.`);
-e.target.value = '';
+    setInsumosEdit(insumosMerge);
+    setRecetasEdit(recetasMerge);
+    await onSaveMasterCatalog({ insumos: insumosMerge, recetas: recetasMerge });
+    setCsvResumen(`Importados ${recCount} sub-rubros y ${matCount} materiales correctamente.`);
+    e.target.value = '';
+  };
 
+  const limpiarCatalogoEdit = async () => {
+    setInsumosEdit([]);
+    setRecetasEdit([]);
+    await onSaveMasterCatalog({ insumos: [], recetas: [] });
+    setCsvResumen('Catálogo maestro vaciado en la nube. Ya podés subir tus CSV limpios.');
+  };
 
-};
+  const restaurarBaseDemo = async () => {
+    setInsumosEdit(INITIAL_INSUMOS);
+    setRecetasEdit(INITIAL_RECETAS);
+    await onSaveMasterCatalog({ insumos: INITIAL_INSUMOS, recetas: INITIAL_RECETAS });
+    setCsvResumen('Base estándar restaurada en la nube.');
+  };
 
-const limpiarCatalogoEdit = async () => {
-setInsumosEdit([]);
-setRecetasEdit([]);
-await onSaveMasterCatalog({ insumos: [], recetas: [] });
-setCsvResumen('Catálogo maestro vaciado en la nube. Ya podés subir tus CSV limpios.');
-};
+  const recetasFiltradas = useMemo(() => {
+    const q = normalizarTexto(filtroRendimientos);
+    if (!q) return recetasEdit;
+    return recetasEdit.filter((r) =>
+      normalizarTexto(`${r.codigo || ''} ${r.rubro || ''} ${r.rubroPadre || ''}`).includes(q)
+    );
+  }, [recetasEdit, filtroRendimientos]);
 
-const restaurarBaseDemo = async () => {
-setInsumosEdit(INITIAL_INSUMOS);
-setRecetasEdit(INITIAL_RECETAS);
-await onSaveMasterCatalog({ insumos: INITIAL_INSUMOS, recetas: INITIAL_RECETAS });
-setCsvResumen('Base estándar restaurada en la nube.');
-};
+  const materialesFiltrados = useMemo(() => {
+    const q = normalizarTexto(filtroMateriales);
+    if (!q) return insumosEdit;
+    return insumosEdit.filter((i) =>
+      normalizarTexto(`${i.codigo || ''} ${i.familia || ''} ${i.nombre || ''}`).includes(q)
+    );
+  }, [insumosEdit, filtroMateriales]);
 
-const recetasFiltradas = useMemo(() => {
-const q = normalizarTexto(filtroRendimientos);
-if (!q) return recetasEdit;
-return recetasEdit.filter((r) =>
-normalizarTexto(${r.codigo || ''} ${r.rubro || ''} ${r.rubroPadre || ''}).includes(q)
-);
-}, [recetasEdit, filtroRendimientos]);
+  return (
+    <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
+            <SlidersHorizontal className="w-5 h-5 text-blue-600" />
+            <span>Panel de Administración — Catálogo Maestro de Sub-rubros y Materiales</span>
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Clientes registrados: {registeredUsers.length} · Sub-rubros globales: {recetasEdit.length} · Materiales/MO: {insumosEdit.length}
+          </p>
+        </div>
 
-const materialesFiltrados = useMemo(() => {
-const q = normalizarTexto(filtroMateriales);
-if (!q) return insumosEdit;
-return insumosEdit.filter((i) =>
-normalizarTexto(${i.codigo || ''} ${i.familia || ''} ${i.nombre || ''}).includes(q)
-);
-}, [insumosEdit, filtroMateriales]);
-
-return (
-
-
-
-
-
-Panel de Administración — Catálogo Maestro de Sub-rubros y Materiales
-
-
-Clientes registrados: {registeredUsers.length} · Sub-rubros globales: {recetasEdit.length} · Materiales/MO: {insumosEdit.length}
-
-
-
-    <div className="flex flex-wrap items-center gap-2">
-      <input
-        value={clave}
-        onChange={(e) => setClave(e.target.value)}
-        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-36"
-        placeholder="Clave maestra"
-      />
-      <button
-        type="button"
-        onClick={() => onUpdateSystemSettings({ claveMaestra: clave })}
-        className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold"
-      >
-        Guardar Clave
-      </button>
-      <button
-        type="button"
-        onClick={() => onSaveMasterCatalog({ insumos: insumosEdit, recetas: recetasEdit })}
-        className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
-      >
-        Publicar Catálogo ({recetasEdit.length} sub · {insumosEdit.length} mat)
-      </button>
-      <button
-        type="button"
-        onClick={restaurarBaseDemo}
-        className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold"
-      >
-        Restaurar Base
-      </button>
-      <button
-        type="button"
-        onClick={limpiarCatalogoEdit}
-        className="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold"
-      >
-        Vaciar nube
-      </button>
-    </div>
-  </div>
-
-  {proposals.filter((p) => p.status === 'PENDIENTE').length > 0 && (
-    <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2">
-      <h3 className="text-xs font-extrabold uppercase text-amber-900">
-        Sub-rubros creados por clientes pendientes de aprobación global
-      </h3>
-      {proposals
-        .filter((p) => p.status === 'PENDIENTE')
-        .map((prop) => (
-          <div
-            key={prop.id}
-            className="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-lg border text-xs"
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={clave}
+            onChange={(e) => setClave(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-36"
+            placeholder="Clave maestra"
+          />
+          <button
+            type="button"
+            onClick={() => onUpdateSystemSettings({ claveMaestra: clave })}
+            className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold"
           >
-            <div>
-              <div className="font-bold text-slate-900">
-                {prop.receta?.rubro} ({prop.receta?.unidad}) — Rubro: {prop.receta?.rubroPadre}
-              </div>
-              <div className="text-slate-500">
-                Enviado por: {prop.ownerNombre} ({prop.ownerEmail})
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onApproveProposal(prop)}
-                className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
+            Guardar Clave
+          </button>
+          <button
+            type="button"
+            onClick={() => onSaveMasterCatalog({ insumos: insumosEdit, recetas: recetasEdit })}
+            className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+          >
+            Publicar Catálogo ({recetasEdit.length} sub · {insumosEdit.length} mat)
+          </button>
+          <button
+            type="button"
+            onClick={restaurarBaseDemo}
+            className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold"
+          >
+            Restaurar Base
+          </button>
+          <button
+            type="button"
+            onClick={limpiarCatalogoEdit}
+            className="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold"
+          >
+            Vaciar nube
+          </button>
+        </div>
+      </div>
+
+      {proposals.filter((p) => p.status === 'PENDIENTE').length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2">
+          <h3 className="text-xs font-extrabold uppercase text-amber-900">
+            Sub-rubros creados por clientes pendientes de aprobación global
+          </h3>
+          {proposals
+            .filter((p) => p.status === 'PENDIENTE')
+            .map((prop) => (
+              <div
+                key={prop.id}
+                className="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-lg border text-xs"
               >
-                Aprobar para todos
-              </button>
-              <button
-                type="button"
-                onClick={() => onKeepPrivateProposal(prop)}
-                className="px-3 py-1 rounded-lg border text-slate-600 font-semibold"
-              >
-                Dejar solo para el cliente
-              </button>
-            </div>
+                <div>
+                  <div className="font-bold text-slate-900">
+                    {prop.receta?.rubro} ({prop.receta?.unidad}) — Rubro: {prop.receta?.rubroPadre}
+                  </div>
+                  <div className="text-slate-500">
+                    Enviado por: {prop.ownerNombre} ({prop.ownerEmail})
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onApproveProposal(prop)}
+                    className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
+                  >
+                    Aprobar para todos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onKeepPrivateProposal(prop)}
+                    className="px-3 py-1 rounded-lg border text-slate-600 font-semibold"
+                  >
+                    Dejar solo para el cliente
+                  </button>
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
+
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div>
+          <div className="font-bold text-slate-800">Importar CSV de Sub-rubros / Rendimientos y Materiales</div>
+          <div className="text-slate-500">
+            Subí archivos con "rendimientos" o "materiales" en el nombre: detecta automáticamente Rubro Padre, Sub-rubro, Unidad y Costo/Horas.
           </div>
-        ))}
-    </div>
-  )}
+          {csvResumen && <div className="text-emerald-700 font-semibold mt-1">{csvResumen}</div>}
+        </div>
+        <label className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+          <span>Subir archivos .CSV</span>
+          <input type="file" accept=".csv,.txt" multiple onChange={importarArchivosListadosCsv} className="hidden" />
+        </label>
+      </div>
 
-  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-    <div>
-      <div className="font-bold text-slate-800">Importar CSV de Sub-rubros / Rendimientos y Materiales</div>
-      <div className="text-slate-500">
-        Subí archivos con "rendimientos" o "materiales" en el nombre: detecta automáticamente Rubro Padre, Sub-rubro, Unidad y Costo/Horas.
-      </div>
-      {csvResumen && <div className="text-emerald-700 font-semibold mt-1">{csvResumen}</div>}
-    </div>
-    <label className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
-      <span>Subir archivos .CSV</span>
-      <input type="file" accept=".csv,.txt" multiple onChange={importarArchivosListadosCsv} className="hidden" />
-    </label>
-  </div>
-
-  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-    <div className="border rounded-2xl p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="font-bold text-sm text-slate-800">1) Buscador de Sub-rubros / Rendimientos</h3>
-        <button
-          type="button"
-          onClick={() =>
-            setRecetasEdit((p) => [
-              {
-                id: 'rec-adm-' + Date.now(),
-                codigo: `SUB-${p.length + 1}`,
-                rubroPadre: '03. Mampostería y Cerramientos',
-                rubro: 'Nuevo sub-rubro',
-                unidad: 'm²',
-                rendimientoHs: 1,
-                scope: 'GLOBAL',
-                insumos: []
-              },
-              ...p
-            ])
-          }
-          className="text-xs font-bold text-blue-600 hover:underline"
-        >
-          + Nuevo sub-rubro
-        </button>
-      </div>
-      <input
-        value={filtroRendimientos}
-        onChange={(e) => setFiltroRendimientos(e.target.value)}
-        placeholder="Filtrar sub-rubros (ej: revoque, muro, platea)..."
-        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-      />
-      <div className="divide-y max-h-96 overflow-y-auto text-xs">
-        {recetasFiltradas.map((r) => (
-          <div key={r.id} className="py-2 flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-semibold text-slate-400 truncate">
-                {r.rubroPadre || inferirRubroPadre(r)}
-              </div>
-              <div className="font-bold text-slate-800 truncate">
-                <span className="text-blue-600 mr-1.5">{r.codigo}</span>
-                <span>{r.rubro}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-slate-500">
-                {r.rendimientoHs || 0} hs/{r.unidad || 'm²'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setRecetasEdit((p) => p.filter((x) => x.id !== r.id))}
-                className="text-rose-600 hover:underline"
-              >
-                Quitar
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-
-    <div className="border rounded-2xl p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="font-bold text-sm text-slate-800">2) Buscador de Materiales y Mano de Obra</h3>
-        <button
-          type="button"
-          onClick={() =>
-            setInsumosEdit((p) => [
-              {
-                id: 'ins-adm-' + Date.now(),
-                codigo: `MAT-${p.length + 1}`,
-                familia: 'Materiales',
-                nombre: 'Nuevo material',
-                unidad: 'u',
-                precio: 10,
-                vigenciaDias: 60,
-                actualizado: HOY_ISO,
-                scope: 'GLOBAL'
-              },
-              ...p
-            ])
-          }
-          className="text-xs font-bold text-blue-600 hover:underline"
-        >
-          + Nuevo material
-        </button>
-      </div>
-      <input
-        value={filtroMateriales}
-        onChange={(e) => setFiltroMateriales(e.target.value)}
-        placeholder="Filtrar materiales (ej: cemento, ladrillo, oficial)..."
-        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-      />
-      <div className="divide-y max-h-96 overflow-y-auto text-xs">
-        {materialesFiltrados.map((m) => (
-          <div key={m.id} className="py-2 flex items-center justify-between gap-2">
-            <div className="font-semibold text-slate-800 truncate flex-1">{m.nombre}</div>
-            <span className="text-slate-400 w-12 text-center">{m.unidad}</span>
-            <input
-              type="number"
-              step="0.1"
-              value={m.precio}
-              onChange={(e) =>
-                setInsumosEdit((p) =>
-                  p.map((x) => (x.id === m.id ? { ...x, precio: Number(e.target.value) || 0 } : x))
-                )
-              }
-              className="w-20 rounded border px-2 py-1 text-right"
-            />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="border rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm text-slate-800">1) Buscador de Sub-rubros / Rendimientos</h3>
             <button
               type="button"
-              onClick={() => setInsumosEdit((p) => p.filter((x) => x.id !== m.id))}
-              className="text-rose-600 hover:underline"
+              onClick={() =>
+                setRecetasEdit((p) => [
+                  {
+                    id: 'rec-adm-' + Date.now(),
+                    codigo: `SUB-${p.length + 1}`,
+                    rubroPadre: '03. Mampostería y Cerramientos',
+                    rubro: 'Nuevo sub-rubro',
+                    unidad: 'm²',
+                    rendimientoHs: 1,
+                    scope: 'GLOBAL',
+                    insumos: []
+                  },
+                  ...p
+                ])
+              }
+              className="text-xs font-bold text-blue-600 hover:underline"
             >
-              Quitar
+              + Nuevo sub-rubro
             </button>
           </div>
-        ))}
+          <input
+            value={filtroRendimientos}
+            onChange={(e) => setFiltroRendimientos(e.target.value)}
+            placeholder="Filtrar sub-rubros (ej: revoque, muro, platea)..."
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
+          <div className="divide-y max-h-96 overflow-y-auto text-xs">
+            {recetasFiltradas.map((r) => (
+              <div key={r.id} className="py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-semibold text-slate-400 truncate">
+                    {r.rubroPadre || inferirRubroPadre(r)}
+                  </div>
+                  <div className="font-bold text-slate-800 truncate">
+                    <span className="text-blue-600 mr-1.5">{r.codigo}</span>
+                    <span>{r.rubro}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-slate-500">
+                    {r.rendimientoHs || 0} hs/{r.unidad || 'm²'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRecetasEdit((p) => p.filter((x) => x.id !== r.id))}
+                    className="text-rose-600 hover:underline"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="border rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm text-slate-800">2) Buscador de Materiales y Mano de Obra</h3>
+            <button
+              type="button"
+              onClick={() =>
+                setInsumosEdit((p) => [
+                  {
+                    id: 'ins-adm-' + Date.now(),
+                    codigo: `MAT-${p.length + 1}`,
+                    familia: 'Materiales',
+                    nombre: 'Nuevo material',
+                    unidad: 'u',
+                    precio: 10,
+                    vigenciaDias: 60,
+                    actualizado: HOY_ISO,
+                    scope: 'GLOBAL'
+                  },
+                  ...p
+                ])
+              }
+              className="text-xs font-bold text-blue-600 hover:underline"
+            >
+              + Nuevo material
+            </button>
+          </div>
+          <input
+            value={filtroMateriales}
+            onChange={(e) => setFiltroMateriales(e.target.value)}
+            placeholder="Filtrar materiales (ej: cemento, ladrillo, oficial)..."
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
+          <div className="divide-y max-h-96 overflow-y-auto text-xs">
+            {materialesFiltrados.map((m) => (
+              <div key={m.id} className="py-2 flex items-center justify-between gap-2">
+                <div className="font-semibold text-slate-800 truncate flex-1">{m.nombre}</div>
+                <span className="text-slate-400 w-12 text-center">{m.unidad}</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={m.precio}
+                  onChange={(e) =>
+                    setInsumosEdit((p) =>
+                      p.map((x) => (x.id === m.id ? { ...x, precio: Number(e.target.value) || 0 } : x))
+                    )
+                  }
+                  className="w-20 rounded border px-2 py-1 text-right"
+                />
+                <button
+                  type="button"
+                  onClick={() => setInsumosEdit((p) => p.filter((x) => x.id !== m.id))}
+                  className="text-rose-600 hover:underline"
+                >
+                  Quitar
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
-</section>
+    </section>
+  );
+}
