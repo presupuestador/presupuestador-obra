@@ -47,13 +47,13 @@ import {
 // ============================================================================
 // INICIALIZACIÓN SEGURA DE FIREBASE (FUERA DEL COMPONENTE)
 // ============================================================================
-const PROJECT_FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyBjk0olec2A2NE9mnUyHVzD2FzWDtG_GgQ',
-  authDomain: 'presupuestador-de-obra.firebaseapp.com',
-  projectId: 'presupuestador-de-obra',
-  storageBucket: 'presupuestador-de-obra.firebasestorage.app',
-  messagingSenderId: '1004023158662',
-  appId: '1:1004023158662:web:ba9094eeb8213b5f9ebe07'
+const ENV_FIREBASE_CONFIG = {
+  apiKey: import.meta.env?.VITE_FIREBASE_API_KEY || '',
+  authDomain: import.meta.env?.VITE_FIREBASE_AUTH_DOMAIN || '',
+  projectId: import.meta.env?.VITE_FIREBASE_PROJECT_ID || '',
+  storageBucket: import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+  appId: import.meta.env?.VITE_FIREBASE_APP_ID || ''
 };
 
 let firebaseApp = null;
@@ -64,7 +64,7 @@ try {
   const firebaseConfig =
     typeof __firebase_config !== 'undefined' && __firebase_config
       ? JSON.parse(__firebase_config)
-      : PROJECT_FIREBASE_CONFIG;
+      : ENV_FIREBASE_CONFIG;
   if (firebaseConfig && firebaseConfig.apiKey) {
     firebaseApp = initializeApp(firebaseConfig);
     auth = getAuth(firebaseApp);
@@ -1365,6 +1365,16 @@ function AuthPortalMinimalista({
 
   const claveMaestraActual = systemSettings?.claveMaestra || 'admin123';
 
+  const setDocConTimeout = async (ref, payload, opts = {}) => {
+    if (!db) return;
+    await Promise.race([
+      setDoc(ref, payload, opts),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Tiempo de espera agotado en Firestore')), 6000)
+      )
+    ]);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -1384,13 +1394,16 @@ function AuthPortalMinimalista({
           email: mailAdm,
           isAdmin: true
         };
-        if (db) {
-          await setDoc(
+        try {
+          await setDocConTimeout(
             doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
             { ...cuentaAdmin, lastLoginAt: new Date().toISOString() },
             { merge: true }
           );
+        } catch (fsErr) {
+          console.warn('Login admin en modo local por Firestore:', fsErr);
         }
+        onRegisterLocalUser?.(cuentaAdmin);
         onLoginSuccess(cuentaAdmin, true);
         return;
       }
@@ -1398,7 +1411,6 @@ function AuthPortalMinimalista({
       const mailLimpio = email.trim().toLowerCase();
       if (!mailLimpio || !password.trim()) {
         setErrorMsg('Completá email y contraseña.');
-        setProcesando(false);
         return;
       }
 
@@ -1413,27 +1425,36 @@ function AuthPortalMinimalista({
           passwordHash: hashClaveSimple(password),
           createdAt: HOY_ISO
         };
-        if (db) {
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId), nuevaCuenta);
-        } else if (onRegisterLocalUser) {
-          onRegisterLocalUser(nuevaCuenta);
+        try {
+          await setDocConTimeout(
+            doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
+            nuevaCuenta
+          );
+        } catch (fsErr) {
+          console.warn('Registro guardado en respaldo local:', fsErr);
         }
+        onRegisterLocalUser?.(nuevaCuenta);
         onLoginSuccess(nuevaCuenta, false);
       } else {
         if (!existente) {
           setErrorMsg('No encontramos una cuenta. Activá "Crear cuenta nueva".');
-          setProcesando(false);
           return;
         }
         if (existente.passwordHash && existente.passwordHash !== hashClaveSimple(password)) {
           setErrorMsg('Contraseña incorrecta.');
-          setProcesando(false);
           return;
         }
+        try {
+          await setDocConTimeout(
+            doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
+            { lastLoginAt: new Date().toISOString() },
+            { merge: true }
+          );
+        } catch {}
         onLoginSuccess(existente, false);
       }
-    } catch {
-      setErrorMsg('No se pudo procesar el ingreso.');
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo procesar el ingreso.');
     } finally {
       setProcesando(false);
     }
