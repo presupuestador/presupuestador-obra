@@ -80,13 +80,13 @@ const appId =
 const HOY_ISO = new Date().toISOString().slice(0, 10);
 
 // ============================================================================
-// DATOS INICIALES DEL SISTEMA
+// CATÁLOGO MAESTRO BASE (ARQUITECTURA EXCEL: INSUMOS, RENDIMIENTOS Y RUBROS)
 // ============================================================================
 const INITIAL_CONFIG = {
   codigo: 581,
   proyecto: 'VIVIENDA UNIFAMILIAR — ESTUDIO',
   comitente: 'Cliente Particular',
-  ubicacion: 'BUENOS AIRES, ARGENTINA',
+  ubicacion: 'MONTE GRANDE, BUENOS AIRES',
   superficie: 120,
   moneda: 'USD',
   tipoCambio: 1150,
@@ -259,6 +259,99 @@ function normalizarTexto(str) {
     .toLowerCase()
     .trim();
 }
+
+export default function App() {
+  const [fbUser, setFbUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [currentAccount, setCurrentAccount] = useState(null);
+  const [isAdminSession, setIsAdminSession] = useState(false);
+  const [vistaActiva, setVistaActiva] = useState(0);
+
+  const [systemSettings, setSystemSettings] = useState(INITIAL_SETTINGS);
+  const [masterCatalog, setMasterCatalog] = useState({
+    insumos: INITIAL_INSUMOS,
+    recetas: INITIAL_RECETAS
+  });
+  const [registeredUsers, setRegisteredUsers] = useState([]);
+
+  const [userWorks, setUserWorks] = useState([]);
+  const [activeWorkId, setActiveWorkId] = useState(null);
+  const [worksLoadedForAccount, setWorksLoadedForAccount] = useState(false);
+  const [syncState, setSyncState] = useState('sincronizado');
+
+  const [config, setConfig] = useState(INITIAL_CONFIG);
+  const [customInsumoPrices, setCustomInsumoPrices] = useState({});
+  const [customInsumosExtra, setCustomInsumosExtra] = useState([]);
+  const [customRecetasExtra, setCustomRecetasExtra] = useState([]);
+  const [recetaOverrides, setRecetaOverrides] = useState({});
+  const [itemsPresupuesto, setItemsPresupuesto] = useState(INITIAL_ITEMS_PRESUPUESTO);
+  const [detalleCalculadora, setDetalleCalculadora] = useState(INITIAL_DETALLE_CALCULADORA);
+  const [ganttPlan, setGanttPlan] = useState(INITIAL_GANTT);
+  const [subrubrosPorItem, setSubrubrosPorItem] = useState({});
+
+  const [filtroRubro, setFiltroRubro] = useState('');
+  const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
+  const [rubroDestinoId, setRubroDestinoId] = useState('');
+  const [rubroCalcId, setRubroCalcId] = useState(null);
+  const [calcMat, setCalcMat] = useState({
+    largoM: 10,
+    anchoM: 10,
+    espesorM: 0.15,
+    desperdicioPct: 10,
+    precioUnitario: 120,
+    unidad: 'm²'
+  });
+
+  const [modalMisObrasOpen, setModalMisObrasOpen] = useState(false);
+  const [modalManualOpen, setModalManualOpen] = useState(false);
+  const [placaManualIdx, setPlacaManualIdx] = useState(0);
+  const [toast, setToast] = useState(null);
+
+  const hidratandoObraRef = useRef(false);
+  const saveTimerRef = useRef(null);
+
+  const mostrarToast = (msg, tipo = 'ok') => {
+    setToast({ msg, tipo });
+    setTimeout(() => setToast(null), 3200);
+  };
+
+  const coleccionObrasCuenta = useMemo(() => {
+    if (!currentAccount?.id) return null;
+    const safeId = String(currentAccount.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    return `works_${safeId}`;
+  }, [currentAccount]);
+
+  const cargarObraEnMemoria = (obra) => {
+    if (!obra) return;
+    hidratandoObraRef.current = true;
+    setActiveWorkId(obra.id);
+    setConfig({ ...INITIAL_CONFIG, ...(obra.config || {}) });
+    setCustomInsumoPrices(obra.customInsumoPrices || {});
+    setCustomInsumosExtra(obra.customInsumosExtra || []);
+    setCustomRecetasExtra(obra.customRecetasExtra || []);
+    setRecetaOverrides(obra.recetaOverrides || {});
+    const itemsCargados = Array.isArray(obra.itemsPresupuesto) ? obra.itemsPresupuesto : [];
+    setItemsPresupuesto(itemsCargados);
+    setRubroDestinoId(itemsCargados[0]?.id || '');
+    setDetalleCalculadora({ ...INITIAL_DETALLE_CALCULADORA, ...(obra.detalleCalculadora || {}) });
+    setGanttPlan(obra.ganttPlan || INITIAL_GANTT);
+    setSubrubrosPorItem(obra.subrubrosPorItem || {});
+    setTimeout(() => {
+      hidratandoObraRef.current = false;
+    }, 80);
+  };
+
+  useEffect(() => {
+    if (!auth || !db) {
+      try {
+        const savedSettings = localStorage.getItem('presu_sys_settings_v2');
+        if (savedSettings) setSystemSettings((p) => ({ ...p, ...JSON.parse(savedSettings) }));
+        const savedCatalog = localStorage.getItem('presu_master_catalog_v2');
+        if (savedCatalog) setMasterCatalog(JSON.parse(savedCatalog));
+        const savedUsers = localStorage.getItem('presu_reg_users_v2');
+        if (savedUsers) setRegisteredUsers(JSON.parse(savedUsers));
+      } catch {}
       setFbUser({ uid: 'local_preview_uid' });
       setAuthReady(true);
       return;
@@ -1203,7 +1296,7 @@ function normalizarTexto(str) {
                       <input
                         value={busquedaSubrubro}
                         onChange={(e) => setBusquedaSubrubro(e.target.value)}
-                        placeholder="Buscador con filtro inteligente para subrubro / material..."
+                        placeholder="Buscador con filtro inteligente (ej: muro, revoque, cemento)..."
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
                       />
                     </div>
@@ -1467,6 +1560,7 @@ function normalizarTexto(str) {
                     <h3 className="font-bold text-slate-800 mt-1">{rec.rubro}</h3>
                     <p className="text-xs text-slate-500 mt-2">
                       Costo insumos calculado: <strong>{formatMoney(costoCalc, config.moneda)}</strong> / {rec.unidad}
+                      {rec.rendimientoHs ? ` · Rend: ${rec.rendimientoHs} hs/${rec.unidad}` : ''}
                     </p>
                   </div>
                   <div className="space-y-2">
@@ -1574,6 +1668,7 @@ function normalizarTexto(str) {
           <PanelAdministradorView
             systemSettings={systemSettings}
             registeredUsers={registeredUsers}
+            masterCatalog={masterCatalog}
             onUpdateSystemSettings={async (parcial) => {
               const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
               setSystemSettings(nuevo);
@@ -1584,6 +1679,16 @@ function normalizarTexto(str) {
                 localStorage.setItem('presu_sys_settings_v2', JSON.stringify(nuevo));
               }
               mostrarToast('Configuración global actualizada');
+            }}
+            onSaveMasterCatalog={async (nuevoCatalogo) => {
+              setMasterCatalog(nuevoCatalogo);
+              if (db) {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1');
+                await setDoc(ref, { ...nuevoCatalogo, updatedAt: new Date().toISOString() });
+              } else {
+                localStorage.setItem('presu_master_catalog_v2', JSON.stringify(nuevoCatalogo));
+              }
+              mostrarToast('Catálogo maestro guardado en la nube');
             }}
           />
         )}
@@ -1921,21 +2026,35 @@ function AuthPortalMinimalista({
   );
 }
 
-function PanelAdministradorView({ systemSettings, registeredUsers, onUpdateSystemSettings }) {
+function PanelAdministradorView({
+  systemSettings,
+  registeredUsers,
+  masterCatalog,
+  onUpdateSystemSettings,
+  onSaveMasterCatalog
+}) {
   const [clave, setClave] = useState(systemSettings.claveMaestra || 'admin123');
   const [busqueda, setBusqueda] = useState('');
+  const [insumosEdit, setInsumosEdit] = useState(masterCatalog?.insumos || INITIAL_INSUMOS);
+  const [recetasEdit, setRecetasEdit] = useState(masterCatalog?.recetas || INITIAL_RECETAS);
+
+  useEffect(() => {
+    setInsumosEdit(masterCatalog?.insumos || INITIAL_INSUMOS);
+    setRecetasEdit(masterCatalog?.recetas || INITIAL_RECETAS);
+  }, [masterCatalog]);
+
   const filtrados = registeredUsers.filter((u) =>
     `${u.nombre || ''} ${u.email || ''}`.toLowerCase().includes(busqueda.toLowerCase())
   );
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+    <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
           <SlidersHorizontal className="w-5 h-5 text-blue-600" />
-          Panel de Administración
+          Panel de Administración — Catálogo Maestro en la Nube
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             value={clave}
             onChange={(e) => setClave(e.target.value)}
@@ -1943,11 +2062,136 @@ function PanelAdministradorView({ systemSettings, registeredUsers, onUpdateSyste
             placeholder="Nueva clave maestra"
           />
           <button
+            type="button"
             onClick={() => onUpdateSystemSettings({ claveMaestra: clave })}
             className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold"
           >
             Guardar Clave
           </button>
+          <button
+            type="button"
+            onClick={() => onSaveMasterCatalog({ insumos: insumosEdit, recetas: recetasEdit })}
+            className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+          >
+            Publicar Catálogo Maestro
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="border rounded-xl p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm text-slate-800">Materiales / Mano de obra ({insumosEdit.length})</h3>
+            <button
+              type="button"
+              onClick={() =>
+                setInsumosEdit((prev) => [
+                  ...prev,
+                  {
+                    id: 'ins-' + Date.now(),
+                    codigo: `MAT-${prev.length + 1}`,
+                    familia: 'General',
+                    nombre: 'Nuevo material',
+                    unidad: 'u',
+                    precio: 10,
+                    vigenciaDias: 60,
+                    actualizado: HOY_ISO
+                  }
+                ])
+              }
+              className="text-xs text-blue-600 font-semibold"
+            >
+              + Agregar
+            </button>
+          </div>
+          <div className="max-h-60 overflow-y-auto space-y-1.5 text-xs">
+            {insumosEdit.map((ins) => (
+              <div key={ins.id} className="grid grid-cols-12 gap-1.5 items-center">
+                <input
+                  value={ins.nombre}
+                  onChange={(e) =>
+                    setInsumosEdit((p) => p.map((x) => (x.id === ins.id ? { ...x, nombre: e.target.value } : x)))
+                  }
+                  className="col-span-7 border rounded px-2 py-1"
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  value={ins.precio}
+                  onChange={(e) =>
+                    setInsumosEdit((p) =>
+                      p.map((x) => (x.id === ins.id ? { ...x, precio: Number(e.target.value) || 0 } : x))
+                    )
+                  }
+                  className="col-span-3 border rounded px-2 py-1 text-right"
+                />
+                <button
+                  type="button"
+                  onClick={() => setInsumosEdit((p) => p.filter((x) => x.id !== ins.id))}
+                  className="col-span-2 text-rose-600 text-center"
+                >
+                  Quitar
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="border rounded-xl p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm text-slate-800">Rubros / Recetas y Rendimientos ({recetasEdit.length})</h3>
+            <button
+              type="button"
+              onClick={() =>
+                setRecetasEdit((prev) => [
+                  ...prev,
+                  {
+                    id: 'rec-' + Date.now(),
+                    codigo: `RUB-${prev.length + 1}`,
+                    rubro: 'Nuevo rubro con rendimiento',
+                    unidad: 'm²',
+                    rendimientoHs: 1.5,
+                    insumos: []
+                  }
+                ])
+              }
+              className="text-xs text-blue-600 font-semibold"
+            >
+              + Agregar
+            </button>
+          </div>
+          <div className="max-h-60 overflow-y-auto space-y-1.5 text-xs">
+            {recetasEdit.map((rec) => (
+              <div key={rec.id} className="grid grid-cols-12 gap-1.5 items-center">
+                <input
+                  value={rec.rubro}
+                  onChange={(e) =>
+                    setRecetasEdit((p) => p.map((x) => (x.id === rec.id ? { ...x, rubro: e.target.value } : x)))
+                  }
+                  className="col-span-7 border rounded px-2 py-1"
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  value={rec.rendimientoHs || 0}
+                  onChange={(e) =>
+                    setRecetasEdit((p) =>
+                      p.map((x) => (x.id === rec.id ? { ...x, rendimientoHs: Number(e.target.value) || 0 } : x))
+                    )
+                  }
+                  className="col-span-3 border rounded px-2 py-1 text-right"
+                  title="Rendimiento hs/unidad"
+                />
+                <button
+                  type="button"
+                  onClick={() => setRecetasEdit((p) => p.filter((x) => x.id !== rec.id))}
+                  className="col-span-2 text-rose-600 text-center"
+                >
+                  Quitar
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
