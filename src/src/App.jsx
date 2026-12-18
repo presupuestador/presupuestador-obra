@@ -113,49 +113,129 @@ const INITIAL_CONFIG = {
   telefono: '',
   correo: '',
   tipoObra: 'CONTRATO', // 'CONTRATO' | 'ADMINISTRACION'
-  rendimientoMoPct: 100,
+  rendimientoMoPct: 90,
   desperdicioMatPct: 5,
   llssPct: 71.8, // % Leyes Sociales sobre monto imponible (Mano de Obra)
-  ubicacion: 'MONTEVIDEO / BUENOS AIRES',
+  ubicacion: 'MONTEVIDEO',
   superficie: 120,
-  moneda: 'USD', // 'USD' | 'URU' | 'ARS' | 'UI'
-  tipoCambio: 1,
+  moneda: 'USD', // 'USD' | 'URU' | 'UI' | 'ARS'
+  tipoCambio: 42.5, // $ por 1 USD
+  valorUiBrou: 6.18, // $ por 1 UI (BROU)
+  tipoCambioArs: 1180, // $ ARG por 1 USD
   ivaPct: 22,
   gastosGeneralesPct: 0,
-  beneficioPct: 15,
+  beneficioPct: 20,
   vigenciaDias: 60
 };
 
 const INITIAL_INSUMOS = [
-  { id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 50kg', unidad: 'bolsa', precio: 11.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-2', codigo: 'MAT-02', familia: 'Hormigones', nombre: 'Hormigón Elaborado H21', unidad: 'm³', precio: 138, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-3', codigo: 'MAT-03', familia: 'Aceros', nombre: 'Hierro ADN 420 Ø12mm', unidad: 'barra', precio: 19.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-4', codigo: 'MAT-04', familia: 'Mampostería', nombre: 'Ladrillo Cerámico Hueco 18x18x33', unidad: 'u', precio: 0.72, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-5', codigo: 'MAT-05', familia: 'Terminaciones', nombre: 'Porcelanato 60x60 Primera Calidad', unidad: 'm²', precio: 24.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  // Mano de Obra
   { id: 'ins-6', codigo: 'MO-01', familia: 'Mano de Obra', nombre: 'Oficial Albañil / Encofrador', unidad: 'hs', precio: 14.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Ayudante / Peón de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-8', codigo: 'MAT-06', familia: 'Mampostería', nombre: 'Ladrillo Común Macizo', unidad: 'u', precio: 0.45, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-9', codigo: 'MAT-07', familia: 'Mampostería', nombre: 'Bloque Hormigón 20x20x40', unidad: 'u', precio: 1.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-10', codigo: 'MAT-08', familia: 'Áridos', nombre: 'Arena Fina / Gruesa', unidad: 'm³', precio: 32.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-11', codigo: 'MAT-09', familia: 'Aislaciones', nombre: 'Hidrófugo / Membrana Líquida', unidad: 'm²', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-12', codigo: 'MAT-10', familia: 'Revoques', nombre: 'Cal Hidratada x 25kg', unidad: 'bolsa', precio: 6.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-13', codigo: 'MAT-11', familia: 'Pintura', nombre: 'Pintura Látex Interior x 20L', unidad: 'balde', precio: 64.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-14', codigo: 'MAT-12', familia: 'Instalaciones', nombre: 'Cañería Termofusión Ø25mm', unidad: 'ml', precio: 3.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-15', codigo: 'MO-03', familia: 'Mano de Obra', nombre: 'Oficial Electricista / Sanitario', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
+  { id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Ayudante / Peón Práctico de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-15', codigo: 'MO-03', familia: 'Mano de Obra', nombre: 'Oficial Sanitario / Instalador', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-16', codigo: 'MO-04', familia: 'Mano de Obra', nombre: 'Oficial Electricista', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-17', codigo: 'MO-05', familia: 'Mano de Obra', nombre: 'Oficial Pintor / Yesero', unidad: 'hs', precio: 14.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-18', codigo: 'MO-06', familia: 'Equipos', nombre: 'Retroexcavadora / Maquinaria Movimiento Suelo', unidad: 'hs', precio: 58.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  // Hormigones, Áridos y Cementos
+  { id: 'ins-1', codigo: 'MAT-01', familia: 'Cementos y Cales', nombre: 'Cemento Portland x 25kg / equiv. 50kg', unidad: 'bolsa', precio: 11.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-2', codigo: 'MAT-02', familia: 'Hormigones', nombre: 'Hormigón Elaborado H21 puesto en obra', unidad: 'm³', precio: 138.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-19', codigo: 'MAT-02B', familia: 'Hormigones', nombre: 'Hormigón Elaborado H25 estructural', unidad: 'm³', precio: 149.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-10', codigo: 'MAT-08', familia: 'Áridos', nombre: 'Arena Fina / Gruesa limpia', unidad: 'm³', precio: 32.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-20', codigo: 'MAT-08B', familia: 'Áridos', nombre: 'Pedregullo / Grava lavada', unidad: 'm³', precio: 38.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-21', codigo: 'MAT-08C', familia: 'Áridos', nombre: 'Balasto / Tosca compactable', unidad: 'm³', precio: 24.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-12', codigo: 'MAT-10', familia: 'Cementos y Cales', nombre: 'Cal Hidratada x 25kg', unidad: 'bolsa', precio: 6.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-22', codigo: 'MAT-10B', familia: 'Cementos y Cales', nombre: 'Cemento de Albañilería x 25kg', unidad: 'bolsa', precio: 8.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  // Aceros y Encofrados
+  { id: 'ins-3', codigo: 'MAT-03', familia: 'Aceros', nombre: 'Hierro Tratado ADN 420 Ø12mm (barra 12m)', unidad: 'barra', precio: 19.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-23', codigo: 'MAT-03B', familia: 'Aceros', nombre: 'Hierro Tratado ADN 420 Ø8mm (barra 12m)', unidad: 'barra', precio: 9.4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-24', codigo: 'MAT-03C', familia: 'Aceros', nombre: 'Hierro Tratado ADN 420 Ø10mm (barra 12m)', unidad: 'barra', precio: 14.1, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-25', codigo: 'MAT-03D', familia: 'Aceros', nombre: 'Malla Electrosoldada 15x15 Ø4.2mm (2.4x6m)', unidad: 'pza', precio: 42.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-26', codigo: 'MAT-13', familia: 'Maderas', nombre: 'Tabla Pino Encofrado / Puntales y Alambre', unidad: 'm²', precio: 9.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  // Mampostería y Yeso
+  { id: 'ins-4', codigo: 'MAT-04', familia: 'Mampostería', nombre: 'Ticholo / Ladrillo Cerámico Hueco 12x18x25', unidad: 'u', precio: 0.68, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-27', codigo: 'MAT-04B', familia: 'Mampostería', nombre: 'Ticholo / Ladrillo Cerámico Hueco 18x18x33', unidad: 'u', precio: 0.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-8', codigo: 'MAT-06', familia: 'Mampostería', nombre: 'Ladrillo de Campo Común Macizo', unidad: 'u', precio: 0.45, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-9', codigo: 'MAT-07', familia: 'Mampostería', nombre: 'Bloque Hormigón Vibrado 20x20x40', unidad: 'u', precio: 1.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-28', codigo: 'MAT-07B', familia: 'Mampostería', nombre: 'Bloque Hormigón Celular HCCA 15x20x60', unidad: 'u', precio: 4.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-29', codigo: 'MAT-14', familia: 'Construcción en Seco', nombre: 'Placa de Yeso Estándar 12.5mm (1.20x2.40m)', unidad: 'placa', precio: 11.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-30', codigo: 'MAT-14B', familia: 'Construcción en Seco', nombre: 'Solera / Montante Galvanizado 70mm x 2.60m', unidad: 'barra', precio: 5.4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  // Impermeabilizaciones y Aislaciones
+  { id: 'ins-11', codigo: 'MAT-09', familia: 'Aislaciones', nombre: 'Aditivo Hidrófugo / Impermeabilizante', unidad: 'lt', precio: 3.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-31', codigo: 'MAT-09B', familia: 'Aislaciones', nombre: 'Membrana Asfáltica c/ Aluminio 4mm (rollo 10m²)', unidad: 'rollo', precio: 54.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-32', codigo: 'MAT-09C', familia: 'Aislaciones', nombre: 'Film Polietileno 200 micrones + EPS 3cm', unidad: 'm²', precio: 4.6, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  // Pisos, Revestimientos y Adhesivos
+  { id: 'ins-5', codigo: 'MAT-05', familia: 'Terminaciones', nombre: 'Porcelanato Rectificado 60x60 Primera Calidad', unidad: 'm²', precio: 24.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-33', codigo: 'MAT-05B', familia: 'Terminaciones', nombre: 'Cerámica Esmaltada 45x45 Tránsito Medio', unidad: 'm²', precio: 14.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-34', codigo: 'MAT-05C', familia: 'Terminaciones', nombre: 'Adhesivo Impermeable p/ Porcelanato x 25kg', unidad: 'bolsa', precio: 12.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  // Aberturas, Sanitaria, Eléctrica y Pintura
+  { id: 'ins-35', codigo: 'MAT-15', familia: 'Carpinterías', nombre: 'Ventana Corrediza Aluminio Anodizado Serie 25 c/DVH', unidad: 'm²', precio: 215.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-36', codigo: 'MAT-15B', familia: 'Carpinterías', nombre: 'Puerta Interior Bastidor Madera completa c/herrajes', unidad: 'u', precio: 165.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-14', codigo: 'MAT-12', familia: 'Sanitaria', nombre: 'Cañería Termofusión Agua Ø25mm + accesorios', unidad: 'ml', precio: 4.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-37', codigo: 'MAT-12B', familia: 'Sanitaria', nombre: 'Cañería PVC Sanitario Desagüe Ø110mm esp. 3.2mm', unidad: 'ml', precio: 7.4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-38', codigo: 'MAT-12C', familia: 'Sanitaria', nombre: 'Cámara de Inspección Prefabricada 60x60 c/tapa', unidad: 'u', precio: 95.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-39', codigo: 'MAT-16', familia: 'Eléctrica', nombre: 'Materiales Puesta Eléctrica (caño, caja, cable, módulo)', unidad: 'u', precio: 18.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-40', codigo: 'MAT-16B', familia: 'Eléctrica', nombre: 'Tablero Eléctrico General c/ Térmicas y Diferencial', unidad: 'u', precio: 195.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-13', codigo: 'MAT-11', familia: 'Pintura', nombre: 'Pintura Látex Acrílico Interior Lavable x 20L', unidad: 'balde', precio: 68.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-41', codigo: 'MAT-11B', familia: 'Pintura', nombre: 'Pintura Impermeabilizante Frentes Exterior x 20L', unidad: 'balde', precio: 84.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
 ];
 
 const INITIAL_RECETAS = [
+  // 01. Implantación y Movimiento de Suelos
+  {
+    id: 'rec-101',
+    codigo: 'IMP-01',
+    rubroPadre: '01. Implantación y Movimiento de Suelos',
+    rubro: 'Limpieza de terreno, replanteo y obrador inicial',
+    unidad: 'm²',
+    rendimientoHs: 0.25,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-6', cantidad: 0.1 },
+      { insumoId: 'ins-7', cantidad: 0.15 },
+      { insumoId: 'ins-26', cantidad: 0.08 }
+    ]
+  },
+  {
+    id: 'rec-102',
+    codigo: 'IMP-02',
+    rubroPadre: '01. Implantación y Movimiento de Suelos',
+    rubro: 'Excavación mecánica de zanjas y fundaciones',
+    unidad: 'm³',
+    rendimientoHs: 0.85,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-18', cantidad: 0.35 },
+      { insumoId: 'ins-7', cantidad: 0.5 }
+    ]
+  },
+  {
+    id: 'rec-103',
+    codigo: 'IMP-03',
+    rubroPadre: '01. Implantación y Movimiento de Suelos',
+    rubro: 'Relleno y compactación con balasto / tosca en capas',
+    unidad: 'm³',
+    rendimientoHs: 1.1,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-21', cantidad: 1.25 },
+      { insumoId: 'ins-18', cantidad: 0.2 },
+      { insumoId: 'ins-7', cantidad: 0.9 }
+    ]
+  },
+  // 02. Cimentaciones y Estructura HºAº
   {
     id: 'rec-1',
     codigo: 'EST-01',
     rubroPadre: '02. Cimentaciones y Estructura HºAº',
-    rubro: 'Platea de fundación HºAº esp. 15cm',
+    rubro: 'Platea de fundación HºAº esp. 15cm c/ malla y film',
     unidad: 'm²',
     rendimientoHs: 1.2,
     scope: 'GLOBAL',
     insumos: [
       { insumoId: 'ins-2', cantidad: 0.16 },
-      { insumoId: 'ins-3', cantidad: 0.45 },
+      { insumoId: 'ins-25', cantidad: 0.16 },
+      { insumoId: 'ins-3', cantidad: 0.35 },
+      { insumoId: 'ins-32', cantidad: 1.05 },
       { insumoId: 'ins-6', cantidad: 0.7 },
       { insumoId: 'ins-7', cantidad: 0.5 }
     ]
@@ -164,27 +244,97 @@ const INITIAL_RECETAS = [
     id: 'rec-2',
     codigo: 'EST-02',
     rubroPadre: '02. Cimentaciones y Estructura HºAº',
-    rubro: 'Patines y vigas de fundación HºAº',
+    rubro: 'Patines y zapatas de fundación HºAº H21',
     unidad: 'm³',
     rendimientoHs: 6.5,
     scope: 'GLOBAL',
     insumos: [
       { insumoId: 'ins-2', cantidad: 1.05 },
-      { insumoId: 'ins-3', cantidad: 7.5 },
+      { insumoId: 'ins-3', cantidad: 5.5 },
+      { insumoId: 'ins-23', cantidad: 3.0 },
+      { insumoId: 'ins-26', cantidad: 1.5 },
       { insumoId: 'ins-6', cantidad: 3.5 },
       { insumoId: 'ins-7', cantidad: 3.0 }
     ]
   },
   {
+    id: 'rec-104',
+    codigo: 'EST-03',
+    rubroPadre: '02. Cimentaciones y Estructura HºAº',
+    rubro: 'Vigas de fundación / riostras HºAº incl. encofrado',
+    unidad: 'm³',
+    rendimientoHs: 9.5,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-2', cantidad: 1.05 },
+      { insumoId: 'ins-3', cantidad: 6.5 },
+      { insumoId: 'ins-23', cantidad: 4.5 },
+      { insumoId: 'ins-26', cantidad: 5.5 },
+      { insumoId: 'ins-6', cantidad: 5.5 },
+      { insumoId: 'ins-7', cantidad: 4.0 }
+    ]
+  },
+  {
+    id: 'rec-105',
+    codigo: 'EST-04',
+    rubroPadre: '02. Cimentaciones y Estructura HºAº',
+    rubro: 'Pilares y columnas HºAº H25 incl. encofrado y hierro',
+    unidad: 'm³',
+    rendimientoHs: 13.0,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-19', cantidad: 1.05 },
+      { insumoId: 'ins-3', cantidad: 8.0 },
+      { insumoId: 'ins-23', cantidad: 5.5 },
+      { insumoId: 'ins-26', cantidad: 8.0 },
+      { insumoId: 'ins-6', cantidad: 7.5 },
+      { insumoId: 'ins-7', cantidad: 5.5 }
+    ]
+  },
+  {
+    id: 'rec-106',
+    codigo: 'EST-05',
+    rubroPadre: '02. Cimentaciones y Estructura HºAº',
+    rubro: 'Vigas superiores y encadenados HºAº H25',
+    unidad: 'm³',
+    rendimientoHs: 12.0,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-19', cantidad: 1.05 },
+      { insumoId: 'ins-3', cantidad: 7.5 },
+      { insumoId: 'ins-23', cantidad: 5.0 },
+      { insumoId: 'ins-26', cantidad: 7.5 },
+      { insumoId: 'ins-6', cantidad: 7.0 },
+      { insumoId: 'ins-7', cantidad: 5.0 }
+    ]
+  },
+  {
+    id: 'rec-107',
+    codigo: 'EST-06',
+    rubroPadre: '02. Cimentaciones y Estructura HºAº',
+    rubro: 'Losa maciza HºAº esp. 12cm incl. apuntalamiento',
+    unidad: 'm²',
+    rendimientoHs: 2.3,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-19', cantidad: 0.13 },
+      { insumoId: 'ins-24', cantidad: 0.85 },
+      { insumoId: 'ins-26', cantidad: 1.1 },
+      { insumoId: 'ins-6', cantidad: 1.3 },
+      { insumoId: 'ins-7', cantidad: 1.0 }
+    ]
+  },
+  // 03. Mampostería y Cerramientos
+  {
     id: 'rec-3',
     codigo: 'MAMP-01',
     rubroPadre: '03. Mampostería y Cerramientos',
-    rubro: 'Muro exterior ladrillo cerámico hueco 18 cm',
+    rubro: 'Muro exterior ticholo / cerámico hueco 18 cm',
     unidad: 'm²',
     rendimientoHs: 1.8,
     scope: 'GLOBAL',
     insumos: [
-      { insumoId: 'ins-4', cantidad: 16 },
+      { insumoId: 'ins-27', cantidad: 16 },
       { insumoId: 'ins-1', cantidad: 0.22 },
       { insumoId: 'ins-10', cantidad: 0.03 },
       { insumoId: 'ins-6', cantidad: 1.0 },
@@ -195,13 +345,14 @@ const INITIAL_RECETAS = [
     id: 'rec-4',
     codigo: 'MAMP-02',
     rubroPadre: '03. Mampostería y Cerramientos',
-    rubro: 'Muro interior tabique cerámico 12 cm',
+    rubro: 'Muro interior tabique ticholo cerámico 12 cm',
     unidad: 'm²',
     rendimientoHs: 1.45,
     scope: 'GLOBAL',
     insumos: [
-      { insumoId: 'ins-4', cantidad: 15 },
-      { insumoId: 'ins-1', cantidad: 0.18 },
+      { insumoId: 'ins-4', cantidad: 17 },
+      { insumoId: 'ins-22', cantidad: 0.2 },
+      { insumoId: 'ins-10', cantidad: 0.02 },
       { insumoId: 'ins-6', cantidad: 0.8 },
       { insumoId: 'ins-7', cantidad: 0.65 }
     ]
@@ -223,18 +374,97 @@ const INITIAL_RECETAS = [
     ]
   },
   {
+    id: 'rec-108',
+    codigo: 'MAMP-04',
+    rubroPadre: '03. Mampostería y Cerramientos',
+    rubro: 'Muro ladrillo de campo visto 15 cm junta tomada',
+    unidad: 'm²',
+    rendimientoHs: 2.6,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-8', cantidad: 58 },
+      { insumoId: 'ins-1', cantidad: 0.25 },
+      { insumoId: 'ins-12', cantidad: 0.25 },
+      { insumoId: 'ins-10', cantidad: 0.04 },
+      { insumoId: 'ins-6', cantidad: 1.6 },
+      { insumoId: 'ins-7', cantidad: 1.0 }
+    ]
+  },
+  {
+    id: 'rec-109',
+    codigo: 'MAMP-05',
+    rubroPadre: '03. Mampostería y Cerramientos',
+    rubro: 'Muro bloque hormigón celular HCCA 15 cm',
+    unidad: 'm²',
+    rendimientoHs: 1.35,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-28', cantidad: 8.5 },
+      { insumoId: 'ins-34', cantidad: 0.18 },
+      { insumoId: 'ins-6', cantidad: 0.8 },
+      { insumoId: 'ins-7', cantidad: 0.55 }
+    ]
+  },
+  {
+    id: 'rec-110',
+    codigo: 'MAMP-06',
+    rubroPadre: '03. Mampostería y Cerramientos',
+    rubro: 'Tabique divisorio placa de yeso doble cara est. 70mm',
+    unidad: 'm²',
+    rendimientoHs: 1.1,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-29', cantidad: 0.75 },
+      { insumoId: 'ins-30', cantidad: 1.1 },
+      { insumoId: 'ins-17', cantidad: 0.7 },
+      { insumoId: 'ins-7', cantidad: 0.4 }
+    ]
+  },
+  // 04. Impermeabilizaciones y Aislaciones
+  {
+    id: 'rec-111',
+    codigo: 'IMP-10',
+    rubroPadre: '04. Impermeabilizaciones y Aislaciones',
+    rubro: 'Capa aisladora horizontal y vertical c/ hidrófugo',
+    unidad: 'ml',
+    rendimientoHs: 0.55,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-1', cantidad: 0.12 },
+      { insumoId: 'ins-10', cantidad: 0.015 },
+      { insumoId: 'ins-11', cantidad: 0.25 },
+      { insumoId: 'ins-6', cantidad: 0.35 },
+      { insumoId: 'ins-7', cantidad: 0.2 }
+    ]
+  },
+  {
+    id: 'rec-112',
+    codigo: 'IMP-11',
+    rubroPadre: '04. Impermeabilizaciones y Aislaciones',
+    rubro: 'Impermeabilización azotea c/ membrana asfáltica 4mm',
+    unidad: 'm²',
+    rendimientoHs: 0.65,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-31', cantidad: 0.115 },
+      { insumoId: 'ins-6', cantidad: 0.4 },
+      { insumoId: 'ins-7', cantidad: 0.25 }
+    ]
+  },
+  // 05. Revoques
+  {
     id: 'rec-6',
     codigo: 'REV-01',
     rubroPadre: '05. Revoques',
-    rubro: 'Revoque exterior 3 capas (hidrófugo, grueso y fino)',
+    rubro: 'Revoque exterior 3 capas (azotado hidrófugo, grueso y fino)',
     unidad: 'm²',
     rendimientoHs: 1.5,
     scope: 'GLOBAL',
     insumos: [
-      { insumoId: 'ins-10', cantidad: 0.04 },
+      { insumoId: 'ins-10', cantidad: 0.035 },
       { insumoId: 'ins-12', cantidad: 0.25 },
-      { insumoId: 'ins-1', cantidad: 0.18 },
-      { insumoId: 'ins-11', cantidad: 1.0 },
+      { insumoId: 'ins-1', cantidad: 0.2 },
+      { insumoId: 'ins-11', cantidad: 0.3 },
       { insumoId: 'ins-6', cantidad: 0.9 },
       { insumoId: 'ins-7', cantidad: 0.6 }
     ]
@@ -243,18 +473,51 @@ const INITIAL_RECETAS = [
     id: 'rec-7',
     codigo: 'REV-02',
     rubroPadre: '05. Revoques',
-    rubro: 'Revoque interior grueso y fino a la cal',
+    rubro: 'Revoque interior grueso y fino a la cal terminado',
     unidad: 'm²',
     rendimientoHs: 1.15,
     scope: 'GLOBAL',
     insumos: [
-      { insumoId: 'ins-10', cantidad: 0.03 },
+      { insumoId: 'ins-10', cantidad: 0.028 },
       { insumoId: 'ins-12', cantidad: 0.22 },
       { insumoId: 'ins-1', cantidad: 0.1 },
       { insumoId: 'ins-6', cantidad: 0.7 },
       { insumoId: 'ins-7', cantidad: 0.45 }
     ]
   },
+  // 06. Contrapisos y Carpetas
+  {
+    id: 'rec-113',
+    codigo: 'CON-01',
+    rubroPadre: '06. Contrapisos y Carpetas',
+    rubro: 'Contrapiso hormigón pobre / cascote esp. 10 cm',
+    unidad: 'm²',
+    rendimientoHs: 0.95,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-22', cantidad: 0.35 },
+      { insumoId: 'ins-10', cantidad: 0.06 },
+      { insumoId: 'ins-20', cantidad: 0.08 },
+      { insumoId: 'ins-6', cantidad: 0.45 },
+      { insumoId: 'ins-7', cantidad: 0.5 }
+    ]
+  },
+  {
+    id: 'rec-114',
+    codigo: 'CON-02',
+    rubroPadre: '06. Contrapisos y Carpetas',
+    rubro: 'Carpeta de nivelación arena y portland esp. 3 cm',
+    unidad: 'm²',
+    rendimientoHs: 0.75,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-1', cantidad: 0.28 },
+      { insumoId: 'ins-10', cantidad: 0.035 },
+      { insumoId: 'ins-6', cantidad: 0.45 },
+      { insumoId: 'ins-7', cantidad: 0.3 }
+    ]
+  },
+  // 07. Pisos y Revestimientos
   {
     id: 'rec-8',
     codigo: 'PIS-01',
@@ -265,11 +528,103 @@ const INITIAL_RECETAS = [
     scope: 'GLOBAL',
     insumos: [
       { insumoId: 'ins-5', cantidad: 1.08 },
-      { insumoId: 'ins-1', cantidad: 0.2 },
+      { insumoId: 'ins-34', cantidad: 0.25 },
       { insumoId: 'ins-6', cantidad: 0.75 },
       { insumoId: 'ins-7', cantidad: 0.45 }
     ]
   },
+  {
+    id: 'rec-115',
+    codigo: 'PIS-02',
+    rubroPadre: '07. Pisos y Revestimientos',
+    rubro: 'Revestimiento cerámico en baños y cocina c/ adhesivo',
+    unidad: 'm²',
+    rendimientoHs: 1.4,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-33', cantidad: 1.08 },
+      { insumoId: 'ins-34', cantidad: 0.22 },
+      { insumoId: 'ins-6', cantidad: 0.9 },
+      { insumoId: 'ins-7', cantidad: 0.5 }
+    ]
+  },
+  {
+    id: 'rec-116',
+    codigo: 'PIS-03',
+    rubroPadre: '07. Pisos y Revestimientos',
+    rubro: 'Zócalo de porcelanato h=8cm colocado',
+    unidad: 'ml',
+    rendimientoHs: 0.35,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-5', cantidad: 0.11 },
+      { insumoId: 'ins-34', cantidad: 0.05 },
+      { insumoId: 'ins-6', cantidad: 0.25 },
+      { insumoId: 'ins-7', cantidad: 0.1 }
+    ]
+  },
+  // 08. Cielorrasos
+  {
+    id: 'rec-117',
+    codigo: 'CIE-01',
+    rubroPadre: '08. Cielorrasos',
+    rubro: 'Cielorraso suspendido placa de yeso junta tomada',
+    unidad: 'm²',
+    rendimientoHs: 1.05,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-29', cantidad: 0.38 },
+      { insumoId: 'ins-30', cantidad: 0.95 },
+      { insumoId: 'ins-17', cantidad: 0.65 },
+      { insumoId: 'ins-7', cantidad: 0.4 }
+    ]
+  },
+  {
+    id: 'rec-118',
+    codigo: 'CIE-02',
+    rubroPadre: '08. Cielorrasos',
+    rubro: 'Revoque grueso y fino bajo losa en cielorraso',
+    unidad: 'm²',
+    rendimientoHs: 1.4,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-12', cantidad: 0.2 },
+      { insumoId: 'ins-1', cantidad: 0.12 },
+      { insumoId: 'ins-10', cantidad: 0.025 },
+      { insumoId: 'ins-6', cantidad: 0.9 },
+      { insumoId: 'ins-7', cantidad: 0.5 }
+    ]
+  },
+  // 09. Carpinterías y Aberturas
+  {
+    id: 'rec-119',
+    codigo: 'CAR-01',
+    rubroPadre: '09. Carpinterías y Aberturas',
+    rubro: 'Aberturas aluminio anodizado Serie 25 c/DVH colocadas',
+    unidad: 'm²',
+    rendimientoHs: 1.1,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-35', cantidad: 1.0 },
+      { insumoId: 'ins-6', cantidad: 0.7 },
+      { insumoId: 'ins-7', cantidad: 0.4 }
+    ]
+  },
+  {
+    id: 'rec-120',
+    codigo: 'CAR-02',
+    rubroPadre: '09. Carpinterías y Aberturas',
+    rubro: 'Puerta interior madera completa colocada c/ herrajes',
+    unidad: 'u',
+    rendimientoHs: 2.5,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-36', cantidad: 1.0 },
+      { insumoId: 'ins-6', cantidad: 1.6 },
+      { insumoId: 'ins-7', cantidad: 0.9 }
+    ]
+  },
+  // 10. Instalación Sanitaria
   {
     id: 'rec-9',
     codigo: 'SAN-01',
@@ -285,17 +640,106 @@ const INITIAL_RECETAS = [
     ]
   },
   {
+    id: 'rec-121',
+    codigo: 'SAN-02',
+    rubroPadre: '10. Instalación Sanitaria',
+    rubro: 'Tendido desagüe primario/secundario PVC Ø110mm',
+    unidad: 'ml',
+    rendimientoHs: 0.9,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-37', cantidad: 1.05 },
+      { insumoId: 'ins-15', cantidad: 0.55 },
+      { insumoId: 'ins-7', cantidad: 0.35 }
+    ]
+  },
+  {
+    id: 'rec-122',
+    codigo: 'SAN-03',
+    rubroPadre: '10. Instalación Sanitaria',
+    rubro: 'Cámara de inspección sanitaria 60x60 instalada',
+    unidad: 'u',
+    rendimientoHs: 3.5,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-38', cantidad: 1.0 },
+      { insumoId: 'ins-1', cantidad: 0.5 },
+      { insumoId: 'ins-15', cantidad: 2.0 },
+      { insumoId: 'ins-7', cantidad: 1.5 }
+    ]
+  },
+  // 11. Instalación Eléctrica
+  {
+    id: 'rec-123',
+    codigo: 'ELE-01',
+    rubroPadre: '11. Instalación Eléctrica',
+    rubro: 'Puesta eléctrica embutida completa (luz / tomacorriente)',
+    unidad: 'u',
+    rendimientoHs: 1.4,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-39', cantidad: 1.0 },
+      { insumoId: 'ins-16', cantidad: 0.9 },
+      { insumoId: 'ins-7', cantidad: 0.5 }
+    ]
+  },
+  {
+    id: 'rec-124',
+    codigo: 'ELE-02',
+    rubroPadre: '11. Instalación Eléctrica',
+    rubro: 'Tablero eléctrico principal c/ protecciones diferenciales',
+    unidad: 'u',
+    rendimientoHs: 5.0,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-40', cantidad: 1.0 },
+      { insumoId: 'ins-16', cantidad: 3.5 },
+      { insumoId: 'ins-7', cantidad: 1.5 }
+    ]
+  },
+  // 12. Pintura
+  {
     id: 'rec-10',
     codigo: 'PINT-01',
     rubroPadre: '12. Pintura',
-    rubro: 'Pintura látex interior en muros y cielorrasos (2 manos)',
+    rubro: 'Pintura látex acrílico interior muros y cielorrasos (2 manos)',
     unidad: 'm²',
     rendimientoHs: 0.45,
     scope: 'GLOBAL',
     insumos: [
       { insumoId: 'ins-13', cantidad: 0.018 },
-      { insumoId: 'ins-6', cantidad: 0.3 },
+      { insumoId: 'ins-17', cantidad: 0.3 },
       { insumoId: 'ins-7', cantidad: 0.15 }
+    ]
+  },
+  {
+    id: 'rec-125',
+    codigo: 'PINT-02',
+    rubroPadre: '12. Pintura',
+    rubro: 'Pintura impermeabilizante exterior fachadas (3 manos)',
+    unidad: 'm²',
+    rendimientoHs: 0.55,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-41', cantidad: 0.022 },
+      { insumoId: 'ins-17', cantidad: 0.38 },
+      { insumoId: 'ins-7', cantidad: 0.17 }
+    ]
+  },
+  // 13. Equipamiento y Exteriores
+  {
+    id: 'rec-126',
+    codigo: 'EXT-01',
+    rubroPadre: '13. Equipamiento y Exteriores',
+    rubro: 'Pavimento exterior / vereda Hº peinado esp. 8cm c/malla',
+    unidad: 'm²',
+    rendimientoHs: 0.95,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-2', cantidad: 0.085 },
+      { insumoId: 'ins-25', cantidad: 0.08 },
+      { insumoId: 'ins-6', cantidad: 0.55 },
+      { insumoId: 'ins-7', cantidad: 0.4 }
     ]
   }
 ];
@@ -309,11 +753,11 @@ const INITIAL_SETTINGS = {
 };
 
 const MANUAL_PLACAS = [
-  { titulo: '1. Pestaña Obra', texto: 'Configurá datos del cliente, moneda (USD, $ URU, $ ARG), Tipo de Obra (Contrato o Administración), Beneficio, Desperdicio, Rendimiento MO y % de Leyes Sociales (LLSS).' },
-  { titulo: '2. Buscador Inteligente de Sub-rubros', texto: 'En Presupuesto buscá cualquier sub-rubro: verás su unidad, cantidad, precio unitario (con desperdicio y beneficio aplicados) y subtotal antes de agregarlo.' },
-  { titulo: '3. Calculadora Independiente (+ref)', texto: 'Abrí la calculadora para cargar múltiples referencias (patines, vigas, muros) con Largo, Ancho y Alto según la unidad. Al Guardar, suma todo y ubica el sub-rubro bajo su Rubro.' },
-  { titulo: '4. Carga de Sub-rubro Nuevo', texto: 'Si un sub-rubro no existe, crealo indicando si cargás rendimientos por unidad (m²) o por el total del rubro: el sistema convierte ambos valores automáticamente y lo envía a aprobación Admin.' },
-  { titulo: '5. Cierre con LLSS e IVA', texto: 'Solo aparecen los rubros que tienen sub-rubros cargados. Al pie se calcula Subtotales, LLSS sobre Mano de Obra, IVA según Administración o Contrato, y el Costo Total de la Obra.' }
+  { titulo: '1. Pestaña Obra', texto: 'Desplegables únicamente para Moneda y Tipo de Obra. El resto son casilleros simples con valores por defecto listos: LLSS 71.8%, IVA 22%, Beneficio 20%, Desperdicio 5% y Rendimiento MO 90%.' },
+  { titulo: '2. Monedas en Vivo (USD, $, UI)', texto: 'Cambiá rápidamente entre USD, $ y UI desde la barra superior, Insumos o Recetas: todos los costos unitarios, materiales y totales se convierten al instante.' },
+  { titulo: '3. Calculadora Emergente (+ref)', texto: 'En Presupuesto, el botón de calculadora abre un formulario en el centro de la pantalla. Al Guardar se cierra y conserva todas tus referencias para editarlas cuando vuelvas a tocarla.' },
+  { titulo: '4. Insumos Vinculados y Recetas Horizontales', texto: 'En Insumos aparecen solo los materiales y mano de obra vinculados al presupuesto actual. En Recetas el listado es horizontal, muestra unidades y usa buscador inteligente vacío al sumar insumos.' },
+  { titulo: '5. Obras Empresa (Profesional)', texto: 'Gestioná todas tus obras viendo debajo de cada proyecto su N° de presupuesto, cliente y monto total actualizado.' }
 ];
 
 // ============================================================================
@@ -329,16 +773,26 @@ function hashClaveSimple(str) {
   return `h_${Math.abs(h)}`;
 }
 
+function obtenerFactorMoneda(moneda = 'USD', cfg = {}) {
+  const tcUyu = Number(cfg?.tipoCambio) > 1 ? Number(cfg.tipoCambio) : 42.5;
+  const uiUyu = Number(cfg?.valorUiBrou) > 0 ? Number(cfg.valorUiBrou) : 6.18;
+  const tcArs = Number(cfg?.tipoCambioArs) > 1 ? Number(cfg.tipoCambioArs) : 1180;
+  if (moneda === 'URU') return tcUyu;
+  if (moneda === 'UI') return tcUyu / uiUyu;
+  if (moneda === 'ARS') return tcArs;
+  return 1;
+}
+
+function simboloMoneda(moneda = 'USD') {
+  if (moneda === 'URU') return '$';
+  if (moneda === 'UI') return 'UI';
+  if (moneda === 'ARS') return '$ ARG';
+  return 'US$';
+}
+
 function formatMoney(val, moneda = 'USD', decimals = 0) {
   const num = Number(val) || 0;
-  const symbol =
-    moneda === 'URU'
-      ? '$ URU'
-      : moneda === 'ARS'
-      ? '$ ARG'
-      : moneda === 'UI'
-      ? 'UI'
-      : 'US$';
+  const symbol = simboloMoneda(moneda);
   return `${symbol} ${num.toLocaleString('es-UY', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 }
 
@@ -496,8 +950,8 @@ export default function App() {
     unidad: 'u',
     precio: 10
   });
-
-  // Pestaña Recetas y Modales
+  // Pestaña Recetas, Insumos y Modales
+  const [mostrarTodosInsumos, setMostrarTodosInsumos] = useState(false);
   const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
   const [recetaClienteEditId, setRecetaClienteEditId] = useState(null);
   const [recetaClienteDraft, setRecetaClienteDraft] = useState(null);
@@ -622,7 +1076,24 @@ export default function App() {
       if (snap.exists()) {
         const data = snap.data();
         if (Array.isArray(data.insumos) && Array.isArray(data.recetas)) {
-          setMasterCatalog({ insumos: data.insumos, recetas: data.recetas });
+          // Si en la nube había quedado únicamente el set corto viejo (<=15 ítems), fusionamos el catálogo ampliado
+          const esCatalogoViejoCorto =
+            data.recetas.length > 0 &&
+            data.recetas.length <= 12 &&
+            data.recetas.every((r) => String(r.id || '').startsWith('rec-'));
+
+          if (esCatalogoViejoCorto) {
+            const mapIns = new Map(INITIAL_INSUMOS.map((i) => [i.id, i]));
+            data.insumos.forEach((i) => mapIns.set(i.id, i));
+            const mapRec = new Map(INITIAL_RECETAS.map((r) => [r.id, r]));
+            data.recetas.forEach((r) => mapRec.set(r.id, r));
+            setMasterCatalog({
+              insumos: Array.from(mapIns.values()),
+              recetas: Array.from(mapRec.values())
+            });
+          } else {
+            setMasterCatalog({ insumos: data.insumos, recetas: data.recetas });
+          }
         }
       }
     }, () => {});
@@ -853,6 +1324,14 @@ export default function App() {
     return (Number(config.llssPct) || 0) / 100;
   }, [config.llssPct]);
 
+  const factorMoneda = useMemo(
+    () => obtenerFactorMoneda(config.moneda, config),
+    [config.moneda, config.tipoCambio, config.valorUiBrou, config.tipoCambioArs]
+  );
+
+  const fmtMoney = (valUsd, decimals = 0) =>
+    formatMoney((Number(valUsd) || 0) * factorMoneda, config.moneda, decimals);
+
   const calcularDesgloseUnitarioReceta = useMemo(() => {
     const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
     const precioHoraOficial = Number(insMap.get('ins-6')?.precioEfectivo) || 14;
@@ -905,7 +1384,7 @@ export default function App() {
           : 45;
 
       const unitarioConBeneficio =
-        override !== undefined ? Number(override) : Number((directoUnit * factorBeneficio).toFixed(2));
+        override !== undefined ? Number(override) : Number((directoUnit * factorBeneficio).toFixed(4));
 
       return {
         matUnit: directoBase > 0 ? matUnit : directoUnit * 0.6,
@@ -916,6 +1395,25 @@ export default function App() {
       };
     };
   }, [insumosEfectivos, recetaOverrides, factorDesperdicioMat, factorRendimientoMO, factorBeneficio]);
+
+  const obtenerPrecioUnitarioUsdSubrubro = useMemo(() => {
+    const recMap = new Map(recetasEfectivas.map((r) => [r.id, r]));
+    return (sr) => {
+      if (sr?.precioManualUsd !== undefined && sr?.precioManualUsd !== null) {
+        return Number(sr.precioManualUsd) || 0;
+      }
+      const rec = sr?.recetaId ? recMap.get(sr.recetaId) : null;
+      if (
+        rec &&
+        ((Array.isArray(rec.insumos) && rec.insumos.length > 0) ||
+          Number(rec.rendimientoHs) > 0 ||
+          Number(rec.precioBaseMat) > 0)
+      ) {
+        return calcularDesgloseUnitarioReceta(rec).unitarioConBeneficio;
+      }
+      return Number(sr?.precioUnitario) || 0;
+    };
+  }, [recetasEfectivas, calcularDesgloseUnitarioReceta]);
 
   const catalogoSubrubros = useMemo(() => {
     return recetasEfectivas.map((rec) => {
@@ -934,7 +1432,7 @@ export default function App() {
 
   const sugerenciasSubrubrosFiltradas = useMemo(() => {
     const q = normalizarTexto(busquedaSubrubro);
-    if (!q) return catalogoSubrubros.slice(0, 12);
+    if (!q) return catalogoSubrubros.slice(0, 14);
     return catalogoSubrubros.filter((s) =>
       normalizarTexto(`${s.codigo} ${s.nombre} ${s.rubroPadre}`).includes(q)
     );
@@ -949,8 +1447,29 @@ export default function App() {
     setSubSeleccionadoId(itemCat.recetaId);
     setBusquedaSubrubro(itemCat.nombre);
     setCantidadSeleccionada(1);
-    setPrecioSeleccionado(Number(itemCat.unitarioConBeneficio.toFixed(2)));
+    setPrecioSeleccionado(Number(itemCat.unitarioConBeneficio.toFixed(4)));
   };
+
+  // Insumos estrictamente vinculados a los sub-rubros del presupuesto activo
+  const insumosVinculadosInfo = useMemo(() => {
+    const recMap = new Map(recetasEfectivas.map((r) => [r.id, r]));
+    const acumulado = new Map(); // insumoId -> { cantTotal, subrubrosNombres: Set }
+
+    subrubrosObra.forEach((sr) => {
+      const rec = sr.recetaId ? recMap.get(sr.recetaId) : null;
+      if (!rec || !Array.isArray(rec.insumos)) return;
+      const cantSr = Number(sr.cantidad) || 0;
+      rec.insumos.forEach((comp) => {
+        if (!comp.insumoId) return;
+        const prev = acumulado.get(comp.insumoId) || { cantTotal: 0, subrubros: new Set() };
+        prev.cantTotal += (Number(comp.cantidad) || 0) * cantSr;
+        prev.subrubros.add(sr.nombre || rec.rubro);
+        acumulado.set(comp.insumoId, prev);
+      });
+    });
+
+    return acumulado;
+  }, [subrubrosObra, recetasEfectivas]);
 
   // ============================================================================
   // AGRUPACIÓN DE RUBROS (SOLO APARECEN SI TIENEN SUB-RUBROS CARGADOS) Y TOTALES
@@ -969,7 +1488,7 @@ export default function App() {
       .sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true }))
       .map(([rubroNombre, items]) => {
         const totalRubro = items.reduce(
-          (acc, x) => acc + (Number(x.cantidad) || 0) * (Number(x.precioUnitario) || 0),
+          (acc, x) => acc + (Number(x.cantidad) || 0) * obtenerPrecioUnitarioUsdSubrubro(x),
           0
         );
         return {
@@ -978,7 +1497,7 @@ export default function App() {
           totalRubro
         };
       });
-  }, [subrubrosObra]);
+  }, [subrubrosObra, obtenerPrecioUnitarioUsdSubrubro]);
 
   const totalesObra = useMemo(() => {
     const recMap = new Map(recetasEfectivas.map((r) => [r.id, r]));
@@ -990,7 +1509,7 @@ export default function App() {
 
     subrubrosObra.forEach((sr) => {
       const cant = Number(sr.cantidad) || 0;
-      const pUnit = Number(sr.precioUnitario) || 0;
+      const pUnit = obtenerPrecioUnitarioUsdSubrubro(sr);
       const subLinea = cant * pUnit;
       sumaSubtotales += subLinea;
 
@@ -1041,14 +1560,38 @@ export default function App() {
     subrubrosObra,
     recetasEfectivas,
     calcularDesgloseUnitarioReceta,
+    obtenerPrecioUnitarioUsdSubrubro,
     factorBeneficio,
     factorLLSS,
     config.tipoObra,
     config.ivaPct
   ]);
 
+  const calcularMontoObraGuardada = (obra) => {
+    if (!obra) return formatMoney(0, 'USD');
+    if (obra.id === activeWorkId) {
+      return fmtMoney(totalesObra.totalCostoObra, 0);
+    }
+    const cfgObra = { ...INITIAL_CONFIG, ...(obra.config || {}) };
+    const lista = extraerSubrubrosDeObraGuardada(obra);
+    const subUsd = lista.reduce(
+      (acc, sr) => acc + (Number(sr.cantidad) || 0) * (Number(sr.precioManualUsd ?? sr.precioUnitario) || 0),
+      0
+    );
+    const benFactor = 1 + (Number(cfgObra.beneficioPct) || 0) / 100;
+    const directoEst = subUsd / (benFactor || 1);
+    const moEst = directoEst * 0.4;
+    const matEst = directoEst * 0.6;
+    const llssEst = moEst * ((Number(cfgObra.llssPct) || 0) / 100);
+    const baseIvaEst = cfgObra.tipoObra === 'ADMINISTRACION' ? matEst : subUsd;
+    const ivaEst = baseIvaEst * ((Number(cfgObra.ivaPct) || 0) / 100);
+    const totalUsd = subUsd + llssEst + ivaEst;
+    const fac = obtenerFactorMoneda(cfgObra.moneda, cfgObra);
+    return formatMoney(totalUsd * fac, cfgObra.moneda, 0);
+  };
+
   // ============================================================================
-  // ACCIONES DE PRESUPUESTO, CALCULADORA (+ref) Y SUB-RUBRO NUEVO
+  // ACCIONES DE PRESUPUESTO, CALCULADORA MODAL (+ref) Y SUB-RUBRO NUEVO
   // ============================================================================
   const agregarSubrubroDirectoAlPresupuesto = () => {
     if (!subSeleccionadoObj) {
@@ -1056,7 +1599,9 @@ export default function App() {
       return;
     }
     const cant = Number(cantidadSeleccionada) || 1;
-    const precio = Number(precioSeleccionado) || subSeleccionadoObj.unitarioConBeneficio;
+    const precioUsd = Number(precioSeleccionado) || subSeleccionadoObj.unitarioConBeneficio;
+    const fueEditadoManual =
+      Math.abs(precioUsd - subSeleccionadoObj.unitarioConBeneficio) > 0.01;
 
     const nuevo = {
       id: 'sr-' + Date.now(),
@@ -1065,7 +1610,8 @@ export default function App() {
       rubroPadre: subSeleccionadoObj.rubroPadre,
       unidad: subSeleccionadoObj.unidad,
       cantidad: Number(cant.toFixed(2)),
-      precioUnitario: Number(precio.toFixed(2)),
+      precioUnitario: Number(precioUsd.toFixed(4)),
+      precioManualUsd: fueEditadoManual ? Number(precioUsd.toFixed(4)) : null,
       recetaId: subSeleccionadoObj.recetaId,
       referenciasCalc: [],
       scope: subSeleccionadoObj.scope || 'GLOBAL'
@@ -1079,10 +1625,10 @@ export default function App() {
   };
 
   const abrirCalculadoraParaCatalogo = (itemCat) => {
-    const pUnit =
+    const pUnitUsd =
       subSeleccionadoId === itemCat.recetaId && precioSeleccionado > 0
         ? precioSeleccionado
-        : Number(itemCat.unitarioConBeneficio.toFixed(2));
+        : Number(itemCat.unitarioConBeneficio.toFixed(4));
 
     setCalcContext({
       mode: 'NEW',
@@ -1091,7 +1637,7 @@ export default function App() {
       nombre: itemCat.nombre,
       rubroPadre: itemCat.rubroPadre,
       unidad: itemCat.unidad,
-      precioUnitario: pUnit,
+      precioUnitario: pUnitUsd,
       scope: itemCat.scope || 'GLOBAL'
     });
     setCalcRefs([{ id: 'ref-' + Date.now(), referencia: 'Ref 1', veces: 1, largo: 1, ancho: 1, alto: 0.2 }]);
@@ -1099,6 +1645,7 @@ export default function App() {
   };
 
   const abrirCalculadoraParaSubrubroCargado = (sr) => {
+    const pUnitUsd = obtenerPrecioUnitarioUsdSubrubro(sr);
     setCalcContext({
       mode: 'EDIT',
       subrubroObraId: sr.id,
@@ -1107,16 +1654,16 @@ export default function App() {
       nombre: sr.nombre,
       rubroPadre: sr.rubroPadre,
       unidad: sr.unidad,
-      precioUnitario: sr.precioUnitario,
+      precioUnitario: pUnitUsd,
       scope: sr.scope || 'GLOBAL'
     });
     if (Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0) {
-      setCalcRefs(sr.referenciasCalc);
+      setCalcRefs(sr.referenciasCalc.map((r) => ({ ...r })));
     } else {
       setCalcRefs([
         {
           id: 'ref-' + Date.now(),
-          referencia: sr.nombre,
+          referencia: sr.nombre || 'Ref 1',
           veces: 1,
           largo: Number(sr.cantidad) || 1,
           ancho: 1,
@@ -1129,7 +1676,8 @@ export default function App() {
 
   const guardarCalculadoraEnPresupuesto = () => {
     if (!calcContext) return;
-    const totalCant = calcRefs.reduce(
+    const referenciasCopia = calcRefs.map((r) => ({ ...r }));
+    const totalCant = referenciasCopia.reduce(
       (acc, r) => acc + calcularMetrajeReferencia(r, calcContext.unidad),
       0
     );
@@ -1139,11 +1687,11 @@ export default function App() {
       setSubrubrosObra((prev) =>
         prev.map((x) =>
           x.id === calcContext.subrubroObraId
-            ? { ...x, cantidad: cantFinal, referenciasCalc: calcRefs }
+            ? { ...x, cantidad: cantFinal, referenciasCalc: referenciasCopia }
             : x
         )
       );
-      mostrarToast(`Metraje actualizado: ${cantFinal} ${calcContext.unidad}`);
+      mostrarToast(`Metraje guardado (${cantFinal} ${calcContext.unidad})`);
     } else {
       const nuevo = {
         id: 'sr-' + Date.now(),
@@ -1153,13 +1701,15 @@ export default function App() {
         unidad: calcContext.unidad,
         cantidad: cantFinal,
         precioUnitario: Number(calcContext.precioUnitario) || 0,
+        precioManualUsd: null,
         recetaId: calcContext.recetaId || null,
-        referenciasCalc: calcRefs,
+        referenciasCalc: referenciasCopia,
         scope: calcContext.scope || 'GLOBAL'
       };
       setSubrubrosObra((prev) => [...prev, nuevo]);
       setSubSeleccionadoId('');
       setBusquedaSubrubro('');
+      setVistaActiva(0);
       mostrarToast(`Cargado en ${nuevo.rubroPadre}: ${cantFinal} ${nuevo.unidad}`);
     }
 
@@ -1490,20 +2040,25 @@ export default function App() {
 
   const exportarCSV = () => {
     const filas = [
+      ['Moneda', config.moneda || 'USD'],
       ['Rubro', 'Codigo', 'SubRubro', 'Unidad', 'Cantidad', 'PrecioUnitario', 'Subtotal'],
-      ...subrubrosObra.map((sr) => [
-        `"${String(sr.rubroPadre || '').replace(/"/g, '""')}"`,
-        sr.codigo || '',
-        `"${String(sr.nombre || '').replace(/"/g, '""')}"`,
-        sr.unidad || '',
-        sr.cantidad || 0,
-        sr.precioUnitario || 0,
-        ((Number(sr.cantidad) || 0) * (Number(sr.precioUnitario) || 0)).toFixed(2)
-      ]),
-      ['', '', 'SUBTOTALES', '', '', '', totalesObra.sumaSubtotales.toFixed(2)],
-      ['', '', `LLSS (${config.llssPct || 0}% s/ MO)`, '', '', '', totalesObra.llssMonto.toFixed(2)],
-      ['', '', `IVA (${config.ivaPct || 0}% - ${config.tipoObra})`, '', '', '', totalesObra.ivaMonto.toFixed(2)],
-      ['', '', 'TOTAL COSTO DE LA OBRA', '', '', '', totalesObra.totalCostoObra.toFixed(2)]
+      ...subrubrosObra.map((sr) => {
+        const pUnitMoneda = obtenerPrecioUnitarioUsdSubrubro(sr) * factorMoneda;
+        const cant = Number(sr.cantidad) || 0;
+        return [
+          `"${String(sr.rubroPadre || '').replace(/"/g, '""')}"`,
+          sr.codigo || '',
+          `"${String(sr.nombre || '').replace(/"/g, '""')}"`,
+          sr.unidad || '',
+          cant,
+          pUnitMoneda.toFixed(2),
+          (cant * pUnitMoneda).toFixed(2)
+        ];
+      }),
+      ['', '', 'SUBTOTALES', '', '', '', (totalesObra.sumaSubtotales * factorMoneda).toFixed(2)],
+      ['', '', `LLSS (${config.llssPct || 0}% s/ MO)`, '', '', '', (totalesObra.llssMonto * factorMoneda).toFixed(2)],
+      ['', '', `IVA (${config.ivaPct || 0}% - ${config.tipoObra})`, '', '', '', (totalesObra.ivaMonto * factorMoneda).toFixed(2)],
+      ['', '', 'TOTAL COSTO DE LA OBRA', '', '', '', (totalesObra.totalCostoObra * factorMoneda).toFixed(2)]
     ];
     const csv = filas.map((r) => r.join(';')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1579,7 +2134,6 @@ export default function App() {
   const navItems = [
     { id: 6, label: 'Obra', icon: Building2 },
     { id: 0, label: 'Presupuesto', icon: FileText },
-    { id: 1, label: 'Calculadora', icon: Calculator },
     { id: 2, label: 'Insumos', icon: Package },
     { id: 3, label: 'Recetas', icon: Layers },
     { id: 4, label: 'Cronograma Gantt', icon: CalendarRange },
@@ -1596,9 +2150,13 @@ export default function App() {
     })
     .slice(0, 10);
 
+  const listaInsumosPantalla = mostrarTodosInsumos
+    ? insumosEfectivos
+    : insumosEfectivos.filter((ins) => insumosVinculadosInfo.has(ins.id));
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
-      {/* BARRA SUPERIOR Y PESTAÑAS */}
+      {/* BARRA SUPERIOR Y PESTAÑAS (SIN CALCULADORA EN MENÚ SUPERIOR, CON MONEDAS Y OBRAS EMPRESA) */}
       <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 print:hidden">
         <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -1630,13 +2188,19 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <CurrencySwitcherPills
+              dark
+              moneda={config.moneda || 'USD'}
+              onChange={(nuevaMoneda) => setConfig((p) => ({ ...p, moneda: nuevaMoneda }))}
+            />
+
             <button
               type="button"
               onClick={() => setModalMisObrasOpen(true)}
               className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
             >
               <FolderOpen className="w-4 h-4 text-blue-400" />
-              <span>Mis Obras ({userWorks.length})</span>
+              <span>Obras Empresa ({userWorks.length})</span>
             </button>
             <button
               type="button"
@@ -1702,7 +2266,9 @@ export default function App() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-4 space-y-4">
         {/* ====================================================================
-            PESTAÑA "OBRA": DATOS DE OBRA E INDICADORES GLOBALES
+            PESTAÑA "OBRA": DESPLEGABLES SOLO MONEDA Y TIPO DE OBRA;
+            EL RESTO CASILLEROS SIMPLES CON VALORES POR DEFECTO
+            (LLSS 71.8, IVA 22, BENEFICIO 20, DESPERDICIO 5, RENDIMIENTO 90)
         ==================================================================== */}
         {vistaActiva === 6 && (
           <section className="space-y-4">
@@ -1710,10 +2276,10 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <div>
                   <h2 className="text-sm font-bold uppercase tracking-wider text-blue-300">
-                    Datos de Obra e Indicadores Globales (Aplican a todos los rubros y sub-rubros)
+                    Datos de Obra e Indicadores Globales
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Nota Moneda UI: la cotización de la Unidad Indexada (UI) se descargará actualizada desde la página del BROU (aún no habilitada).
+                    Valores base configurables por casillero simple (por defecto: LLSS 71.8% · IVA 22% · Beneficio 20% · Desperdicio 5% · Rendimiento 90%).
                   </p>
                 </div>
                 <button
@@ -1725,11 +2291,13 @@ export default function App() {
                 </button>
               </div>
 
+              {/* Casilleros simples de identificación */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
                   <label className="text-[11px] font-semibold text-slate-300 uppercase">Nombre Proyecto / Obra</label>
                   <input
-                    value={config.proyecto || ''}
+                    type="text"
+                    value={config.proyecto ?? ''}
                     onChange={(e) => setConfig({ ...config, proyecto: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                   />
@@ -1737,7 +2305,8 @@ export default function App() {
                 <div>
                   <label className="text-[11px] font-semibold text-slate-300 uppercase">Cliente</label>
                   <input
-                    value={config.comitente || ''}
+                    type="text"
+                    value={config.comitente ?? ''}
                     onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
                     placeholder="Nombre del cliente"
                     className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
@@ -1746,7 +2315,8 @@ export default function App() {
                 <div>
                   <label className="text-[11px] font-semibold text-slate-300 uppercase">Domicilio de Obra</label>
                   <input
-                    value={config.domicilio || ''}
+                    type="text"
+                    value={config.domicilio ?? ''}
                     onChange={(e) => setConfig({ ...config, domicilio: e.target.value })}
                     placeholder="Dirección"
                     className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
@@ -1755,7 +2325,8 @@ export default function App() {
                 <div>
                   <label className="text-[11px] font-semibold text-slate-300 uppercase">Teléfono</label>
                   <input
-                    value={config.telefono || ''}
+                    type="text"
+                    value={config.telefono ?? ''}
                     onChange={(e) => setConfig({ ...config, telefono: e.target.value })}
                     placeholder="Teléfono"
                     className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
@@ -1764,7 +2335,8 @@ export default function App() {
                 <div>
                   <label className="text-[11px] font-semibold text-slate-300 uppercase">Correo</label>
                   <input
-                    value={config.correo || ''}
+                    type="text"
+                    value={config.correo ?? ''}
                     onChange={(e) => setConfig({ ...config, correo: e.target.value })}
                     placeholder="correo@cliente.com"
                     className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
@@ -1772,25 +2344,24 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 pt-1">
+              {/* Únicos 2 desplegables (Moneda y Tipo de Obra) + Casilleros simples sin flechas */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-10 gap-3 pt-1">
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Moneda</label>
+                  <label className="text-[11px] font-semibold text-blue-300 uppercase">Moneda</label>
                   <select
                     value={config.moneda || 'USD'}
                     onChange={(e) => setConfig({ ...config, moneda: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
                   >
                     <option value="USD">USD</option>
-                    <option value="URU">$ URU</option>
+                    <option value="URU">$ ($ URU)</option>
+                    <option value="UI">UI (BROU)</option>
                     <option value="ARS">$ ARG</option>
-                    <option value="UI" disabled>
-                      UI (BROU - no habilitado aún)
-                    </option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Tipo de Obra</label>
+                  <label className="text-[11px] font-semibold text-blue-300 uppercase">Tipo de Obra</label>
                   <select
                     value={config.tipoObra || 'CONTRATO'}
                     onChange={(e) => setConfig({ ...config, tipoObra: e.target.value })}
@@ -1805,10 +2376,12 @@ export default function App() {
                   <label className="text-[11px] font-semibold text-amber-300 uppercase">LLSS % (s/ MO)</label>
                   <input
                     type="number"
-                    step="0.1"
-                    value={config.llssPct ?? 0}
-                    onChange={(e) => setConfig({ ...config, llssPct: Number(e.target.value) || 0 })}
-                    className="mt-1 w-full rounded-lg border border-amber-500/60 bg-slate-800 text-white px-3 py-2 text-sm font-semibold"
+                    step="any"
+                    value={config.llssPct ?? 71.8}
+                    onChange={(e) =>
+                      setConfig({ ...config, llssPct: e.target.value === '' ? '' : Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-lg border border-amber-500/60 bg-slate-800 text-white px-3 py-2 text-sm font-semibold [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
 
@@ -1816,10 +2389,12 @@ export default function App() {
                   <label className="text-[11px] font-semibold text-slate-300 uppercase">IVA (%)</label>
                   <input
                     type="number"
-                    step="0.1"
-                    value={config.ivaPct}
-                    onChange={(e) => setConfig({ ...config, ivaPct: Number(e.target.value) || 0 })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                    step="any"
+                    value={config.ivaPct ?? 22}
+                    onChange={(e) =>
+                      setConfig({ ...config, ivaPct: e.target.value === '' ? '' : Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
 
@@ -1827,41 +2402,83 @@ export default function App() {
                   <label className="text-[11px] font-semibold text-slate-300 uppercase">Beneficio (%)</label>
                   <input
                     type="number"
-                    step="0.1"
-                    value={config.beneficioPct}
-                    onChange={(e) => setConfig({ ...config, beneficioPct: Number(e.target.value) || 0 })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                    step="any"
+                    value={config.beneficioPct ?? 20}
+                    onChange={(e) =>
+                      setConfig({ ...config, beneficioPct: e.target.value === '' ? '' : Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Desperdicio Mat. %</label>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Desperdicio %</label>
                   <input
                     type="number"
-                    step="0.1"
-                    value={config.desperdicioMatPct ?? 0}
-                    onChange={(e) => setConfig({ ...config, desperdicioMatPct: Number(e.target.value) || 0 })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                    step="any"
+                    value={config.desperdicioMatPct ?? 5}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        desperdicioMatPct: e.target.value === '' ? '' : Number(e.target.value)
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Rendimiento MO %</label>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Rendimiento %</label>
                   <input
                     type="number"
-                    value={config.rendimientoMoPct ?? 100}
-                    onChange={(e) => setConfig({ ...config, rendimientoMoPct: Number(e.target.value) || 100 })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                    step="any"
+                    value={config.rendimientoMoPct ?? 90}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        rendimientoMoPct: e.target.value === '' ? '' : Number(e.target.value)
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Superficie (m²)</label>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Superficie m²</label>
                   <input
                     type="number"
-                    value={config.superficie}
-                    onChange={(e) => setConfig({ ...config, superficie: Number(e.target.value) || 0 })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                    step="any"
+                    value={config.superficie ?? 120}
+                    onChange={(e) =>
+                      setConfig({ ...config, superficie: e.target.value === '' ? '' : Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">TC ($ / USD)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={config.tipoCambio ?? 42.5}
+                    onChange={(e) =>
+                      setConfig({ ...config, tipoCambio: e.target.value === '' ? '' : Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">UI BROU ($)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={config.valorUiBrou ?? 6.18}
+                    onChange={(e) =>
+                      setConfig({ ...config, valorUiBrou: e.target.value === '' ? '' : Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
               </div>
@@ -1870,39 +2487,38 @@ export default function App() {
         )}
 
         {/* ====================================================================
-            INDICADORES COMPACTOS (30% DEL TAMAÑO ANTERIOR):
-            "Costo Directo", "Neto", "Materiales", "Mano de Obra", "Beneficio", "Total Final"
+            INDICADORES COMPACTOS
         ==================================================================== */}
         {vistaActiva !== 5 && (
           <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             <CompactKpiButton
               label="Costo Directo"
-              value={formatMoney(totalesObra.costoDirecto, config.moneda)}
+              value={fmtMoney(totalesObra.costoDirecto)}
               sub={`${rubrosActivosConSubrubros.length} rubros activos`}
             />
             <CompactKpiButton
               label="Neto"
-              value={formatMoney(totalesObra.neto, config.moneda)}
+              value={fmtMoney(totalesObra.neto)}
               sub="Subtotales s/ imp."
             />
             <CompactKpiButton
               label="Materiales"
-              value={formatMoney(totalesObra.totalMateriales, config.moneda)}
+              value={fmtMoney(totalesObra.totalMateriales)}
               sub={`Desp. +${config.desperdicioMatPct || 0}%`}
             />
             <CompactKpiButton
               label="Mano de Obra"
-              value={formatMoney(totalesObra.totalManoObra, config.moneda)}
+              value={fmtMoney(totalesObra.totalManoObra)}
               sub={`${totalesObra.totalHorasMO} hs · LLSS ${config.llssPct || 0}%`}
             />
             <CompactKpiButton
               label="Beneficio"
-              value={formatMoney(totalesObra.beneficio, config.moneda)}
+              value={fmtMoney(totalesObra.beneficio)}
               sub={`Margen ${config.beneficioPct || 0}%`}
             />
             <CompactKpiButton
               label="Total Final"
-              value={formatMoney(totalesObra.totalCostoObra, config.moneda)}
+              value={fmtMoney(totalesObra.totalCostoObra)}
               sub={`c/ LLSS + IVA ${config.ivaPct}%`}
               highlight
             />
@@ -1914,192 +2530,7 @@ export default function App() {
         ==================================================================== */}
         {vistaActiva === 0 && (
           <section className="space-y-4">
-            {/* 1) FORMULARIO INDEPENDIENTE: CALCULADORA (+ref / Guardar) */}
-            {calcOpen && calcContext && (
-              <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 space-y-3 shadow-md print:hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 pb-2">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase text-emerald-700">
-                      Calculadora de Metrajes por Referencia
-                    </span>
-                    <h3 className="text-sm font-extrabold text-slate-900">
-                      {calcContext.codigo} — {calcContext.nombre}{' '}
-                      <span className="text-emerald-700">({calcContext.unidad})</span>
-                    </h3>
-                    <p className="text-[11px] text-slate-600">
-                      Rubro destino: <strong>{calcContext.rubroPadre}</strong>
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCalcOpen(false)}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    Cerrar
-                  </button>
-                </div>
-
-                {(() => {
-                  const tipoDim = tipoDimensionUnidad(calcContext.unidad);
-                  const sumaTotal = calcRefs.reduce(
-                    (s, r) => s + calcularMetrajeReferencia(r, calcContext.unidad),
-                    0
-                  );
-
-                  return (
-                    <>
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-12 gap-2 text-[11px] font-bold uppercase text-slate-500 px-1">
-                          <div className="col-span-4">Referencia (ej: Patín P1, Viga V1)</div>
-                          <div className="col-span-1 text-right">Cant.</div>
-                          {tipoDim !== 'U' && <div className="col-span-2 text-right">Largo (m)</div>}
-                          {(tipoDim === 'M2' || tipoDim === 'M3') && (
-                            <div className="col-span-2 text-right">Ancho (m)</div>
-                          )}
-                          {tipoDim === 'M3' && <div className="col-span-1 text-right">Alto (m)</div>}
-                          <div className="col-span-2 text-right">Subtotal ({calcContext.unidad})</div>
-                        </div>
-
-                        {calcRefs.map((fila, idx) => {
-                          const parcial = calcularMetrajeReferencia(fila, calcContext.unidad);
-                          return (
-                            <div key={fila.id} className="grid grid-cols-12 gap-2 items-center text-xs">
-                              <input
-                                value={fila.referencia}
-                                onChange={(e) =>
-                                  setCalcRefs((p) =>
-                                    p.map((r, i) => (i === idx ? { ...r, referencia: e.target.value } : r))
-                                  )
-                                }
-                                placeholder="Ej: Patín C1 / Viga 2"
-                                className="col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
-                              />
-                              <input
-                                type="number"
-                                step="1"
-                                value={fila.veces ?? 1}
-                                onChange={(e) =>
-                                  setCalcRefs((p) =>
-                                    p.map((r, i) =>
-                                      i === idx ? { ...r, veces: Number(e.target.value) || 0 } : r
-                                    )
-                                  )
-                                }
-                                title="Cantidad de elementos iguales"
-                                className="col-span-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
-                              />
-                              {tipoDim !== 'U' && (
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={fila.largo}
-                                  onChange={(e) =>
-                                    setCalcRefs((p) =>
-                                      p.map((r, i) =>
-                                        i === idx ? { ...r, largo: Number(e.target.value) || 0 } : r
-                                      )
-                                    )
-                                  }
-                                  placeholder="Largo"
-                                  className="col-span-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
-                                />
-                              )}
-                              {(tipoDim === 'M2' || tipoDim === 'M3') && (
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={fila.ancho}
-                                  onChange={(e) =>
-                                    setCalcRefs((p) =>
-                                      p.map((r, i) =>
-                                        i === idx ? { ...r, ancho: Number(e.target.value) || 0 } : r
-                                      )
-                                    )
-                                  }
-                                  placeholder="Ancho"
-                                  className="col-span-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
-                                />
-                              )}
-                              {tipoDim === 'M3' && (
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={fila.alto}
-                                  onChange={(e) =>
-                                    setCalcRefs((p) =>
-                                      p.map((r, i) =>
-                                        i === idx ? { ...r, alto: Number(e.target.value) || 0 } : r
-                                      )
-                                    )
-                                  }
-                                  placeholder="Alto"
-                                  className="col-span-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
-                                />
-                              )}
-                              <div className="col-span-2 flex items-center justify-end gap-1.5">
-                                <span className="font-bold text-slate-900 bg-white border rounded-lg px-2.5 py-1.5">
-                                  {parcial.toFixed(2)} {calcContext.unidad}
-                                </span>
-                                {calcRefs.length > 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setCalcRefs((p) => p.filter((_, i) => i !== idx))
-                                    }
-                                    className="text-rose-600 hover:text-rose-800 p-1"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-200 text-xs">
-                        <div className="font-bold text-emerald-950 text-sm">
-                          Cantidad Total Acumulada: {sumaTotal.toFixed(2)} {calcContext.unidad} ·{' '}
-                          <span className="text-emerald-700">
-                            Subtotal: {formatMoney(sumaTotal * (Number(calcContext.precioUnitario) || 0), config.moneda)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCalcRefs((p) => [
-                                ...p,
-                                {
-                                  id: 'ref-' + Date.now(),
-                                  referencia: `Ref ${p.length + 1}`,
-                                  veces: 1,
-                                  largo: 1,
-                                  ancho: 1,
-                                  alto: 0.2
-                                }
-                              ])
-                            }
-                            className="px-3.5 py-1.5 rounded-lg bg-white border border-emerald-600 text-emerald-800 hover:bg-emerald-100 font-bold"
-                          >
-                            +ref
-                          </button>
-                          <button
-                            type="button"
-                            onClick={guardarCalculadoraEnPresupuesto}
-                            className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
-                          >
-                            Guardar
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  );
-                })()}
-              </div>
-            )}
-
-            {/* 2) FORMULARIO INDEPENDIENTE: CARGAR SUB-RUBRO NUEVO */}
+            {/* FORMULARIO DE ALTA DE SUB-RUBRO NUEVO */}
             {nuevoSubOpen && (
               <form
                 onSubmit={guardarNuevoSubrubroEnBaseYObra}
@@ -2253,18 +2684,46 @@ export default function App() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="font-semibold text-slate-600">Costo Unit.</label>
+                      <label className="font-semibold text-slate-600">
+                        Costo Unit. ({simboloMoneda(config.moneda)})
+                      </label>
                       <input
                         type="number"
                         step="0.01"
                         value={insumoRapidoForm.precio}
-                        onChange={(e) => setInsumoRapidoForm((p) => ({ ...p, precio: e.target.value }))}
+                        onChange={(e) =>
+                          setInsumoRapidoForm((p) => ({
+                            ...p,
+                            precio: e.target.value
+                          }))
+                        }
                         className="mt-1 w-full rounded border px-2 py-1.5 text-right"
                       />
                     </div>
                     <button
                       type="button"
-                      onClick={crearInsumoRapidoYAgregarlo}
+                      onClick={() => {
+                        const precioBaseUsd = (Number(insumoRapidoForm.precio) || 0) / (factorMoneda || 1);
+                        if (!insumoRapidoForm.nombre.trim()) return;
+                        const ownerId = currentAccount?.id || 'anon';
+                        const nuevoIns = {
+                          id: 'ins-priv-' + Date.now(),
+                          codigo: `INS-${insumosEfectivos.length + 1}`,
+                          familia: insumoRapidoForm.familia,
+                          nombre: insumoRapidoForm.nombre.trim(),
+                          unidad: insumoRapidoForm.unidad || 'u',
+                          precio: Number(precioBaseUsd.toFixed(4)),
+                          vigenciaDias: 60,
+                          actualizado: HOY_ISO,
+                          scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
+                          ownerId
+                        };
+                        setCustomInsumosExtra((prev) => [...prev, nuevoIns]);
+                        agregarComponenteNuevoSub(nuevoIns);
+                        setInsumoRapidoForm({ nombre: '', familia: 'Materiales', unidad: 'u', precio: 10 });
+                        setCrearInsumoRapidoOpen(false);
+                        mostrarToast('Insumo creado y sumado al sub-rubro');
+                      }}
                       className="sm:col-span-1 py-1.5 rounded bg-amber-600 text-white font-bold"
                     >
                       +
@@ -2283,7 +2742,7 @@ export default function App() {
                         className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300"
                       />
                     </div>
-                    {insumosFiltradosParaComponente[0] && (
+                    {insumosFiltradosParaComponente[0] && busquedaComponenteInsumo.trim().length > 0 && (
                       <button
                         type="button"
                         onClick={() => agregarComponenteNuevoSub(insumosFiltradosParaComponente[0])}
@@ -2333,7 +2792,7 @@ export default function App() {
                               <div className="col-span-5 font-medium text-slate-800 truncate">
                                 {ins?.nombre || 'Insumo'}
                               </div>
-                              <div className="col-span-1 text-center text-slate-500">{ins?.unidad}</div>
+                              <div className="col-span-1 text-center font-semibold text-blue-700">{ins?.unidad}</div>
                               <div className="col-span-2">
                                 <input
                                   type="number"
@@ -2404,11 +2863,11 @@ export default function App() {
               </form>
             )}
 
-            {/* 3) BUSCADOR INTELIGENTE DE SUB-RUBROS */}
+            {/* BUSCADOR INTELIGENTE DE SUB-RUBROS */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm print:hidden">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  Buscador Inteligente de Sub-rubro
+                  Buscador Inteligente de Sub-rubro ({catalogoSubrubros.length} disponibles)
                 </h2>
                 <button
                   type="button"
@@ -2433,7 +2892,7 @@ export default function App() {
                         setSubSeleccionadoId('');
                       }
                     }}
-                    placeholder="Ej: patines, muro cerámico, revoque exterior, porcelanato..."
+                    placeholder="Ej: patines, viga, ticholo, revoque, porcelanato, sanitaria..."
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium"
                   />
                 </div>
@@ -2460,13 +2919,19 @@ export default function App() {
 
                 <div className="md:col-span-2">
                   <label className="text-[10px] font-bold uppercase text-slate-500">
-                    Unitario (c/ Desp. y Ben.)
+                    Unitario ({simboloMoneda(config.moneda)})
                   </label>
                   <input
                     type="number"
                     step="0.01"
-                    value={precioSeleccionado}
-                    onChange={(e) => setPrecioSeleccionado(Number(e.target.value) || 0)}
+                    value={
+                      subSeleccionadoObj
+                        ? Number(((Number(precioSeleccionado) || 0) * factorMoneda).toFixed(2))
+                        : 0
+                    }
+                    onChange={(e) =>
+                      setPrecioSeleccionado((Number(e.target.value) || 0) / (factorMoneda || 1))
+                    }
                     className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-semibold"
                   />
                 </div>
@@ -2474,7 +2939,7 @@ export default function App() {
                 <div className="md:col-span-1">
                   <label className="text-[10px] font-bold uppercase text-slate-500">Subtotal</label>
                   <div className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-right font-extrabold text-slate-900 truncate">
-                    {formatMoney((Number(cantidadSeleccionada) || 0) * (Number(precioSeleccionado) || 0), config.moneda)}
+                    {fmtMoney((Number(cantidadSeleccionada) || 0) * (Number(precioSeleccionado) || 0))}
                   </div>
                 </div>
 
@@ -2484,7 +2949,7 @@ export default function App() {
                     disabled={!subSeleccionadoObj}
                     onClick={() => subSeleccionadoObj && abrirCalculadoraParaCatalogo(subSeleccionadoObj)}
                     className="flex-1 py-2 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold inline-flex items-center justify-center gap-1"
-                    title="Abrir calculadora independiente de metrajes (+ref)"
+                    title="Abrir calculadora en ventana central (+ref)"
                   >
                     <Calculator className="w-3.5 h-3.5" />
                     <span>Calc.</span>
@@ -2535,7 +3000,7 @@ export default function App() {
                           </div>
                           <div className="text-[11px] text-slate-500">
                             Rubro: {item.rubroPadre} · Unidad: <strong>{item.unidad}</strong> · Unitario c/Desp+Ben:{' '}
-                            <strong>{formatMoney(item.unitarioConBeneficio, config.moneda, 2)}</strong>
+                            <strong>{fmtMoney(item.unitarioConBeneficio, 2)}</strong>
                           </div>
                         </button>
                         <div className="flex items-center gap-1.5">
@@ -2562,7 +3027,7 @@ export default function App() {
               )}
             </div>
 
-            {/* 4) LISTADO DE PRESUPUESTO: SOLO APARECEN RUBROS CON SUB-RUBROS CARGADOS */}
+            {/* LISTADO DE PRESUPUESTO */}
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
               <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
                 <div>
@@ -2570,8 +3035,7 @@ export default function App() {
                     Presupuesto de Obra por Rubros y Sub-rubros
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    Solo se muestran los rubros con sub-rubros cargados · Modalidad:{' '}
-                    <strong>{config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'}</strong>
+                    Tocá el ícono de calculadora en cualquier sub-rubro para abrir la ventana central y ver o modificar sus metrajes guardados.
                   </p>
                 </div>
                 {subrubrosObra.length > 0 && (
@@ -2595,7 +3059,7 @@ export default function App() {
                     Aún no hay sub-rubros cargados en esta obra
                   </div>
                   <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                    Usá el <strong>Buscador Inteligente de Sub-rubro</strong> de arriba para filtrar cualquier tarea (por ejemplo: <em>patines, muro, revoque, porcelanato</em>), calcular sus metrajes con <strong>+ref</strong> o cargar un sub-rubro nuevo. Los rubros principales aparecerán automáticamente con la suma de sus sub-rubros.
+                    Usá el <strong>Buscador Inteligente de Sub-rubro</strong> de arriba para filtrar cualquier tarea (por ejemplo: <em>patines, viga, ticholo, revoque, porcelanato</em>) o abrí su calculadora central con <strong>Calcular (+ref)</strong>.
                   </p>
                 </div>
               ) : (
@@ -2606,7 +3070,7 @@ export default function App() {
                         <th className="text-left px-4 py-2.5">Rubro / Sub-rubros Cargados</th>
                         <th className="text-center px-2 py-2.5 w-20">Unidad</th>
                         <th className="text-right px-2 py-2.5 w-28">Cantidad</th>
-                        <th className="text-right px-2 py-2.5 w-32">Precio Unit.</th>
+                        <th className="text-right px-2 py-2.5 w-32">Precio Unit. ({simboloMoneda(config.moneda)})</th>
                         <th className="text-right px-4 py-2.5 w-36">Subtotal</th>
                         <th className="text-center px-2 py-2.5 w-24 print:hidden">Acciones</th>
                       </tr>
@@ -2622,13 +3086,17 @@ export default function App() {
                               </span>
                             </td>
                             <td className="px-4 py-2 text-right font-extrabold text-emerald-300">
-                              {formatMoney(grupo.totalRubro, config.moneda)}
+                              {fmtMoney(grupo.totalRubro)}
                             </td>
                             <td className="print:hidden"></td>
                           </tr>
 
                           {grupo.subrubros.map((sr) => {
-                            const sub = (Number(sr.cantidad) || 0) * (Number(sr.precioUnitario) || 0);
+                            const pUnitUsd = obtenerPrecioUnitarioUsdSubrubro(sr);
+                            const pUnitDisplay = Number((pUnitUsd * factorMoneda).toFixed(2));
+                            const subUsd = (Number(sr.cantidad) || 0) * pUnitUsd;
+                            const tieneRefs = Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0;
+
                             return (
                               <tr key={sr.id} className="hover:bg-slate-50">
                                 <td className="px-4 py-2 pl-7">
@@ -2651,11 +3119,15 @@ export default function App() {
                                       </span>
                                     )}
                                   </div>
-                                  {Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0 && (
-                                    <div className="text-[10px] text-emerald-700 pl-1 mt-0.5">
-                                      Calculado con {sr.referenciasCalc.length} ref.:{' '}
-                                      {sr.referenciasCalc.map((r) => r.referencia).join(', ')}
-                                    </div>
+                                  {tieneRefs && (
+                                    <button
+                                      type="button"
+                                      onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
+                                      className="text-[10px] text-emerald-700 hover:underline pl-1 mt-0.5 text-left"
+                                    >
+                                      {sr.referenciasCalc.length} ref. guardadas:{' '}
+                                      {sr.referenciasCalc.map((r) => r.referencia).join(', ')} (clic para editar)
+                                    </button>
                                   )}
                                 </td>
                                 <td className="px-2 py-2 text-center text-slate-500 font-medium">{sr.unidad}</td>
@@ -2678,26 +3150,33 @@ export default function App() {
                                   <input
                                     type="number"
                                     step="0.01"
-                                    value={sr.precioUnitario}
-                                    onChange={(e) =>
+                                    value={pUnitDisplay}
+                                    onChange={(e) => {
+                                      const nuevoUsd = (Number(e.target.value) || 0) / (factorMoneda || 1);
                                       setSubrubrosObra((prev) =>
                                         prev.map((x) =>
-                                          x.id === sr.id ? { ...x, precioUnitario: Number(e.target.value) || 0 } : x
+                                          x.id === sr.id
+                                            ? { ...x, precioUnitario: nuevoUsd, precioManualUsd: nuevoUsd }
+                                            : x
                                         )
-                                      )
-                                    }
+                                      );
+                                    }}
                                     className="w-full text-right rounded-lg border border-slate-200 px-2 py-1"
                                   />
                                 </td>
                                 <td className="px-4 py-2 text-right font-bold text-slate-900">
-                                  {formatMoney(sub, config.moneda)}
+                                  {fmtMoney(subUsd)}
                                 </td>
                                 <td className="px-2 py-2 text-center whitespace-nowrap print:hidden">
                                   <button
                                     type="button"
                                     onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
-                                    className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg"
-                                    title="Abrir calculadora (+ref)"
+                                    className={`p-1.5 rounded-lg ${
+                                      tieneRefs
+                                        ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                        : 'text-emerald-600 hover:bg-emerald-50'
+                                    }`}
+                                    title="Abrir calculadora en el centro de la pantalla"
                                   >
                                     <Calculator className="w-4 h-4" />
                                   </button>
@@ -2706,7 +3185,7 @@ export default function App() {
                                     onClick={() =>
                                       setSubrubrosObra((prev) => prev.filter((x) => x.id !== sr.id))
                                     }
-                                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg ml-0.5"
                                     title="Quitar sub-rubro"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -2719,24 +3198,24 @@ export default function App() {
                       ))}
                     </tbody>
 
-                    {/* CIERRE ALINEADO CON COLUMNA SUBTOTALES: SUBTOTALES, LLSS, IVA Y TOTAL COSTO OBRA */}
+                    {/* CIERRE ALINEADO CON COLUMNA SUBTOTALES */}
                     <tfoot className="bg-slate-900 text-white text-xs sm:text-sm">
                       <tr className="border-t-2 border-slate-700">
                         <td colSpan={4} className="px-4 py-2.5 text-right font-semibold text-slate-300">
                           SUBTOTALES (Suma de todos los sub-rubros)
                         </td>
                         <td className="px-4 py-2.5 text-right font-bold">
-                          {formatMoney(totalesObra.sumaSubtotales, config.moneda)}
+                          {fmtMoney(totalesObra.sumaSubtotales)}
                         </td>
                         <td className="print:hidden"></td>
                       </tr>
                       <tr className="border-t border-slate-800">
                         <td colSpan={4} className="px-4 py-2 text-right font-semibold text-amber-300">
                           LLSS — Leyes Sociales ({config.llssPct || 0}% sobre Mano de Obra:{' '}
-                          {formatMoney(totalesObra.totalManoObra, config.moneda)})
+                          {fmtMoney(totalesObra.totalManoObra)})
                         </td>
                         <td className="px-4 py-2 text-right font-bold text-amber-300">
-                          {formatMoney(totalesObra.llssMonto, config.moneda)}
+                          {fmtMoney(totalesObra.llssMonto)}
                         </td>
                         <td className="print:hidden"></td>
                       </tr>
@@ -2749,7 +3228,7 @@ export default function App() {
                           )
                         </td>
                         <td className="px-4 py-2 text-right font-bold text-blue-200">
-                          {formatMoney(totalesObra.ivaMonto, config.moneda)}
+                          {fmtMoney(totalesObra.ivaMonto)}
                         </td>
                         <td className="print:hidden"></td>
                       </tr>
@@ -2758,7 +3237,7 @@ export default function App() {
                           TOTAL DE COSTO DE LA OBRA
                         </td>
                         <td className="px-4 py-3 text-right font-extrabold text-sm sm:text-base text-emerald-400">
-                          {formatMoney(totalesObra.totalCostoObra, config.moneda)}
+                          {fmtMoney(totalesObra.totalCostoObra)}
                         </td>
                         <td className="print:hidden"></td>
                       </tr>
@@ -2771,164 +3250,161 @@ export default function App() {
         )}
 
         {/* ====================================================================
-            PESTAÑA "CALCULADORA"
+            PESTAÑA "INSUMOS": SOLO LOS VINCULADOS AL PRESUPUESTO + SELECTOR MONEDA
         ==================================================================== */}
-        {vistaActiva === 1 && (
-          <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-            <div className="flex items-center justify-between">
+        {vistaActiva === 2 && (
+          <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <div className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-3 bg-slate-50">
               <div>
-                <h2 className="text-base font-bold text-slate-800">Planilla de Metrajes por Sub-rubro</h2>
-                <p className="text-xs text-slate-500">
-                  Hacé clic en cualquier sub-rubro para abrir su calculadora con <strong>+ref</strong> en Presupuesto.
+                <h2 className="font-bold text-slate-800 text-sm">
+                  {mostrarTodosInsumos
+                    ? `Catálogo Completo de Materiales y Mano de Obra (${insumosEfectivos.length})`
+                    : `Insumos Vinculados al Presupuesto (${insumosVinculadosInfo.size})`}
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Cambiá la moneda para ver y editar el precio unitario directamente en USD, $ o UI.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setVistaActiva(0)}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
-              >
-                Ir a Presupuesto
-              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <CurrencySwitcherPills
+                  moneda={config.moneda || 'USD'}
+                  onChange={(nuevaMoneda) => setConfig((p) => ({ ...p, moneda: nuevaMoneda }))}
+                />
+                <button
+                  type="button"
+                  onClick={() => setMostrarTodosInsumos((v) => !v)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700"
+                >
+                  {mostrarTodosInsumos ? 'Ver solo vinculados al presupuesto' : 'Ver todos los insumos'}
+                </button>
+              </div>
             </div>
-            {subrubrosObra.length === 0 ? (
-              <p className="text-xs text-slate-500">Todavía no hay sub-rubros cargados en la obra.</p>
+
+            {listaInsumosPantalla.length === 0 ? (
+              <div className="p-10 text-center space-y-2">
+                <div className="text-sm font-bold text-slate-700">
+                  No hay insumos vinculados al presupuesto todavía
+                </div>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Cargá uno o más sub-rubros en la pestaña <strong>Presupuesto</strong> para que aparezcan aquí únicamente los materiales y mano de obra que intervienen en tu obra.
+                </p>
+              </div>
             ) : (
-              <div className="divide-y border rounded-xl">
-                {subrubrosObra.map((sr) => (
-                  <div key={sr.id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div>
-                      <span className="font-bold text-blue-600 mr-2">{sr.codigo}</span>
-                      <span className="font-semibold text-slate-800">{sr.nombre}</span>
-                      <span className="text-slate-400 ml-2">({sr.rubroPadre})</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-bold">
-                        {sr.cantidad} {sr.unidad}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setVistaActiva(0);
-                          abrirCalculadoraParaSubrubroCargado(sr);
-                        }}
-                        className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
-                      >
-                        Editar +ref
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs sm:text-sm">
+                  <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 border-b">
+                    <tr>
+                      <th className="text-left px-4 py-2.5">Insumo Vinculado</th>
+                      <th className="text-left px-3 py-2.5">Familia</th>
+                      <th className="text-center px-3 py-2.5">Unidad</th>
+                      <th className="text-right px-3 py-2.5">Cant. en Obra</th>
+                      <th className="text-right px-4 py-2.5">
+                        Precio Unit. ({simboloMoneda(config.moneda)})
+                      </th>
+                      <th className="text-right px-4 py-2.5">Total en Obra</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {listaInsumosPantalla.map((ins) => {
+                      const vinc = insumosVinculadosInfo.get(ins.id);
+                      const cantObra = vinc ? vinc.cantTotal : 0;
+                      const precioEnMoneda = Number((ins.precioEfectivo * factorMoneda).toFixed(2));
+
+                      return (
+                        <tr key={ins.id} className="hover:bg-slate-50">
+                          <td className="px-4 py-2">
+                            <div className="font-semibold text-slate-800">{ins.nombre}</div>
+                            {vinc && (
+                              <div className="text-[10px] text-slate-400 truncate max-w-md">
+                                Usado en: {Array.from(vinc.subrubros).join(' · ')}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 text-slate-500">{ins.familia}</td>
+                          <td className="px-3 py-2 text-center">
+                            <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-xs">
+                              {ins.unidad}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-right font-medium text-slate-700">
+                            {cantObra > 0 ? `${cantObra.toFixed(2)} ${ins.unidad}` : '—'}
+                          </td>
+                          <td className="px-4 py-2 text-right">
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={precioEnMoneda}
+                              onChange={(e) => {
+                                const valMoneda = Number(e.target.value) || 0;
+                                const valUsd = valMoneda / (factorMoneda || 1);
+                                setCustomInsumoPrices((prev) => ({
+                                  ...prev,
+                                  [ins.id]: Number(valUsd.toFixed(4))
+                                }));
+                              }}
+                              className="w-32 text-right rounded-lg border border-slate-300 px-2.5 py-1 font-semibold focus:border-blue-500"
+                            />
+                          </td>
+                          <td className="px-4 py-2 text-right font-bold text-slate-900">
+                            {cantObra > 0 ? fmtMoney(cantObra * ins.precioEfectivo) : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </section>
         )}
 
         {/* ====================================================================
-            PESTAÑA "INSUMOS"
-        ==================================================================== */}
-        {vistaActiva === 2 && (
-          <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="px-4 py-3 border-b flex items-center justify-between">
-              <h2 className="font-bold text-slate-800 text-sm">Catálogo de Materiales y Mano de Obra</h2>
-              <button
-                type="button"
-                onClick={() => {
-                  const nuevo = {
-                    id: 'ins-extra-' + Date.now(),
-                    codigo: `MAT-${insumosEfectivos.length + 1}`,
-                    familia: 'Materiales',
-                    nombre: 'Nuevo insumo de obra',
-                    unidad: 'u',
-                    precio: 20,
-                    vigenciaDias: 60,
-                    actualizado: HOY_ISO,
-                    scope: 'PRIVATE',
-                    ownerId: currentAccount?.id
-                  };
-                  setCustomInsumosExtra((prev) => [...prev, nuevo]);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Nuevo Insumo</span>
-              </button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs sm:text-sm">
-                <thead className="bg-slate-50 text-[11px] uppercase text-slate-500 border-b">
-                  <tr>
-                    <th className="text-left px-4 py-2.5">Insumo</th>
-                    <th className="text-left px-3 py-2.5">Familia</th>
-                    <th className="text-center px-3 py-2.5">Alcance</th>
-                    <th className="text-center px-3 py-2.5">Unidad</th>
-                    <th className="text-right px-4 py-2.5">Costo ({config.moneda})</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {insumosEfectivos.map((ins) => (
-                    <tr key={ins.id}>
-                      <td className="px-4 py-2 font-medium">{ins.nombre}</td>
-                      <td className="px-3 py-2 text-slate-500">{ins.familia}</td>
-                      <td className="px-3 py-2 text-center">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                            ins.scope === 'PRIVATE' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {ins.scope === 'PRIVATE' ? 'Privado' : 'Global'}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-center">{ins.unidad}</td>
-                      <td className="px-4 py-2 text-right">
-                        <input
-                          type="number"
-                          step="0.1"
-                          value={ins.precioEfectivo}
-                          onChange={(e) =>
-                            setCustomInsumoPrices((prev) => ({
-                              ...prev,
-                              [ins.id]: Number(e.target.value) || 0
-                            }))
-                          }
-                          className="w-28 text-right rounded-lg border border-slate-200 px-2.5 py-1"
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-
-        {/* ====================================================================
-            PESTAÑA "RECETAS"
+            PESTAÑA "RECETAS": LISTADO HORIZONTAL, SELECTOR DE MONEDA,
+            UNIDAD VISIBLE Y CASILLEROS CON FILTRO INTELIGENTE (VACÍO AL + INSUMO)
         ==================================================================== */}
         {vistaActiva === 3 && (
           <section className="space-y-4">
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="relative flex-1 min-w-[260px]">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+              <div className="relative flex-1 min-w-[240px]">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
                   value={filtroRecetasCliente}
                   onChange={(e) => setFiltroRecetasCliente(e.target.value)}
-                  placeholder="Buscar sub-rubro en base de rendimientos..."
+                  placeholder="Buscar sub-rubro en listado horizontal de recetas (ej: patines, ticholo, revoque)..."
                   className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setVistaActiva(0);
-                  setNuevoSubOpen(true);
-                }}
-                className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
-              >
-                + Nuevo Sub-rubro
-              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <CurrencySwitcherPills
+                  moneda={config.moneda || 'USD'}
+                  onChange={(nuevaMoneda) => setConfig((p) => ({ ...p, moneda: nuevaMoneda }))}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVistaActiva(0);
+                    setNuevoSubOpen(true);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                >
+                  + Nuevo Sub-rubro
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {/* LISTADO EN HORIZONTAL */}
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-visible shadow-sm divide-y divide-slate-100">
+              <div className="hidden md:grid grid-cols-12 gap-2 px-4 py-2.5 bg-slate-100 text-[11px] font-bold uppercase text-slate-500 rounded-t-2xl">
+                <div className="col-span-1">Código</div>
+                <div className="col-span-3">Rubro Principal</div>
+                <div className="col-span-4">Sub-rubro / Receta</div>
+                <div className="col-span-1 text-center">Unidad</div>
+                <div className="col-span-1 text-right">Unitario ({simboloMoneda(config.moneda)})</div>
+                <div className="col-span-2 text-right">Acciones</div>
+              </div>
+
               {recetasEfectivas
                 .filter((rec) => {
                   const q = normalizarTexto(filtroRecetasCliente);
@@ -2941,13 +3417,21 @@ export default function App() {
                   const desglose = calcularDesgloseUnitarioReceta(baseRec);
 
                   return (
-                    <div
-                      key={rec.id}
-                      className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-3"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-blue-600">{rec.codigo}</span>
+                    <div key={rec.id} className="px-4 py-3 space-y-3 hover:bg-slate-50/70 transition">
+                      {/* FILA HORIZONTAL */}
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center text-xs">
+                        <div className="md:col-span-1 font-bold text-blue-600">{rec.codigo}</div>
+                        <div className="md:col-span-3 text-slate-500 truncate">{rec.rubroPadre}</div>
+                        <div className="md:col-span-4 font-bold text-slate-800">{baseRec.rubro}</div>
+                        <div className="md:col-span-1 md:text-center">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">
+                            {baseRec.unidad || 'm²'}
+                          </span>
+                        </div>
+                        <div className="md:col-span-1 md:text-right font-extrabold text-slate-900">
+                          {fmtMoney(desglose.unitarioConBeneficio, 2)}
+                        </div>
+                        <div className="md:col-span-2 flex items-center md:justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
@@ -2959,130 +3443,199 @@ export default function App() {
                                 setRecetaClienteDraft({ ...rec, insumos: [...(rec.insumos || [])] });
                               }
                             }}
-                            className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                            className={`px-2.5 py-1.5 rounded-lg border font-semibold ${
+                              estaEditando
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+                            }`}
                           >
-                            {estaEditando ? 'Cerrar' : 'Editar rendimientos'}
+                            {estaEditando ? 'Cerrar' : 'Editar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              abrirCalculadoraParaCatalogo({
+                                recetaId: rec.id,
+                                codigo: rec.codigo,
+                                nombre: baseRec.rubro,
+                                rubroPadre: rec.rubroPadre,
+                                unidad: baseRec.unidad || 'm²',
+                                unitarioConBeneficio: desglose.unitarioConBeneficio,
+                                scope: rec.scope
+                              })
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center gap-1"
+                          >
+                            <Calculator className="w-3.5 h-3.5" />
+                            <span>Cargar</span>
                           </button>
                         </div>
-                        <div className="text-[10px] font-semibold uppercase text-slate-400">{rec.rubroPadre}</div>
-                        <h3 className="font-bold text-slate-800 text-sm">{rec.rubro}</h3>
-                        <p className="text-xs text-slate-500">
-                          Unitario c/Desp+Ben:{' '}
-                          <strong className="text-slate-900">
-                            {formatMoney(desglose.unitarioConBeneficio, config.moneda, 2)}
-                          </strong>{' '}
-                          / {baseRec.unidad}
-                        </p>
-
-                        {estaEditando && (
-                          <div className="border rounded-xl p-2.5 bg-slate-50 space-y-2 text-xs mt-2">
-                            {(recetaClienteDraft.insumos || []).map((linea, idxLinea) => (
-                              <div key={idxLinea} className="grid grid-cols-12 gap-1 items-center">
-                                <select
-                                  value={linea.insumoId}
-                                  onChange={(e) =>
-                                    setRecetaClienteDraft((p) => {
-                                      const next = [...(p.insumos || [])];
-                                      next[idxLinea] = { ...next[idxLinea], insumoId: e.target.value };
-                                      return { ...p, insumos: next };
-                                    })
-                                  }
-                                  className="col-span-7 border rounded px-1.5 py-1 bg-white"
-                                >
-                                  {insumosEfectivos.map((ins) => (
-                                    <option key={ins.id} value={ins.id}>
-                                      {ins.nombre}
-                                    </option>
-                                  ))}
-                                </select>
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={linea.cantidad}
-                                  onChange={(e) =>
-                                    setRecetaClienteDraft((p) => {
-                                      const next = [...(p.insumos || [])];
-                                      next[idxLinea] = { ...next[idxLinea], cantidad: Number(e.target.value) || 0 };
-                                      return { ...p, insumos: next };
-                                    })
-                                  }
-                                  className="col-span-3 border rounded px-1.5 py-1 bg-white text-right"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setRecetaClienteDraft((p) => ({
-                                      ...p,
-                                      insumos: (p.insumos || []).filter((_, i) => i !== idxLinea)
-                                    }))
-                                  }
-                                  className="col-span-2 text-rose-600 text-center"
-                                >
-                                  ×
-                                </button>
-                              </div>
-                            ))}
-                            <div className="flex items-center justify-between pt-1">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setRecetaClienteDraft((p) => ({
-                                    ...p,
-                                    insumos: [
-                                      ...(p.insumos || []),
-                                      { insumoId: insumosEfectivos[0]?.id || 'ins-1', cantidad: 1 }
-                                    ]
-                                  }))
-                                }
-                                className="text-blue-600 font-semibold"
-                              >
-                                + Insumo
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const editada = {
-                                    ...recetaClienteDraft,
-                                    scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
-                                    ownerId: currentAccount?.id
-                                  };
-                                  setCustomRecetasExtra((prev) => {
-                                    const existe = prev.some((x) => x.id === editada.id);
-                                    return existe
-                                      ? prev.map((x) => (x.id === editada.id ? editada : x))
-                                      : [...prev, editada];
-                                  });
-                                  setRecetaClienteEditId(null);
-                                  setRecetaClienteDraft(null);
-                                  mostrarToast('Rendimiento actualizado');
-                                }}
-                                className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold"
-                              >
-                                Guardar
-                              </button>
-                            </div>
-                          </div>
-                        )}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setVistaActiva(0);
-                          abrirCalculadoraParaCatalogo({
-                            recetaId: rec.id,
-                            codigo: rec.codigo,
-                            nombre: rec.rubro,
-                            rubroPadre: rec.rubroPadre,
-                            unidad: rec.unidad,
-                            unitarioConBeneficio: desglose.unitarioConBeneficio,
-                            scope: rec.scope
-                          });
-                        }}
-                        className="w-full py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
-                      >
-                        Calcular y Cargar a Obra
-                      </button>
+                      {/* FORMULARIO DESPLEGADO DE EDICIÓN DE RECETA CON UNIDAD Y FILTRO INTELIGENTE */}
+                      {estaEditando && (
+                        <div className="border-2 border-indigo-200 rounded-xl p-4 bg-indigo-50/40 space-y-3 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-indigo-200 pb-2.5">
+                            <div className="flex flex-wrap items-center gap-3">
+                              <span className="font-bold text-indigo-950">
+                                Composición de rendimientos por cada 1
+                              </span>
+                              <input
+                                type="text"
+                                value={recetaClienteDraft.unidad || 'm²'}
+                                onChange={(e) =>
+                                  setRecetaClienteDraft((p) => ({ ...p, unidad: e.target.value }))
+                                }
+                                className="w-16 rounded-lg border border-indigo-300 bg-white px-2 py-1 text-center font-extrabold text-indigo-800"
+                                title="Unidad del sub-rubro"
+                              />
+                              <span className="text-slate-500">
+                                (Verificá la unidad de cada insumo al cargar la cantidad)
+                              </span>
+                            </div>
+                            <div className="font-bold text-slate-800">
+                              Unitario resultante ({simboloMoneda(config.moneda)}):{' '}
+                              <span className="text-indigo-700">
+                                {fmtMoney(desglose.unitarioConBeneficio, 2)} / {recetaClienteDraft.unidad || 'm²'}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="hidden sm:grid grid-cols-12 gap-2 px-2 text-[11px] font-bold uppercase text-slate-500">
+                            <div className="col-span-6">Insumo / Mano de Obra (Filtro inteligente)</div>
+                            <div className="col-span-2 text-center">Unidad Insumo</div>
+                            <div className="col-span-2 text-right">
+                              Cant. / 1 {recetaClienteDraft.unidad || 'm²'}
+                            </div>
+                            <div className="col-span-2 text-right">Incidencia</div>
+                          </div>
+
+                          <div className="space-y-2">
+                            {(recetaClienteDraft.insumos || []).map((linea, idxLinea) => {
+                              const insSel = insumosEfectivos.find((i) => i.id === linea.insumoId);
+                              const incidenciaUsd =
+                                (Number(linea.cantidad) || 0) * (Number(insSel?.precioEfectivo) || 0);
+
+                              return (
+                                <div
+                                  key={idxLinea}
+                                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white p-2 rounded-lg border border-slate-200"
+                                >
+                                  <div className="sm:col-span-6">
+                                    <SelectorInsumoInteligente
+                                      insumoId={linea.insumoId}
+                                      insumos={insumosEfectivos}
+                                      moneda={config.moneda}
+                                      factorMoneda={factorMoneda}
+                                      onSelect={(nuevoInsumoId) =>
+                                        setRecetaClienteDraft((p) => {
+                                          const next = [...(p.insumos || [])];
+                                          next[idxLinea] = { ...next[idxLinea], insumoId: nuevoInsumoId };
+                                          return { ...p, insumos: next };
+                                        })
+                                      }
+                                    />
+                                  </div>
+
+                                  <div className="sm:col-span-2 text-center">
+                                    <span
+                                      className={`inline-block px-2.5 py-1 rounded-md font-bold text-xs ${
+                                        insSel
+                                          ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                                          : 'bg-slate-100 text-slate-400'
+                                      }`}
+                                    >
+                                      {insSel ? insSel.unidad : 'Elegir insumo'}
+                                    </span>
+                                  </div>
+
+                                  <div className="sm:col-span-2">
+                                    <input
+                                      type="number"
+                                      step="0.001"
+                                      value={linea.cantidad}
+                                      onChange={(e) =>
+                                        setRecetaClienteDraft((p) => {
+                                          const next = [...(p.insumos || [])];
+                                          next[idxLinea] = {
+                                            ...next[idxLinea],
+                                            cantidad: Number(e.target.value) || 0
+                                          };
+                                          return { ...p, insumos: next };
+                                        })
+                                      }
+                                      className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-right font-semibold"
+                                    />
+                                  </div>
+
+                                  <div className="sm:col-span-2 flex items-center justify-end gap-2">
+                                    <span className="font-semibold text-slate-700">
+                                      {insSel ? fmtMoney(incidenciaUsd, 2) : '—'}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setRecetaClienteDraft((p) => ({
+                                          ...p,
+                                          insumos: (p.insumos || []).filter((_, i) => i !== idxLinea)
+                                        }))
+                                      }
+                                      className="p-1 text-rose-600 hover:bg-rose-50 rounded"
+                                      title="Quitar renglón"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRecetaClienteDraft((p) => ({
+                                  ...p,
+                                  // Casillero vacío al agregar + Insumo para escribir y filtrar directo
+                                  insumos: [...(p.insumos || []), { insumoId: '', cantidad: 1 }]
+                                }))
+                              }
+                              className="px-3 py-1.5 rounded-lg bg-white border border-indigo-400 text-indigo-700 hover:bg-indigo-50 font-bold inline-flex items-center gap-1"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>+ Insumo</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const limpios = (recetaClienteDraft.insumos || []).filter((l) =>
+                                  Boolean(l.insumoId)
+                                );
+                                const editada = {
+                                  ...recetaClienteDraft,
+                                  insumos: limpios,
+                                  scope: isAdminSession ? 'GLOBAL' : 'PRIVATE',
+                                  ownerId: currentAccount?.id
+                                };
+                                setCustomRecetasExtra((prev) => {
+                                  const existe = prev.some((x) => x.id === editada.id);
+                                  return existe
+                                    ? prev.map((x) => (x.id === editada.id ? editada : x))
+                                    : [...prev, editada];
+                                });
+                                setRecetaClienteEditId(null);
+                                setRecetaClienteDraft(null);
+                                mostrarToast('Receta y rendimientos actualizados');
+                              }}
+                              className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+                            >
+                              Guardar cambios
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -3221,12 +3774,220 @@ export default function App() {
         )}
       </main>
 
-      {/* MODAL MIS OBRAS */}
+      {/* ====================================================================
+          MODAL CENTRADO EN EL MEDIO DE LA PANTALLA: CALCULADORA (+ref / Guardar)
+          Al guardar se cierra y conserva todas las referencias para reabrirlas
+      ==================================================================== */}
+      {calcOpen && calcContext && (
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-[1px] flex items-center justify-center p-4 print:hidden">
+          <div className="bg-white border-2 border-emerald-500 rounded-2xl max-w-3xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase text-emerald-700">
+                  Calculadora de Metrajes por Referencia
+                </span>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  {calcContext.codigo} — {calcContext.nombre}{' '}
+                  <span className="text-emerald-700">({calcContext.unidad})</span>
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Rubro: <strong>{calcContext.rubroPadre}</strong> · Al guardar se cierra y quedan almacenados estos renglones.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCalcOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {(() => {
+              const tipoDim = tipoDimensionUnidad(calcContext.unidad);
+              const sumaTotal = calcRefs.reduce(
+                (s, r) => s + calcularMetrajeReferencia(r, calcContext.unidad),
+                0
+              );
+
+              return (
+                <>
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-12 gap-2 text-[11px] font-bold uppercase text-slate-500 px-1">
+                      <div className="col-span-4">Referencia (ej: Patín P1, Viga V1)</div>
+                      <div className="col-span-1 text-right">Cant.</div>
+                      {tipoDim !== 'U' && <div className="col-span-2 text-right">Largo (m)</div>}
+                      {(tipoDim === 'M2' || tipoDim === 'M3') && (
+                        <div className="col-span-2 text-right">Ancho (m)</div>
+                      )}
+                      {tipoDim === 'M3' && <div className="col-span-1 text-right">Alto (m)</div>}
+                      <div className="col-span-2 text-right">Parcial ({calcContext.unidad})</div>
+                    </div>
+
+                    {calcRefs.map((fila, idx) => {
+                      const parcial = calcularMetrajeReferencia(fila, calcContext.unidad);
+                      return (
+                        <div key={fila.id} className="grid grid-cols-12 gap-2 items-center text-xs">
+                          <input
+                            value={fila.referencia}
+                            onChange={(e) =>
+                              setCalcRefs((p) =>
+                                p.map((r, i) => (i === idx ? { ...r, referencia: e.target.value } : r))
+                              )
+                            }
+                            placeholder="Ej: Patín C1 / Muro Norte"
+                            className="col-span-4 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white px-2.5 py-1.5"
+                          />
+                          <input
+                            type="number"
+                            step="1"
+                            value={fila.veces ?? 1}
+                            onChange={(e) =>
+                              setCalcRefs((p) =>
+                                p.map((r, i) =>
+                                  i === idx ? { ...r, veces: Number(e.target.value) || 0 } : r
+                                )
+                              )
+                            }
+                            className="col-span-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
+                          />
+                          {tipoDim !== 'U' && (
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={fila.largo}
+                              onChange={(e) =>
+                                setCalcRefs((p) =>
+                                  p.map((r, i) =>
+                                    i === idx ? { ...r, largo: Number(e.target.value) || 0 } : r
+                                  )
+                                )
+                              }
+                              placeholder="Largo"
+                              className="col-span-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
+                            />
+                          )}
+                          {(tipoDim === 'M2' || tipoDim === 'M3') && (
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={fila.ancho}
+                              onChange={(e) =>
+                                setCalcRefs((p) =>
+                                  p.map((r, i) =>
+                                    i === idx ? { ...r, ancho: Number(e.target.value) || 0 } : r
+                                  )
+                                )
+                              }
+                              placeholder="Ancho"
+                              className="col-span-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
+                            />
+                          )}
+                          {tipoDim === 'M3' && (
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={fila.alto}
+                              onChange={(e) =>
+                                setCalcRefs((p) =>
+                                  p.map((r, i) =>
+                                    i === idx ? { ...r, alto: Number(e.target.value) || 0 } : r
+                                  )
+                                )
+                              }
+                              placeholder="Alto"
+                              className="col-span-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right"
+                            />
+                          )}
+                          <div className="col-span-2 flex items-center justify-end gap-1.5">
+                            <span className="font-bold text-slate-900 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                              {parcial.toFixed(2)} {calcContext.unidad}
+                            </span>
+                            {calcRefs.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setCalcRefs((p) => p.filter((_, i) => i !== idx))}
+                                className="text-rose-600 hover:text-rose-800 p-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 text-xs">
+                    <div className="font-bold text-slate-900 text-sm">
+                      Total Acumulado:{' '}
+                      <span className="text-emerald-700">
+                        {sumaTotal.toFixed(2)} {calcContext.unidad}
+                      </span>{' '}
+                      · Subtotal:{' '}
+                      <span className="text-blue-700">
+                        {fmtMoney(sumaTotal * (Number(calcContext.precioUnitario) || 0))}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalcRefs((p) => [
+                            ...p,
+                            {
+                              id: 'ref-' + Date.now(),
+                              referencia: `Ref ${p.length + 1}`,
+                              veces: 1,
+                              largo: 1,
+                              ancho: 1,
+                              alto: 0.2
+                            }
+                          ])
+                        }
+                        className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-500 text-emerald-800 hover:bg-emerald-100 font-bold"
+                      >
+                        +ref
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCalcOpen(false)}
+                        className="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={guardarCalculadoraEnPresupuesto}
+                        className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+                      >
+                        Guardar
+                      </button>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          MODAL "OBRAS EMPRESA (PROFESIONAL)"
+          Abajo muestra: N° Presupuesto, Cliente y Monto
+      ==================================================================== */}
       {modalMisObrasOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">Mis Obras en la Nube</h3>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Obras Empresa ({currentAccount.nombre})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Listado de presupuestos sincronizados con N° de presupuesto, cliente y monto total.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalMisObrasOpen(false)}
@@ -3244,42 +4005,73 @@ export default function App() {
               <span>Nueva Obra en Blanco</span>
             </button>
             <div className="divide-y max-h-80 overflow-y-auto border rounded-xl">
-              {userWorks.map((w) => (
-                <div key={w.id} className="p-3 flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-semibold text-sm">{w.config?.proyecto || 'Obra'}</div>
-                    <div className="text-xs text-slate-500">
-                      #{w.config?.codigo} · {(w.subrubrosObra || []).length} sub-rubros
+              {userWorks.map((w) => {
+                const nroPresupuesto = w.config?.codigo || '—';
+                const clienteNombre = w.config?.comitente || 'Sin cliente asignado';
+                const montoTexto = calcularMontoObraGuardada(w);
+                const esActiva = w.id === activeWorkId;
+
+                return (
+                  <div
+                    key={w.id}
+                    className={`p-3.5 flex flex-wrap items-center justify-between gap-3 ${
+                      esActiva ? 'bg-blue-50/50' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="space-y-0.5">
+                      <div className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                        <span>{w.config?.proyecto || 'Obra'}</span>
+                        {esActiva && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-600 text-white font-semibold">
+                            Activa
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span>
+                          N° Presupuesto: <strong className="text-slate-900">#{nroPresupuesto}</strong>
+                        </span>
+                        <span>•</span>
+                        <span>
+                          Cliente: <strong className="text-slate-900">{clienteNombre}</strong>
+                        </span>
+                        <span>•</span>
+                        <span>
+                          Monto: <strong className="text-emerald-700">{montoTexto}</strong>
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          cargarObraEnMemoria(w);
+                          setModalMisObrasOpen(false);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold"
+                      >
+                        Abrir
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => duplicarObraCloud(w)}
+                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+                        title="Duplicar presupuesto"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => eliminarObraCloud(w.id)}
+                        className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
+                        title="Eliminar presupuesto"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        cargarObraEnMemoria(w);
-                        setModalMisObrasOpen(false);
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold"
-                    >
-                      Abrir
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => duplicarObraCloud(w)}
-                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
-                    >
-                      <Copy className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => eliminarObraCloud(w.id)}
-                      className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -3307,8 +4099,141 @@ export default function App() {
 }
 
 // ============================================================================
-// SUBCOMPONENTES COMPACTOS Y PANELES
+// SUBCOMPONENTES COMPACTOS, SELECTOR DE MONEDAS Y BUSCADOR INTELIGENTE DE INSUMOS
 // ============================================================================
+function CurrencySwitcherPills({ moneda = 'USD', onChange, dark = false }) {
+  const opciones = [
+    { id: 'USD', label: 'USD' },
+    { id: 'URU', label: '$' },
+    { id: 'UI', label: 'UI' },
+    { id: 'ARS', label: '$ ARG' }
+  ];
+  return (
+    <div
+      className={`inline-flex items-center rounded-lg p-0.5 border text-[11px] font-bold ${
+        dark ? 'bg-slate-800 border-slate-700' : 'bg-slate-100 border-slate-200'
+      }`}
+      title="Cambiar moneda activa (convierte precios unitarios y totales)"
+    >
+      {opciones.map((op) => {
+        const activa = moneda === op.id;
+        return (
+          <button
+            key={op.id}
+            type="button"
+            onClick={() => onChange(op.id)}
+            className={`px-2.5 py-1 rounded-md transition ${
+              activa
+                ? 'bg-blue-600 text-white shadow-xs'
+                : dark
+                ? 'text-slate-300 hover:text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {op.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SelectorInsumoInteligente({ insumoId, insumos = [], moneda = 'USD', factorMoneda = 1, onSelect }) {
+  const seleccionado = useMemo(
+    () => insumos.find((i) => i.id === insumoId) || null,
+    [insumos, insumoId]
+  );
+
+  const [texto, setTexto] = useState(seleccionado ? seleccionado.nombre : '');
+  const [abierto, setAbierto] = useState(false);
+
+  useEffect(() => {
+    if (!insumoId) {
+      setTexto('');
+    } else if (seleccionado) {
+      setTexto(seleccionado.nombre);
+    }
+  }, [insumoId, seleccionado]);
+
+  const coincidencias = useMemo(() => {
+    const q = normalizarTexto(texto);
+    if (!q) return insumos.slice(0, 12);
+    return insumos
+      .filter((i) => normalizarTexto(`${i.codigo} ${i.nombre} ${i.familia}`).includes(q))
+      .slice(0, 12);
+  }, [insumos, texto]);
+
+  return (
+    <div className="relative">
+      <div className="relative flex items-center">
+        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+        <input
+          type="text"
+          value={texto}
+          onFocus={() => setAbierto(true)}
+          onBlur={() => setTimeout(() => setAbierto(false), 150)}
+          onChange={(e) => {
+            setTexto(e.target.value);
+            setAbierto(true);
+            if (!e.target.value.trim()) {
+              onSelect('');
+            }
+          }}
+          placeholder="Escribir para filtrar material o mano de obra..."
+          className="w-full pl-8 pr-7 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium focus:border-indigo-500"
+        />
+        {texto && (
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setTexto('');
+              onSelect('');
+              setAbierto(true);
+            }}
+            className="absolute right-2 text-slate-400 hover:text-slate-700"
+            title="Limpiar filtro"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      {abierto && (
+        <div className="absolute left-0 right-0 top-full mt-1 z-40 bg-white border border-slate-300 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y divide-slate-100">
+          {coincidencias.length === 0 ? (
+            <div className="px-3 py-2 text-xs text-slate-400">Sin coincidencias para "{texto}"</div>
+          ) : (
+            coincidencias.map((ins) => (
+              <button
+                key={ins.id}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onSelect(ins.id);
+                  setTexto(ins.nombre);
+                  setAbierto(false);
+                }}
+                className="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs"
+              >
+                <span className="font-medium text-slate-800 truncate">{ins.nombre}</span>
+                <span className="shrink-0 flex items-center gap-1.5">
+                  <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-[10px]">
+                    {ins.unidad}
+                  </span>
+                  <span className="text-slate-500 font-semibold">
+                    {formatMoney((Number(ins.precioEfectivo) || 0) * factorMoneda, moneda, 2)}
+                  </span>
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CompactKpiButton({ label, value, sub, highlight = false }) {
   return (
     <div
