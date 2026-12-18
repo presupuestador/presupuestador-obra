@@ -86,6 +86,12 @@ const INITIAL_CONFIG = {
   codigo: 581,
   proyecto: 'VIVIENDA UNIFAMILIAR — ESTUDIO',
   comitente: 'Cliente Particular',
+  domicilio: '',
+  telefono: '',
+  correo: '',
+  tipoObra: 'CONTRATO',
+  rendimientoMoPct: 100,
+  desperdicioMatPct: 0,
   ubicacion: 'MONTE GRANDE, BUENOS AIRES',
   superficie: 120,
   moneda: 'USD',
@@ -247,7 +253,8 @@ const INITIAL_DETALLE_CALCULADORA = {
   perimetroM: 44,
   alturaMurosM: 2.9,
   aberturasM2: 18,
-  losasM2: 120
+  losasM2: 120,
+  renglonesPorRubro: {}
 };
 
 const INITIAL_GANTT = {
@@ -266,9 +273,9 @@ const INITIAL_SETTINGS = {
 
 const MANUAL_PLACAS = [
   { titulo: '1. Portal de Acceso', texto: 'Ingresá como Profesional (con cuenta o registro) o como Administrador con la clave maestra.' },
-  { titulo: '2. Cómputo y Presupuesto', texto: 'Editá datos de obra, moneda, márgenes, cantidades, precios unitarios y avance. Agregá o duplicá subrubros.' },
+  { titulo: '2. Cómputo y Presupuesto', texto: 'Editá datos de obra, tipo de obra, rendimientos, desperdicios, cantidades, precios unitarios y avance.' },
   { titulo: '3. Sub-rubros e Insumos Privados', texto: 'Si un sub-rubro o insumo no existe, cargalo en tu obra: queda privado para tu cuenta y pasa a aprobación del Administrador.' },
-  { titulo: '4. Insumos y Recetas', texto: 'Actualizá precios base, creá insumos y armá recetas con envío directo al cómputo.' },
+  { titulo: '4. Insumos y Recetas', texto: 'Filtrá recetas, editá sus componentes y guardá. Abrí la calculadora junto al rubro para guardar metrajes por renglón.' },
   { titulo: '5. Cronograma Gantt y Exportación', texto: 'Ajustá semanas de inicio y duración por rubro, exportá CSV o imprimí el informe.' }
 ];
 
@@ -327,7 +334,6 @@ export default function App() {
   const [ganttPlan, setGanttPlan] = useState(INITIAL_GANTT);
   const [subrubrosPorItem, setSubrubrosPorItem] = useState({});
 
-  // Filtro y edición de recetas del cliente
   const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
   const [recetaClienteEditId, setRecetaClienteEditId] = useState(null);
   const [recetaClienteDraft, setRecetaClienteDraft] = useState(null);
@@ -336,6 +342,7 @@ export default function App() {
   const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
   const [rubroDestinoId, setRubroDestinoId] = useState('');
   const [rubroCalcId, setRubroCalcId] = useState(null);
+  const [rubroCalcInlineId, setRubroCalcInlineId] = useState(null);
   const [calcMat, setCalcMat] = useState({
     largoM: 10,
     anchoM: 10,
@@ -345,7 +352,6 @@ export default function App() {
     unidad: 'm²'
   });
 
-  // Creador de sub-rubro nuevo + insumo privado (pasa a aprobación Admin)
   const [modalNuevoSubrubroOpen, setModalNuevoSubrubroOpen] = useState(false);
   const [nuevoSubForm, setNuevoSubForm] = useState({
     rubroPadreCodigo: 'RUB-02',
@@ -619,7 +625,6 @@ export default function App() {
     subrubrosPorItem
   ]);
 
-  // Insumos visibles: GLOBALES del catálogo maestro + PRIVADOS del usuario actual (o aprobados)
   const insumosEfectivos = useMemo(() => {
     const ownerId = currentAccount?.id;
     const globales = (masterCatalog.insumos || []).filter(
@@ -636,7 +641,6 @@ export default function App() {
     }));
   }, [masterCatalog.insumos, customInsumosExtra, customInsumoPrices, currentAccount, isAdminSession]);
 
-  // Recetas visibles: GLOBALES + PRIVADAS del usuario actual
   const recetasEfectivas = useMemo(() => {
     const ownerId = currentAccount?.id;
     const globales = (masterCatalog.recetas || []).filter(
@@ -726,7 +730,6 @@ export default function App() {
 
     setCustomRecetasExtra((prev) => [...prev, nuevaReceta]);
 
-    // Ubicar debajo del rubro padre correspondiente en la obra actual
     let destinoId =
       itemsPresupuesto.find((it) => it.codigo === nuevoSubForm.rubroPadreCodigo)?.id ||
       rubroDestinoId ||
@@ -752,7 +755,7 @@ export default function App() {
       codigo: nuevaReceta.codigo,
       nombre: `${nuevaReceta.rubro} (Privado · Pendiente Admin)`,
       unidad: nuevaReceta.unidad,
-      cantidad: Number(config.superficie) > 0 ? 1 : 1,
+      cantidad: 1,
       precioUnitario: costoUnitarioEstimado || 50,
       recetaId: recetaIdNueva,
       scope: 'PRIVATE'
@@ -814,18 +817,6 @@ export default function App() {
 
     setProposals((prev) => prev.map((p) => (p.id === prop.id ? { ...p, status: 'APROBADO' } : p)));
     mostrarToast('Propuesta aprobada: ahora es de uso global para todos');
-  };
-
-  const rechazarPropuestaAdmin = async (prop) => {
-    if (db) {
-      await setDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
-        { status: 'RECHAZADO', reviewedAt: new Date().toISOString() },
-        { merge: true }
-      );
-    }
-    setProposals((prev) => prev.map((p) => (p.id === prop.id ? { ...p, status: 'RECHAZADO' } : p)));
-    mostrarToast('Propuesta marcada como rechazada', 'warn');
   };
 
   const crearNuevaObraCloud = async (enBlanco = true) => {
@@ -938,15 +929,30 @@ export default function App() {
     mostrarToast('CSV exportado');
   };
 
+  const factorRendimientoMO = useMemo(() => {
+    const pct = Number(config.rendimientoMoPct);
+    if (!Number.isFinite(pct) || pct <= 0) return 1;
+    return 100 / pct;
+  }, [config.rendimientoMoPct]);
+
+  const factorDesperdicioMat = useMemo(() => {
+    const pct = Number(config.desperdicioMatPct) || 0;
+    return 1 + pct / 100;
+  }, [config.desperdicioMatPct]);
+
   const subtotalDirecto = useMemo(
     () =>
       itemsPresupuesto.reduce((acc, it) => {
         const subs = subrubrosPorItem[it.id] || [];
         const base = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
         const totalSub = subs.reduce((s, r) => s + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
-        return acc + base + totalSub;
+        const factorTipo =
+          (config.tipoObra || 'CONTRATO') === 'ADMINISTRACION'
+            ? factorDesperdicioMat
+            : (factorDesperdicioMat + factorRendimientoMO) / 2;
+        return acc + (base + totalSub) * factorTipo;
       }, 0),
-    [itemsPresupuesto, subrubrosPorItem]
+    [itemsPresupuesto, subrubrosPorItem, config.tipoObra, factorDesperdicioMat, factorRendimientoMO]
   );
 
   const catalogoSugerenciasSubrubros = useMemo(() => {
@@ -1073,7 +1079,7 @@ export default function App() {
     }));
   };
 
-  const calcularYEnviarRenglonesAlPresupuesto = (rubroObj) => {
+  const calcularYEnviarRenglonesAlPresupuesto = (rubroObj, cerrarInline = false) => {
     if (!rubroObj) return;
     const actuales = obtenerRenglonesRubro(rubroObj);
     const totalCalculado = actuales.reduce(
@@ -1093,8 +1099,9 @@ export default function App() {
     setItemsPresupuesto((prev) =>
       prev.map((it) => (it.id === rubroObj.id ? { ...it, cantidad: totalRedondeado } : it))
     );
+    if (cerrarInline) setRubroCalcInlineId(null);
     setVistaActiva(0);
-    mostrarToast(`Calculado y enviado al presupuesto: ${totalRedondeado} ${rubroObj.unidad || 'u'}`);
+    mostrarToast(`Calculado y guardado en ${rubroObj.codigo || 'rubro'}: ${totalRedondeado} ${rubroObj.unidad || 'u'}`);
   };
 
   const agregarSubrubroDesdeCalculadora = (sugerenciaSeleccionada = null) => {
@@ -1150,13 +1157,18 @@ export default function App() {
     setFiltroRubro('');
     setBusquedaSubrubro('');
     setRubroCalcId(null);
+    setRubroCalcInlineId(null);
     mostrarToast('Formulario limpiado');
   };
 
   const gastosGenerales = subtotalDirecto * ((Number(config.gastosGeneralesPct) || 0) / 100);
   const beneficio = (subtotalDirecto + gastosGenerales) * ((Number(config.beneficioPct) || 0) / 100);
   const netoConMargen = subtotalDirecto + gastosGenerales + beneficio;
-  const iva = netoConMargen * ((Number(config.ivaPct) || 0) / 100);
+  const ivaBase =
+    (config.tipoObra || 'CONTRATO') === 'ADMINISTRACION'
+      ? subtotalDirecto * factorDesperdicioMat
+      : netoConMargen;
+  const iva = ivaBase * ((Number(config.ivaPct) || 0) / 100);
   const totalFinal = netoConMargen + iva;
 
   const avanceGlobalPct = useMemo(() => {
@@ -1341,69 +1353,121 @@ export default function App() {
 
         {vistaActiva === 0 && (
           <section className="space-y-4">
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-3">
-              <div className="lg:col-span-2">
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Nombre de Obra</label>
-                <input
-                  value={config.proyecto}
-                  onChange={(e) => setConfig({ ...config, proyecto: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
+            <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-300">
+                  Datos de Obra e Indicadores Globales (aplican a todos los rubros)
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  Rend. MO: {config.rendimientoMoPct}% (x{factorRendimientoMO.toFixed(2)}) · Desp. Mat: +{config.desperdicioMatPct || 0}% · Tipo: {config.tipoObra || 'CONTRATO'}
+                </span>
               </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Comitente</label>
-                <input
-                  value={config.comitente || ''}
-                  onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Cliente</label>
+                  <input
+                    value={config.comitente || ''}
+                    onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
+                    placeholder="Nombre del cliente"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Domicilio</label>
+                  <input
+                    value={config.domicilio || ''}
+                    onChange={(e) => setConfig({ ...config, domicilio: e.target.value })}
+                    placeholder="Dirección de obra"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Tel</label>
+                  <input
+                    value={config.telefono || ''}
+                    onChange={(e) => setConfig({ ...config, telefono: e.target.value })}
+                    placeholder="Teléfono"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Correo</label>
+                  <input
+                    value={config.correo || ''}
+                    onChange={(e) => setConfig({ ...config, correo: e.target.value })}
+                    placeholder="correo@cliente.com"
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Superficie (m²)</label>
-                <input
-                  type="number"
-                  value={config.superficie}
-                  onChange={(e) => setConfig({ ...config, superficie: Number(e.target.value) || 0 })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Moneda</label>
-                <select
-                  value={config.moneda || 'USD'}
-                  onChange={(e) => setConfig({ ...config, moneda: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white"
-                >
-                  <option value="USD">USD</option>
-                  <option value="ARS">ARS</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">GG (%)</label>
-                <input
-                  type="number"
-                  value={config.gastosGeneralesPct}
-                  onChange={(e) => setConfig({ ...config, gastosGeneralesPct: Number(e.target.value) || 0 })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Beneficio (%)</label>
-                <input
-                  type="number"
-                  value={config.beneficioPct}
-                  onChange={(e) => setConfig({ ...config, beneficioPct: Number(e.target.value) || 0 })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">IVA (%)</label>
-                <input
-                  type="number"
-                  value={config.ivaPct}
-                  onChange={(e) => setConfig({ ...config, ivaPct: Number(e.target.value) || 0 })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Superficie (m²)</label>
+                  <input
+                    type="number"
+                    value={config.superficie}
+                    onChange={(e) => setConfig({ ...config, superficie: Number(e.target.value) || 0 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Tipo de Obra</label>
+                  <select
+                    value={config.tipoObra || 'CONTRATO'}
+                    onChange={(e) => setConfig({ ...config, tipoObra: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
+                  >
+                    <option value="ADMINISTRACION">Administración</option>
+                    <option value="CONTRATO">Contrato</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">IVA (%)</label>
+                  <input
+                    type="number"
+                    value={config.ivaPct}
+                    onChange={(e) => setConfig({ ...config, ivaPct: Number(e.target.value) || 0 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Beneficio (%)</label>
+                  <input
+                    type="number"
+                    value={config.beneficioPct}
+                    onChange={(e) => setConfig({ ...config, beneficioPct: Number(e.target.value) || 0 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Rendimiento MO %</label>
+                  <input
+                    type="number"
+                    value={config.rendimientoMoPct ?? 100}
+                    onChange={(e) => setConfig({ ...config, rendimientoMoPct: Number(e.target.value) || 100 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Desperdicio Mat. %</label>
+                  <input
+                    type="number"
+                    value={config.desperdicioMatPct ?? 0}
+                    onChange={(e) => setConfig({ ...config, desperdicioMatPct: Number(e.target.value) || 0 })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Moneda</label>
+                  <select
+                    value={config.moneda || 'USD'}
+                    onChange={(e) => setConfig({ ...config, moneda: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
+                  >
+                    <option value="USD">USD</option>
+                    <option value="ARS">ARS</option>
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -1559,11 +1623,14 @@ export default function App() {
                                   type="button"
                                   onClick={() => {
                                     setRubroDestinoId(item.id);
-                                    setRubroCalcId(item.id);
-                                    setVistaActiva(1);
+                                    setRubroCalcInlineId((prev) => (prev === item.id ? null : item.id));
                                   }}
-                                  className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg"
-                                  title="Calculadora de materiales del rubro"
+                                  className={`p-1.5 rounded-lg ${
+                                    rubroCalcInlineId === item.id
+                                      ? 'text-emerald-700 bg-emerald-50'
+                                      : 'text-slate-400 hover:text-emerald-600'
+                                  }`}
+                                  title="Calculadora de metrajes del rubro"
                                 >
                                   <Calculator className="w-4 h-4" />
                                 </button>
@@ -1593,6 +1660,140 @@ export default function App() {
                                 </button>
                               </td>
                             </tr>
+                            {rubroCalcInlineId === item.id && (
+                              <tr className="bg-emerald-50/50 border-b border-emerald-200">
+                                <td colSpan={7} className="px-4 py-3 space-y-2.5">
+                                  <div className="flex items-center justify-between text-xs">
+                                    <span className="font-bold text-emerald-900">
+                                      Calculadora de metrajes — {item.codigo} {item.rubro} (Unidad: {item.unidad || 'm²'})
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setRubroCalcInlineId(null)}
+                                      className="text-slate-500 hover:text-slate-800 font-semibold"
+                                    >
+                                      Ocultar
+                                    </button>
+                                  </div>
+                                  {(() => {
+                                    const u = item.unidad || 'm²';
+                                    const uNorm = normalizarTexto(u);
+                                    const esM3 = uNorm.includes('m3') || uNorm.includes('m³');
+                                    const esM2 = uNorm.includes('m2') || uNorm.includes('m²');
+                                    const renglones = obtenerRenglonesRubro(item);
+                                    const sumaR = renglones.reduce(
+                                      (acc, r) => acc + calcularCantidadRenglon(r, u),
+                                      0
+                                    );
+
+                                    return (
+                                      <div className="space-y-2">
+                                        {renglones.map((rng) => {
+                                          const cantR = calcularCantidadRenglon(rng, u);
+                                          return (
+                                            <div key={rng.id} className="grid grid-cols-12 gap-2 items-center text-xs">
+                                              <input
+                                                value={rng.referencia || ''}
+                                                onChange={(e) =>
+                                                  actualizarRenglonCalculadoraRubro(item.id, rng.id, 'referencia', e.target.value)
+                                                }
+                                                placeholder="Referencia"
+                                                className="col-span-3 rounded border bg-white px-2 py-1.5"
+                                              />
+                                              <input
+                                                value={u}
+                                                readOnly
+                                                className="col-span-1 rounded border bg-slate-100 text-center py-1.5 font-semibold text-slate-600"
+                                              />
+                                              {(esM3 || esM2) && (
+                                                <input
+                                                  type="number"
+                                                  step="0.01"
+                                                  value={rng.ancho ?? 0}
+                                                  onChange={(e) =>
+                                                    actualizarRenglonCalculadoraRubro(
+                                                      item.id,
+                                                      rng.id,
+                                                      'ancho',
+                                                      Number(e.target.value) || 0
+                                                    )
+                                                  }
+                                                  placeholder="Ancho"
+                                                  className="col-span-2 rounded border bg-white px-2 py-1.5 text-right"
+                                                />
+                                              )}
+                                              <input
+                                                type="number"
+                                                step="0.01"
+                                                value={rng.largo ?? 0}
+                                                onChange={(e) =>
+                                                  actualizarRenglonCalculadoraRubro(
+                                                    item.id,
+                                                    rng.id,
+                                                    'largo',
+                                                    Number(e.target.value) || 0
+                                                  )
+                                                }
+                                                placeholder="Largo"
+                                                className="col-span-2 rounded border bg-white px-2 py-1.5 text-right"
+                                              />
+                                              {esM3 && (
+                                                <input
+                                                  type="number"
+                                                  step="0.01"
+                                                  value={rng.alto ?? 0}
+                                                  onChange={(e) =>
+                                                    actualizarRenglonCalculadoraRubro(
+                                                      item.id,
+                                                      rng.id,
+                                                      'alto',
+                                                      Number(e.target.value) || 0
+                                                    )
+                                                  }
+                                                  placeholder="Alto"
+                                                  className="col-span-1 rounded border bg-white px-2 py-1.5 text-right"
+                                                />
+                                              )}
+                                              <div className="col-span-2 rounded border bg-white px-2 py-1.5 text-right font-bold text-slate-900">
+                                                {cantR.toFixed(2)} {u}
+                                              </div>
+                                              <button
+                                                type="button"
+                                                onClick={() => eliminarRenglonCalculadoraRubro(item.id, rng.id)}
+                                                className="col-span-1 text-rose-600 hover:text-rose-800 justify-self-center"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            </div>
+                                          );
+                                        })}
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                                          <span className="font-semibold text-slate-700">
+                                            Total renglones: <strong>{sumaR.toFixed(2)} {u}</strong>
+                                          </span>
+                                          <div className="flex items-center gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => agregarRenglonCalculadoraRubro(item)}
+                                              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-semibold"
+                                            >
+                                              + Agregar
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => calcularYEnviarRenglonesAlPresupuesto(item, true)}
+                                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                                            >
+                                              Calcular
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })()}
+                                </td>
+                              </tr>
+                            )}
                             <tr className="bg-white">
                               <td colSpan={7} className="px-6 py-2.5">
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 mb-1.5">
@@ -1760,14 +1961,6 @@ export default function App() {
                             <span className="font-medium text-slate-800 truncate">
                               <strong className="text-blue-600 mr-1.5">{sug.codigo}</strong>
                               {sug.nombre}
-                              {sug.scope === 'PRIVATE' && (
-                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">
-                                  Privado
-                                </span>
-                              )}
-                              {sug.rendimientoHs > 0 && (
-                                <span className="text-[10px] text-slate-400 ml-1.5">({sug.rendimientoHs} hs/{sug.unidad})</span>
-                              )}
                             </span>
                             <span className="text-slate-500 ml-2 shrink-0">
                               {formatMoney(sug.precioUnitario, config.moneda)}/{sug.unidad}
@@ -1859,7 +2052,7 @@ export default function App() {
                         Calculadora por Rubro — {rubroObjetivo ? `${rubroObjetivo.codigo || ''} ${rubroObjetivo.rubro}` : 'Sin rubro'}
                       </h2>
                       <p className="text-xs text-slate-500">
-                        Unidad automática: <strong className="text-blue-600">{unidadObjetivo}</strong> · Los renglones quedan guardados en la obra para editarlos cuando quieras.
+                        Unidad automática: <strong className="text-blue-600">{unidadObjetivo}</strong> · Los renglones quedan guardados en la obra.
                       </p>
                     </div>
                     {itemsPresupuesto.length > 0 && (
@@ -1912,7 +2105,6 @@ export default function App() {
                                           e.target.value
                                         )
                                       }
-                                      placeholder="Ej: Platea sector A"
                                       className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
                                     />
                                   </td>
@@ -1975,7 +2167,6 @@ export default function App() {
                                       type="button"
                                       onClick={() => eliminarRenglonCalculadoraRubro(rubroObjetivo.id, rng.id)}
                                       className="p-1 text-rose-500 hover:text-rose-700"
-                                      title="Eliminar renglón"
                                     >
                                       <Trash2 className="w-4 h-4" />
                                     </button>
@@ -2167,7 +2358,6 @@ export default function App() {
                                   setRecetaClienteDraft((p) => ({ ...p, unidad: e.target.value }))
                                 }
                                 className="border rounded px-2 py-1 bg-white"
-                                placeholder="Unidad"
                               />
                               <input
                                 type="number"
@@ -2180,7 +2370,6 @@ export default function App() {
                                   }))
                                 }
                                 className="border rounded px-2 py-1 bg-white"
-                                placeholder="Rend. hs/u"
                               />
                             </div>
 
@@ -2323,23 +2512,6 @@ export default function App() {
                                 avancePct: 0
                               }
                             ]);
-                            setDetalleCalculadora((prev) => ({
-                              ...prev,
-                              renglonesPorRubro: {
-                                ...(prev.renglonesPorRubro || {}),
-                                [nuevoId]: [
-                                  {
-                                    id: 'rng-' + Date.now(),
-                                    referencia: rec.rubro,
-                                    ancho: 1,
-                                    largo: cantidadInicial,
-                                    alto: 1,
-                                    multiplicador: 1,
-                                    unidad: baseRec.unidad || 'm²'
-                                  }
-                                ]
-                              }
-                            }));
                             setVistaActiva(0);
                             mostrarToast('Receta agregada al presupuesto');
                           }}
@@ -2351,6 +2523,70 @@ export default function App() {
                     </div>
                   );
                 })}
+            </div>
+          </section>
+        )}
+
+        {vistaActiva === 4 && (
+          <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <h2 className="text-lg font-bold text-slate-800">Cronograma Gantt de Obra (12 Semanas)</h2>
+            <div className="space-y-3">
+              {itemsPresupuesto.map((item) => {
+                const plan = ganttPlan[item.id] || { inicio: 1, duracion: 3 };
+                return (
+                  <div key={item.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center border-b pb-3">
+                    <div className="md:col-span-4 text-sm font-medium text-slate-800">{item.rubro}</div>
+                    <div className="md:col-span-2 flex items-center gap-2 text-xs">
+                      <label>Inicio</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        value={plan.inicio}
+                        onChange={(e) =>
+                          setGanttPlan((prev) => ({
+                            ...prev,
+                            [item.id]: { ...plan, inicio: Math.min(12, Math.max(1, Number(e.target.value) || 1)) }
+                          }))
+                        }
+                        className="w-16 rounded border px-2 py-1"
+                      />
+                    </div>
+                    <div className="md:col-span-2 flex items-center gap-2 text-xs">
+                      <label>Sem.</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        value={plan.duracion}
+                        onChange={(e) =>
+                          setGanttPlan((prev) => ({
+                            ...prev,
+                            [item.id]: { ...plan, duracion: Math.min(12, Math.max(1, Number(e.target.value) || 1)) }
+                          }))
+                        }
+                        className="w-16 rounded border px-2 py-1"
+                      />
+                    </div>
+                    <div className="md:col-span-4 grid grid-cols-12 gap-1">
+                      {Array.from({ length: 12 }).map((_, idx) => {
+                        const sem = idx + 1;
+                        const activa = sem >= plan.inicio && sem < plan.inicio + plan.duracion;
+                        return (
+                          <div
+                            key={sem}
+                            className={`h-6 rounded text-[10px] flex items-center justify-center font-semibold ${
+                              activa ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'
+                            }`}
+                          >
+                            {sem}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
@@ -2423,7 +2659,6 @@ export default function App() {
         )}
       </main>
 
-      {/* MODAL: SUB-RUBRO NUEVO + INSUMO PRIVADO (PASA A APROBACIÓN ADMIN) */}
       {modalNuevoSubrubroOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <form
@@ -2626,14 +2861,12 @@ export default function App() {
                     <button
                       onClick={() => duplicarObraCloud(w)}
                       className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
-                      title="Duplicar"
                     >
                       <Copy className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => eliminarObraCloud(w.id)}
                       className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
-                      title="Eliminar"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -2736,9 +2969,7 @@ function AuthPortalMinimalista({
             { ...cuentaAdmin, lastLoginAt: new Date().toISOString() },
             { merge: true }
           );
-        } catch (fsErr) {
-          console.warn('Login admin en modo local por Firestore:', fsErr);
-        }
+        } catch {}
         onRegisterLocalUser?.(cuentaAdmin);
         onLoginSuccess(cuentaAdmin, true);
         return;
@@ -2766,9 +2997,7 @@ function AuthPortalMinimalista({
             doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
             nuevaCuenta
           );
-        } catch (fsErr) {
-          console.warn('Registro guardado en respaldo local:', fsErr);
-        }
+        } catch {}
         onRegisterLocalUser?.(nuevaCuenta);
         onLoginSuccess(nuevaCuenta, false);
       } else {
@@ -2938,6 +3167,91 @@ function PanelAdministradorView({
 
   const [excelRefName, setExcelRefName] = useState(systemSettings?.excelSourceName || 'presu_obra_limpio.xlsm');
   const [textoPegadoExcel, setTextoPegadoExcel] = useState('');
+  const [csvResumen, setCsvResumen] = useState('');
+
+  const parsearLineasCsv = (texto) => {
+    const lineas = String(texto || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lineas.length) return [];
+    const sep = lineas[0].includes(';') ? ';' : lineas[0].includes('\t') ? '\t' : ',';
+    return lineas.map((fila) =>
+      fila.split(sep).map((c) => c.replace(/^"|"$/g, '').trim())
+    );
+  };
+
+  const importarArchivosListadosCsv = async (e) => {
+    const archivos = Array.from(e.target.files || []);
+    if (!archivos.length) return;
+
+    const insumosMerge = [...insumosEdit];
+    const recetasMerge = [...recetasEdit];
+    let matCount = 0;
+    let recCount = 0;
+
+    for (const file of archivos) {
+      const texto = await file.text();
+      const filas = parsearLineasCsv(texto);
+      if (!filas.length) continue;
+
+      const nombreLower = file.name.toLowerCase();
+      const esMateriales = nombreLower.includes('material');
+      const esRendimientos =
+        nombreLower.includes('rendim') || nombreLower.includes('recet') || nombreLower.includes('rubro');
+
+      filas.forEach((cols, idx) => {
+        const c0 = (cols[0] || '').toUpperCase();
+        if (idx === 0 && (c0 === 'TIPO' || c0 === 'CODIGO' || c0 === 'COD')) return;
+
+        if (esMateriales || c0 === 'INSUMO' || c0 === 'MAT' || c0 === 'MO') {
+          const offset = c0 === 'INSUMO' || c0 === 'MAT' || c0 === 'MO' ? 1 : 0;
+          const codigo = cols[offset] || `MAT-${insumosMerge.length + 1}`;
+          const nombre = cols[offset + 1] || '';
+          const unidad = cols[offset + 2] || 'u';
+          const precioRaw = cols[offset + 3] ?? '0';
+          const precio = Number(String(precioRaw).replace(/[^0-9,.-]/g, '').replace(',', '.')) || 0;
+          if (!nombre) return;
+          insumosMerge.push({
+            id: `ins-csv-${Date.now()}-${matCount}`,
+            codigo,
+            familia: c0 === 'MO' ? 'Mano de Obra' : 'Materiales',
+            nombre,
+            unidad,
+            precio,
+            vigenciaDias: 60,
+            actualizado: HOY_ISO,
+            scope: 'GLOBAL'
+          });
+          matCount += 1;
+        } else if (esRendimientos || c0 === 'RECETA' || c0 === 'RUBRO' || c0 === 'SUBRUBRO') {
+          const offset = c0 === 'RECETA' || c0 === 'RUBRO' || c0 === 'SUBRUBRO' ? 1 : 0;
+          const codigo = cols[offset] || `RUB-${recetasMerge.length + 1}`;
+          const rubro = cols[offset + 1] || '';
+          const unidad = cols[offset + 2] || 'm²';
+          const rendRaw = cols[offset + 3] ?? '0';
+          const rendimientoHs = Number(String(rendRaw).replace(/[^0-9,.-]/g, '').replace(',', '.')) || 0;
+          if (!rubro) return;
+          recetasMerge.push({
+            id: `rec-csv-${Date.now()}-${recCount}`,
+            codigo,
+            rubro,
+            unidad,
+            rendimientoHs,
+            scope: 'GLOBAL',
+            insumos: []
+          });
+          recCount += 1;
+        }
+      });
+    }
+
+    setInsumosEdit(insumosMerge);
+    setRecetasEdit(recetasMerge);
+    await onSaveMasterCatalog({ insumos: insumosMerge, recetas: recetasMerge });
+    setCsvResumen(`Importados ${matCount} materiales y ${recCount} rendimientos/rubros a la nube.`);
+    e.target.value = '';
+  };
 
   const importarTextoPegadoPresuObra = async () => {
     const lineas = textoPegadoExcel
@@ -3011,38 +3325,6 @@ function PanelAdministradorView({
 
   const recetaActiva = recetasEdit.find((r) => r.id === recetaSeleccionadaId) || null;
 
-  const actualizarLineaReceta = (recetaId, idxLinea, campo, valor) => {
-    setRecetasEdit((prev) =>
-      prev.map((r) => {
-        if (r.id !== recetaId) return r;
-        const lineas = [...(r.insumos || [])];
-        lineas[idxLinea] = { ...lineas[idxLinea], [campo]: valor };
-        return { ...r, insumos: lineas };
-      })
-    );
-  };
-
-  const agregarLineaReceta = (recetaId) => {
-    const primerInsumo = insumosEdit[0]?.id || 'ins-1';
-    setRecetasEdit((prev) =>
-      prev.map((r) =>
-        r.id === recetaId
-          ? { ...r, insumos: [...(r.insumos || []), { insumoId: primerInsumo, cantidad: 1 }] }
-          : r
-      )
-    );
-  };
-
-  const quitarLineaReceta = (recetaId, idxLinea) => {
-    setRecetasEdit((prev) =>
-      prev.map((r) =>
-        r.id === recetaId
-          ? { ...r, insumos: (r.insumos || []).filter((_, i) => i !== idxLinea) }
-          : r
-      )
-    );
-  };
-
   return (
     <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3074,7 +3356,6 @@ function PanelAdministradorView({
         </div>
       </div>
 
-      {/* 1. BUSCADOR INTELIGENTE DE RENDIMIENTOS + 2. BUSCADOR INTELIGENTE DE MATERIALES */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="border rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -3137,7 +3418,15 @@ function PanelAdministradorView({
                 </span>
                 <button
                   type="button"
-                  onClick={() => agregarLineaReceta(recetaActiva.id)}
+                  onClick={() =>
+                    setRecetasEdit((prev) =>
+                      prev.map((r) =>
+                        r.id === recetaActiva.id
+                          ? { ...r, insumos: [...(r.insumos || []), { insumoId: insumosEdit[0]?.id || 'ins-1', cantidad: 1 }] }
+                          : r
+                      )
+                    )
+                  }
                   className="text-blue-600 font-semibold"
                 >
                   + Agregar elemento
@@ -3152,7 +3441,6 @@ function PanelAdministradorView({
                     )
                   }
                   className="border rounded px-2 py-1 bg-white"
-                  placeholder="Nombre del rubro"
                 />
                 <input
                   type="number"
@@ -3166,14 +3454,22 @@ function PanelAdministradorView({
                     )
                   }
                   className="border rounded px-2 py-1 bg-white"
-                  placeholder="Rendimiento hs/u"
                 />
               </div>
               {(recetaActiva.insumos || []).map((linea, idxLinea) => (
                 <div key={idxLinea} className="grid grid-cols-12 gap-1.5 items-center">
                   <select
                     value={linea.insumoId}
-                    onChange={(e) => actualizarLineaReceta(recetaActiva.id, idxLinea, 'insumoId', e.target.value)}
+                    onChange={(e) =>
+                      setRecetasEdit((prev) =>
+                        prev.map((r) => {
+                          if (r.id !== recetaActiva.id) return r;
+                          const next = [...(r.insumos || [])];
+                          next[idxLinea] = { ...next[idxLinea], insumoId: e.target.value };
+                          return { ...r, insumos: next };
+                        })
+                      )
+                    }
                     className="col-span-7 border rounded px-2 py-1 bg-white"
                   >
                     {insumosEdit.map((ins) => (
@@ -3187,13 +3483,28 @@ function PanelAdministradorView({
                     step="0.01"
                     value={linea.cantidad}
                     onChange={(e) =>
-                      actualizarLineaReceta(recetaActiva.id, idxLinea, 'cantidad', Number(e.target.value) || 0)
+                      setRecetasEdit((prev) =>
+                        prev.map((r) => {
+                          if (r.id !== recetaActiva.id) return r;
+                          const next = [...(r.insumos || [])];
+                          next[idxLinea] = { ...next[idxLinea], cantidad: Number(e.target.value) || 0 };
+                          return { ...r, insumos: next };
+                        })
+                      )
                     }
                     className="col-span-3 border rounded px-2 py-1 bg-white text-right"
                   />
                   <button
                     type="button"
-                    onClick={() => quitarLineaReceta(recetaActiva.id, idxLinea)}
+                    onClick={() =>
+                      setRecetasEdit((prev) =>
+                        prev.map((r) =>
+                          r.id === recetaActiva.id
+                            ? { ...r, insumos: (r.insumos || []).filter((_, i) => i !== idxLinea) }
+                            : r
+                        )
+                      )
+                    }
                     className="col-span-2 text-rose-600 text-center"
                   >
                     Quitar
@@ -3248,7 +3559,6 @@ function PanelAdministradorView({
                     setInsumosEdit((p) => p.map((x) => (x.id === ins.id ? { ...x, nombre: e.target.value } : x)))
                   }
                   className="col-span-6 border rounded px-2 py-1"
-                  placeholder="Nombre"
                 />
                 <input
                   value={ins.unidad || 'u'}
@@ -3256,7 +3566,6 @@ function PanelAdministradorView({
                     setInsumosEdit((p) => p.map((x) => (x.id === ins.id ? { ...x, unidad: e.target.value } : x)))
                   }
                   className="col-span-2 border rounded px-2 py-1 text-center"
-                  placeholder="Unid."
                 />
                 <input
                   type="number"
@@ -3268,7 +3577,6 @@ function PanelAdministradorView({
                     )
                   }
                   className="col-span-2 border rounded px-2 py-1 text-right"
-                  placeholder="Costo"
                 />
                 <button
                   type="button"
@@ -3283,16 +3591,24 @@ function PanelAdministradorView({
         </div>
       </div>
 
-      {/* INGRESO DIRECTO DESDE EXCEL */}
       <div className="border border-slate-200 bg-slate-50 rounded-xl p-4 space-y-2.5 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold text-slate-800">Ingreso directo desde Excel ({excelRefName})</span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer">
+              Subir CSV Materiales / Rendimientos
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                multiple
+                onChange={importarArchivosListadosCsv}
+                className="hidden"
+              />
+            </label>
             <input
               value={excelRefName}
               onChange={(e) => setExcelRefName(e.target.value)}
               className="border rounded-lg px-2.5 py-1 bg-white w-56"
-              placeholder="presu_obra_limpio.xlsm"
             />
             <button
               type="button"
@@ -3303,6 +3619,11 @@ function PanelAdministradorView({
             </button>
           </div>
         </div>
+        {csvResumen && (
+          <div className="text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5 font-medium">
+            {csvResumen}
+          </div>
+        )}
         <textarea
           rows={3}
           value={textoPegadoExcel}
@@ -3312,13 +3633,10 @@ function PanelAdministradorView({
         />
       </div>
 
-      {/* PLANILLAS / CAMBIOS PROPUESTOS POR CLIENTES: VALIDAR / MANTENER / ELIMINAR */}
       <div className="border border-amber-200 bg-amber-50/40 rounded-xl p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="font-bold text-sm text-slate-900">
-            Cambios o Agregados Propuestos por Clientes ({proposals.filter((p) => p.status === 'PENDIENTE').length} pendientes)
-          </h3>
-        </div>
+        <h3 className="font-bold text-sm text-slate-900">
+          Cambios o Agregados Propuestos por Clientes ({proposals.filter((p) => p.status === 'PENDIENTE').length} pendientes)
+        </h3>
         {proposals.length === 0 ? (
           <p className="text-xs text-slate-500">No hay propuestas cargadas por clientes todavía.</p>
         ) : (
@@ -3335,14 +3653,8 @@ function PanelAdministradorView({
                       (Cliente: {prop.ownerNombre || prop.ownerEmail})
                     </span>
                   </div>
-                  {prop.insumoPrivado && (
-                    <div className="text-indigo-700">
-                      + Insumo nuevo: <strong>{prop.insumoPrivado.nombre}</strong> ({prop.insumoPrivado.unidad} · US$ {prop.insumoPrivado.precio})
-                    </div>
-                  )}
                   <div className="text-[11px] text-slate-400">
-                    Rendimiento: {prop.receta?.rendimientoHs || 0} hs/{prop.receta?.unidad || 'm²'} · Estado:{' '}
-                    <strong>{prop.status}</strong>
+                    Estado: <strong>{prop.status}</strong>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -3374,7 +3686,6 @@ function PanelAdministradorView({
         )}
       </div>
 
-      {/* LISTADO DE CLIENTES CON SUS DATOS */}
       <div className="space-y-3">
         <div className="flex items-center gap-2 text-xs text-slate-600">
           <Users className="w-4 h-4 text-slate-400" />
