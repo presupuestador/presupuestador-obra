@@ -413,7 +413,6 @@ const s = String(raw || '').trim();
 if (!s) return 0;
 const soloNum = s.replace(/[^0-9,.-]/g, '');
 if (!soloNum) return 0;
-// Manejo tanto 1.234,56 como 1234.56
 if (soloNum.includes(',') && soloNum.includes('.')) {
 if (soloNum.lastIndexOf(',') > soloNum.lastIndexOf('.')) {
 return Number(soloNum.replace(/./g, '').replace(',', '.')) || 0;
@@ -454,8 +453,6 @@ const [customInsumoPrices, setCustomInsumoPrices] = useState({});
 const [customInsumosExtra, setCustomInsumosExtra] = useState([]);
 const [customRecetasExtra, setCustomRecetasExtra] = useState([]);
 const [recetaOverrides, setRecetaOverrides] = useState({});
-// Lista plana de sub-rubros cargados en la obra activa:
-// { id, codigo, nombre, rubroPadre, unidad, cantidad, precioUnitario, recetaId, referenciasCalc, scope }
 const [subrubrosObra, setSubrubrosObra] = useState([]);
 const [ganttPlan, setGanttPlan] = useState({});
 
@@ -468,7 +465,6 @@ const [precioSeleccionado, setPrecioSeleccionado] = useState(0);
 // Formulario independiente 1: Calculadora arriba del presupuestador
 const [calcOpen, setCalcOpen] = useState(false);
 const [calcContext, setCalcContext] = useState(null);
-// calcContext: { mode: 'NEW' | 'EDIT', subrubroObraId?, recetaId?, codigo, nombre, rubroPadre, unidad, precioUnitario }
 const [calcRefs, setCalcRefs] = useState([
 { id: 'ref-1', referencia: 'Elemento 1', veces: 1, largo: 1, ancho: 1, alto: 1 }
 ]);
@@ -482,8 +478,8 @@ nombre: '',
 rubroPadre: '03. Mampostería y Cerramientos',
 unidad: 'm²',
 cantidadRubro: 10,
-modoCarga: 'UNIDAD', // 'UNIDAD' (por m2/u) | 'TOTAL' (por total del rubro)
-componentes: [] // { id, insumoId, cantPorUnidad, cantTotal }
+modoCarga: 'UNIDAD', // 'UNIDAD' | 'TOTAL'
+componentes: []
 });
 const [busquedaComponenteInsumo, setBusquedaComponenteInsumo] = useState('');
 const [crearInsumoRapidoOpen, setCrearInsumoRapidoOpen] = useState(false);
@@ -494,7 +490,7 @@ unidad: 'u',
 precio: 10
 });
 
-// Pestaña Recetas & Modales secundarios
+// Pestaña Recetas y Modales
 const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
 const [recetaClienteEditId, setRecetaClienteEditId] = useState(null);
 const [recetaClienteDraft, setRecetaClienteDraft] = useState(null);
@@ -517,7 +513,6 @@ const safeId = String(currentAccount.id).replace(/[^a-zA-Z0-9_-]/g, '_');
 return works_${safeId};
 }, [currentAccount]);
 
-// Migración suave si una obra vieja tenía subrubrosPorItem
 const extraerSubrubrosDeObraGuardada = (obra) => {
 if (Array.isArray(obra?.subrubrosObra)) {
 return obra.subrubrosObra;
@@ -861,7 +856,6 @@ const factorLLSS = useMemo(() => {
 return (Number(config.llssPct) || 0) / 100;
 }, [config.llssPct]);
 
-// Calcula desglose unitario de cualquier receta (Materiales c/desperdicio, MO c/rendimiento, y Unitario c/beneficio)
 const calcularDesgloseUnitarioReceta = useMemo(() => {
 const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
 const precioHoraOficial = Number(insMap.get('ins-6')?.precioEfectivo) || 14;
@@ -893,7 +887,6 @@ return (rec) => {
     });
   }
 
-  // Si una receta importada por CSV solo trajo rendimientoHs o precio base sin lista detallada
   if (moBase === 0 && horas > 0) {
     moBase = horas * precioHoraOficial;
   }
@@ -929,7 +922,6 @@ return (rec) => {
 
 }, [insumosEfectivos, recetaOverrides, factorDesperdicioMat, factorRendimientoMO, factorBeneficio]);
 
-// Catálogo para el buscador inteligente de sub-rubros
 const catalogoSubrubros = useMemo(() => {
 return recetasEfectivas.map((rec) => {
 const desglose = calcularDesgloseUnitarioReceta(rec);
@@ -958,7 +950,6 @@ const subSeleccionadoObj = useMemo(
 [catalogoSubrubros, subSeleccionadoId]
 );
 
-// Al seleccionar un sub-rubro en el buscador, cargar su precio unitario por defecto (c/ desperdicio y beneficio)
 const seleccionarSubrubroDelBuscador = (itemCat) => {
 setSubSeleccionadoId(itemCat.recetaId);
 setBusquedaSubrubro(itemCat.nombre);
@@ -996,11 +987,10 @@ return Array.from(mapa.entries())
 
 }, [subrubrosObra]);
 
-// Cálculos maestros: Materiales, Mano de Obra, Costo Directo, Beneficio, Subtotales, LLSS, IVA y Total Final
 const totalesObra = useMemo(() => {
 const recMap = new Map(recetasEfectivas.map((r) => [r.id, r]));
 
-let sumaSubtotales = 0; // Suma de (cantidad * precioUnitario) de todos los sub-rubros
+let sumaSubtotales = 0;
 let totalMateriales = 0;
 let totalManoObra = 0;
 let totalHorasMO = 0;
@@ -1015,7 +1005,6 @@ subrubrosObra.forEach((sr) => {
   const desglose = calcularDesgloseUnitarioReceta(rec);
   totalHorasMO += desglose.horasUnit * cant;
 
-  // Proporción real entre Materiales, MO y Beneficio respetando si el usuario editó el unitario manualmente
   const unitSugerido = desglose.unitarioConBeneficio || 1;
   const escalaEdicion = desglose.unitarioConBeneficio > 0 ? pUnit / unitSugerido : 1;
 
@@ -1031,7 +1020,7 @@ subrubrosObra.forEach((sr) => {
 
 const costoDirecto = totalMateriales + totalManoObra;
 const beneficio = Math.max(0, sumaSubtotales - costoDirecto);
-const neto = sumaSubtotales; // Costo Directo + Beneficio = Suma de Subtotales
+const neto = sumaSubtotales;
 const llssMonto = totalManoObra * factorLLSS;
 
 const esAdministracion = (config.tipoObra || 'CONTRATO') === 'ADMINISTRACION';
@@ -1193,7 +1182,6 @@ setCalcContext(null);
 
 };
 
-// Lógica del formulario independiente de Nuevo Sub-rubro (conversión bidireccional por unidad vs total del rubro)
 const agregarComponenteNuevoSub = (insumoObj) => {
 if (!insumoObj) return;
 const cantRubro = Math.max(0.0001, Number(nuevoSubForm.cantidadRubro) || 1);
@@ -1307,7 +1295,6 @@ const ownerNombre = currentAccount?.nombre || 'Profesional';
 const rubroPadreElegido =
   (filtroRubroPadreInput || nuevoSubForm.rubroPadre || '03. Mampostería y Cerramientos').trim();
 
-// Calcular horas MO según los componentes cargados en hs
 const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
 let horasPorUnidad = 0;
 const insumosReceta = nuevoSubForm.componentes.map((c) => {
@@ -1405,7 +1392,6 @@ mostrarToast(
 
 };
 
-// Aprobación Admin
 const aprobarPropuestaAdmin = async (prop) => {
 const nextInsumos = [...(masterCatalog.insumos || [])];
 const listaPrivados = prop.insumosPrivados || (prop.insumoPrivado ? [prop.insumoPrivado] : []);
@@ -1441,7 +1427,6 @@ mostrarToast('Sub-rubro aprobado: disponible para todos los clientes');
 
 };
 
-// Gestión de obras en la nube
 const crearNuevaObraCloud = async () => {
 if (!fbUser || !currentAccount || !coleccionObrasCuenta) return;
 const nuevoCodigo = Math.max(580, ...userWorks.map((w) => Number(w.config?.codigo) || 580)) + 1;
@@ -1657,7 +1642,9 @@ return (
 {syncState === 'guardando' && }
 {syncState === 'sincronizado' && }
 {syncState === 'error' && }
+
 {syncState === 'guardando' ? 'Guardando...' : syncState === 'error' ? 'Error sync' : 'Sincronizado'}
+
 
 
 
@@ -1665,20 +1652,23 @@ return (
 
       <div className="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           onClick={() => setModalMisObrasOpen(true)}
           className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
         >
           <FolderOpen className="w-4 h-4 text-blue-400" />
-          Mis Obras ({userWorks.length})
+          <span>Mis Obras ({userWorks.length})</span>
         </button>
         <button
+          type="button"
           onClick={exportarCSV}
           className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
         >
           <Download className="w-4 h-4 text-amber-400" />
-          CSV
+          <span>CSV</span>
         </button>
         <button
+          type="button"
           onClick={() => {
             setPlacaManualIdx(0);
             setModalManualOpen(true);
@@ -1686,16 +1676,18 @@ return (
           className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
         >
           <BookOpen className="w-4 h-4 text-emerald-400" />
-          Guía
+          <span>Guía</span>
         </button>
         <button
+          type="button"
           onClick={() => window.print()}
           className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
         >
           <Printer className="w-4 h-4" />
-          Imprimir
+          <span>Imprimir</span>
         </button>
         <button
+          type="button"
           onClick={() => {
             setCurrentAccount(null);
             setIsAdminSession(false);
@@ -1703,7 +1695,7 @@ return (
           className="px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-xs font-medium inline-flex items-center gap-1.5"
         >
           <LogOut className="w-4 h-4" />
-          Salir
+          <span>Salir</span>
         </button>
       </div>
     </div>
@@ -1715,6 +1707,7 @@ return (
         return (
           <button
             key={item.id}
+            type="button"
             onClick={() => setVistaActiva(item.id)}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition ${
               active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
@@ -1741,7 +1734,7 @@ return (
                 Datos de Obra e Indicadores Globales (Aplican a todos los rubros y sub-rubros)
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Nota Moneda UI: la cotización de la Unidad Indexada (UI) se integrará automáticamente desde la web del BROU (aún no habilitada).
+                Nota Moneda UI: la cotización de la Unidad Indexada (UI) se descargará actualizada desde la página del BROU (aún no habilitada).
               </p>
             </div>
             <button
@@ -1942,7 +1935,7 @@ return (
     ==================================================================== */}
     {vistaActiva === 0 && (
       <section className="space-y-4">
-        {/* 1) FORMULARIO INDEPENDIENTE: CALCULADORA (+ref / Guardar) ARRIBA DEL PRESUPUESTADOR */}
+        {/* 1) FORMULARIO INDEPENDIENTE: CALCULADORA (+ref / Guardar) */}
         {calcOpen && calcContext && (
           <div className="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 space-y-3 shadow-md print:hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 pb-2">
@@ -1979,7 +1972,7 @@ return (
                   <div className="space-y-2">
                     <div className="grid grid-cols-12 gap-2 text-[11px] font-bold uppercase text-slate-500 px-1">
                       <div className="col-span-4">Referencia (ej: Patín P1, Viga V1)</div>
-                      <div className="col-span-1 text-right">Cant./Veces</div>
+                      <div className="col-span-1 text-right">Cant.</div>
                       {tipoDim !== 'U' && <div className="col-span-2 text-right">Largo (m)</div>}
                       {(tipoDim === 'M2' || tipoDim === 'M3') && (
                         <div className="col-span-2 text-right">Ancho (m)</div>
@@ -2117,7 +2110,7 @@ return (
                         onClick={guardarCalculadoraEnPresupuesto}
                         className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
                       >
-                        Guardar en {calcContext.rubroPadre}
+                        Guardar
                       </button>
                     </div>
                   </div>
@@ -2127,7 +2120,7 @@ return (
           </div>
         )}
 
-        {/* 2) FORMULARIO INDEPENDIENTE: CARGAR SUB-RUBRO NUEVO ARRIBA DEL PRESUPUESTADOR */}
+        {/* 2) FORMULARIO INDEPENDIENTE: CARGAR SUB-RUBRO NUEVO */}
         {nuevoSubOpen && (
           <form
             onSubmit={guardarNuevoSubrubroEnBaseYObra}
@@ -2139,7 +2132,7 @@ return (
                   Formulario Independiente — Alta de Sub-rubro y Rendimientos
                 </span>
                 <h3 className="text-sm font-extrabold text-slate-900">
-                  Cargar Nuevo Sub-rubro (queda en tu base y se envía a validación del Administrador)
+                  Cargar Nuevo Sub-rubro (queda en tu listado base y pasa a validación Admin)
                 </h3>
               </div>
               <button
@@ -2164,7 +2157,7 @@ return (
               </div>
 
               <div className="sm:col-span-4">
-                <label className="font-bold text-slate-700">Aplica al Rubro (filtro inteligente)</label>
+                <label className="font-bold text-slate-700">Aplica al Rubro (casillero inteligente)</label>
                 <input
                   list="lista-rubros-existentes"
                   value={filtroRubroPadreInput}
@@ -2209,10 +2202,9 @@ return (
               </div>
             </div>
 
-            {/* Selector de modo de carga: por unidad (m²) o por total del rubro */}
             <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-indigo-200 p-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-bold text-slate-700">Modo de carga de rendimientos:</span>
+                <span className="font-bold text-slate-700">Cargar rendimientos por:</span>
                 <button
                   type="button"
                   onClick={() => setNuevoSubForm((p) => ({ ...p, modoCarga: 'UNIDAD' }))}
@@ -2301,7 +2293,6 @@ return (
               </div>
             )}
 
-            {/* Buscador + para agregar renglones de Mano de Obra y Materiales */}
             <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative flex-1 min-w-[240px]">
@@ -2309,7 +2300,7 @@ return (
                   <input
                     value={busquedaComponenteInsumo}
                     onChange={(e) => setBusquedaComponenteInsumo(e.target.value)}
-                    placeholder="Buscar Mano de Obra o Material para sumar con + (ej: oficial, cemento, hierro)..."
+                    placeholder="Buscar Mano de Obra o Material para agregar con + (ej: oficial, cemento, hierro)..."
                     className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300"
                   />
                 </div>
@@ -2319,7 +2310,8 @@ return (
                     onClick={() => agregarComponenteNuevoSub(insumosFiltradosParaComponente[0])}
                     className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold inline-flex items-center gap-1"
                   >
-                    <Plus className="w-3.5 h-3.5" />+ Agregar "{insumosFiltradosParaComponente[0].nombre}"
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Agregar "{insumosFiltradosParaComponente[0].nombre}"</span>
                   </button>
                 )}
               </div>
@@ -2341,7 +2333,6 @@ return (
                 </div>
               )}
 
-              {/* Tabla de renglones con ambos casilleros: por unidad (m²) y por total del rubro */}
               {nuevoSubForm.componentes.length > 0 && (
                 <div className="border rounded-xl overflow-hidden">
                   <div className="grid grid-cols-12 gap-2 bg-slate-100 px-3 py-2 font-bold text-slate-600 text-[11px] uppercase">
@@ -2434,7 +2425,7 @@ return (
           </form>
         )}
 
-        {/* 3) BUSCADOR INTELIGENTE DE SUB-RUBROS (UNIDAD, CANTIDAD, PRECIO UNIT. C/DESP+BEN, SUBTOTAL) */}
+        {/* 3) BUSCADOR INTELIGENTE DE SUB-RUBROS */}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
@@ -2446,7 +2437,7 @@ return (
               className="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold inline-flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
-              Cargar sub-rubro nuevo
+              <span>Cargar sub-rubro nuevo</span>
             </button>
           </div>
 
@@ -2517,7 +2508,7 @@ return (
                 title="Abrir calculadora independiente de metrajes (+ref)"
               >
                 <Calculator className="w-3.5 h-3.5" />
-                Calc.
+                <span>Calc.</span>
               </button>
               <button
                 type="button"
@@ -2530,13 +2521,12 @@ return (
             </div>
           </div>
 
-          {/* Lista desplegable del filtro inteligente o cartel si no existe */}
           {busquedaSubrubro.trim().length > 0 && !subSeleccionadoObj && (
             <div className="border border-slate-200 rounded-xl bg-slate-50 p-2 space-y-1.5 max-h-64 overflow-y-auto">
               {sugerenciasSubrubrosFiltradas.length === 0 ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs">
                   <span className="text-amber-950 font-medium">
-                    El sub-rubro <strong>"{busquedaSubrubro}"</strong> no existe en el buscador. ¿Desea cargar un sub-rubro nuevo?
+                    El sub-rubro <strong>"{busquedaSubrubro}"</strong> no existe en el buscador. ¿Desea cargar rubro nuevo?
                   </span>
                   <button
                     type="button"
@@ -2562,7 +2552,7 @@ return (
                     >
                       <div className="font-bold text-slate-800">
                         <span className="text-blue-600 mr-1.5">{item.codigo}</span>
-                        {item.nombre}
+                        <span>{item.nombre}</span>
                       </div>
                       <div className="text-[11px] text-slate-500">
                         Rubro: {item.rubroPadre} · Unidad: <strong>{item.unidad}</strong> · Unitario c/Desp+Ben:{' '}
@@ -2583,7 +2573,7 @@ return (
                         className="px-2.5 py-1 rounded-md bg-emerald-600 text-white font-semibold inline-flex items-center gap-1"
                       >
                         <Calculator className="w-3 h-3" />
-                        Calcular (+ref)
+                        <span>Calcular (+ref)</span>
                       </button>
                     </div>
                   </div>
@@ -2615,7 +2605,7 @@ return (
                 className="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-white text-xs font-semibold text-slate-600 inline-flex items-center gap-1 print:hidden"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Vaciar presupuesto
+                <span>Vaciar presupuesto</span>
               </button>
             )}
           </div>
@@ -2645,10 +2635,9 @@ return (
                 <tbody className="divide-y divide-slate-100">
                   {rubrosActivosConSubrubros.map((grupo) => (
                     <React.Fragment key={grupo.rubroNombre}>
-                      {/* Encabezado del Rubro Principal con la suma total de sus sub-rubros */}
                       <tr className="bg-slate-800 text-white">
                         <td colSpan={4} className="px-4 py-2 font-bold text-xs sm:text-sm tracking-tight">
-                          {grupo.rubroNombre}
+                          <span>{grupo.rubroNombre}</span>
                           <span className="ml-2 text-[11px] font-normal text-slate-300">
                             ({grupo.subrubros.length} {grupo.subrubros.length === 1 ? 'sub-rubro' : 'sub-rubros'})
                           </span>
@@ -2659,7 +2648,6 @@ return (
                         <td className="print:hidden"></td>
                       </tr>
 
-                      {/* Sub-rubros del Rubro */}
                       {grupo.subrubros.map((sr) => {
                         const sub = (Number(sr.cantidad) || 0) * (Number(sr.precioUnitario) || 0);
                         return (
@@ -2752,7 +2740,7 @@ return (
                   ))}
                 </tbody>
 
-                {/* CIERRE ALINEADO CON COLUMNA SUBTOTALES: SUBTOTALES, LLSS, IVA Y TOTAL COSTO DE LA OBRA */}
+                {/* CIERRE ALINEADO CON COLUMNA SUBTOTALES: SUBTOTALES, LLSS, IVA Y TOTAL COSTO OBRA */}
                 <tfoot className="bg-slate-900 text-white text-xs sm:text-sm">
                   <tr className="border-t-2 border-slate-700">
                     <td colSpan={4} className="px-4 py-2.5 text-right font-semibold text-slate-300">
@@ -2804,7 +2792,7 @@ return (
     )}
 
     {/* ====================================================================
-        PESTAÑA "CALCULADORA" (RESUMEN DE METRAJES CARGADOS)
+        PESTAÑA "CALCULADORA"
     ==================================================================== */}
     {vistaActiva === 1 && (
       <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
@@ -2883,7 +2871,7 @@ return (
             className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
           >
             <Plus className="w-4 h-4" />
-            Nuevo Insumo
+            <span>Nuevo Insumo</span>
           </button>
         </div>
         <div className="overflow-x-auto">
@@ -2935,7 +2923,7 @@ return (
     )}
 
     {/* ====================================================================
-        PESTAÑA "RECETAS" (LISTADO DE RENDIMIENTOS / SUB-RUBROS)
+        PESTAÑA "RECETAS"
     ==================================================================== */}
     {vistaActiva === 3 && (
       <section className="space-y-4">
@@ -3124,7 +3112,7 @@ return (
     )}
 
     {/* ====================================================================
-        PESTAÑA "CRONOGRAMA GANTT" (SOBRE RUBROS ACTIVOS DE LA OBRA)
+        PESTAÑA "CRONOGRAMA GANTT"
     ==================================================================== */}
     {vistaActiva === 4 && (
       <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
@@ -3260,16 +3248,21 @@ return (
       <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-bold">Mis Obras en la Nube</h3>
-          <button onClick={() => setModalMisObrasOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100">
+          <button
+            type="button"
+            onClick={() => setModalMisObrasOpen(false)}
+            className="p-1.5 rounded-lg hover:bg-slate-100"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
         <button
+          type="button"
           onClick={crearNuevaObraCloud}
           className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1.5"
         >
           <Plus className="w-4 h-4" />
-          Nueva Obra en Blanco
+          <span>Nueva Obra en Blanco</span>
         </button>
         <div className="divide-y max-h-80 overflow-y-auto border rounded-xl">
           {userWorks.map((w) => (
@@ -3282,6 +3275,7 @@ return (
               </div>
               <div className="flex items-center gap-1.5">
                 <button
+                  type="button"
                   onClick={() => {
                     cargarObraEnMemoria(w);
                     setModalMisObrasOpen(false);
@@ -3291,12 +3285,14 @@ return (
                   Abrir
                 </button>
                 <button
+                  type="button"
                   onClick={() => duplicarObraCloud(w)}
                   className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
                 >
                   <Copy className="w-4 h-4" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => eliminarObraCloud(w.id)}
                   className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
                 >
@@ -3519,7 +3515,7 @@ Ver guía
         }`}
       >
         <UserCheck className="w-4 h-4" />
-        Profesional
+        <span>Profesional</span>
       </button>
       <button
         type="button"
@@ -3532,7 +3528,7 @@ Ver guía
         }`}
       >
         <Lock className="w-4 h-4" />
-        Administrador
+        <span>Administrador</span>
       </button>
     </div>
 
@@ -3648,7 +3644,6 @@ const sep = lineas[0].includes(';') ? ';' : lineas[0].includes('\t') ? '\t' : ',
 return lineas.map((fila) => fila.split(sep).map((c) => c.replace(/^"|"$/g, '').trim()));
 };
 
-// Parser corregido: diferencia Rubro Principal de Sub-rubro, detecta unidades reales y rendimientos numéricos
 const importarArchivosListadosCsv = async (e) => {
 const archivos = Array.from(e.target.files || []);
 if (!archivos.length) return;
@@ -3725,8 +3720,6 @@ for (const file of archivos) {
       });
       matCount += 1;
     } else {
-      // Mapeo inteligente para Sub-rubros / Rendimientos
-      // Evita tomar estados como "OFICIAL" / "A PARA VALIDAR" como código o "EQUIPAMIENTO INTERIOR" como unidad
       const estadosIgnorar = new Set(['oficial', 'a para validar', 'para validar', 'pendiente', 'borrador']);
 
       let rubroPadre = idxRubroPadre >= 0 ? limpias[idxRubroPadre] : '';
@@ -3742,7 +3735,6 @@ for (const file of archivos) {
 
       let subrubroNombre = idxSubrubro >= 0 ? limpias[idxSubrubro] : '';
       if (!subrubroNombre) {
-        // Buscar el texto descriptivo más específico que NO sea estado, ni unidad, ni el rubro padre numerado
         const candidatosTexto = limpias.filter(
           (c) =>
             c.length > 3 &&
@@ -3876,7 +3868,6 @@ Clientes registrados: {registeredUsers.length} · Sub-rubros globales: {recetasE
     </div>
   </div>
 
-  {/* Propuestas de sub-rubros creados por clientes */}
   {proposals.filter((p) => p.status === 'PENDIENTE').length > 0 && (
     <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2">
       <h3 className="text-xs font-extrabold uppercase text-amber-900">
@@ -3918,7 +3909,6 @@ Clientes registrados: {registeredUsers.length} · Sub-rubros globales: {recetasE
     </div>
   )}
 
-  {/* Importador CSV */}
   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
     <div>
       <div className="font-bold text-slate-800">Importar CSV de Sub-rubros / Rendimientos y Materiales</div>
@@ -3928,12 +3918,11 @@ Clientes registrados: {registeredUsers.length} · Sub-rubros globales: {recetasE
       {csvResumen && <div className="text-emerald-700 font-semibold mt-1">{csvResumen}</div>}
     </div>
     <label className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
-      Subir archivos .CSV
+      <span>Subir archivos .CSV</span>
       <input type="file" accept=".csv,.txt" multiple onChange={importarArchivosListadosCsv} className="hidden" />
     </label>
   </div>
 
-  {/* Dos columnas: Buscador de Sub-rubros y Buscador de Materiales */}
   <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
     <div className="border rounded-2xl p-4 space-y-3">
       <div className="flex items-center justify-between">
@@ -3975,7 +3964,7 @@ Clientes registrados: {registeredUsers.length} · Sub-rubros globales: {recetasE
               </div>
               <div className="font-bold text-slate-800 truncate">
                 <span className="text-blue-600 mr-1.5">{r.codigo}</span>
-                {r.rubro}
+                <span>{r.rubro}</span>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -4056,3 +4045,7 @@ Clientes registrados: {registeredUsers.length} · Sub-rubros globales: {recetasE
     </div>
   </div>
 </section>
+
+
+);
+}
