@@ -1096,6 +1096,21 @@ export default function App() {
     setVistaActiva(0);
     mostrarToast(`Calculado y enviado al presupuesto: ${totalRedondeado} ${rubroObj.unidad || 'u'}`);
   };
+
+  const agregarSubrubroDesdeCalculadora = (sugerenciaSeleccionada = null) => {
+    let destinoId = rubroDestinoId || itemsPresupuesto[0]?.id;
+
+    if (!destinoId) {
+      const nuevoPadreId = 'it-padre-' + Date.now();
+      const padreInicial = {
+        id: nuevoPadreId,
+        codigo: 'RUB-01',
+        rubro: 'Rubro Principal (Suma de subrubros)',
+        unidad: 'gl',
+        cantidad: 0,
+        precioUnitario: 0,
+        avancePct: 0
+      };
       setItemsPresupuesto([padreInicial]);
       destinoId = nuevoPadreId;
       setRubroDestinoId(nuevoPadreId);
