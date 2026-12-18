@@ -1,152 +1,1662 @@
-import React, { useState } from 'react';
-import { Calculator, FileText, Layers, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  signInAnonymously,
+  signInWithCustomToken,
+  onAuthStateChanged
+} from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  deleteDoc,
+  collection,
+  onSnapshot
+} from 'firebase/firestore';
+import {
+  Calculator,
+  Building2,
+  Package,
+  Layers,
+  CalendarRange,
+  ShieldCheck,
+  Plus,
+  Trash2,
+  Copy,
+  FolderOpen,
+  Cloud,
+  CheckCircle2,
+  AlertTriangle,
+  LogOut,
+  FileText,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Lock,
+  UserCheck,
+  Search,
+  Printer,
+  SlidersHorizontal,
+  Download,
+  RotateCcw,
+  Users
+} from 'lucide-react';
+
+// ============================================================================
+// INICIALIZACIÓN SEGURA DE FIREBASE (FUERA DEL COMPONENTE)
+// ============================================================================
+const PROJECT_FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyBjk0olec2A2NE9mnUyHVzD2FzWDtG_GgQ',
+  authDomain: 'presupuestador-de-obra.firebaseapp.com',
+  projectId: 'presupuestador-de-obra',
+  storageBucket: 'presupuestador-de-obra.firebasestorage.app',
+  messagingSenderId: '1004023158662',
+  appId: '1:1004023158662:web:ba9094eeb8213b5f9ebe07'
+};
+
+let firebaseApp = null;
+let auth = null;
+let db = null;
+
+try {
+  const firebaseConfig =
+    typeof __firebase_config !== 'undefined' && __firebase_config
+      ? JSON.parse(__firebase_config)
+      : PROJECT_FIREBASE_CONFIG;
+  if (firebaseConfig && firebaseConfig.apiKey) {
+    firebaseApp = initializeApp(firebaseConfig);
+    auth = getAuth(firebaseApp);
+    db = getFirestore(firebaseApp);
+  }
+} catch (err) {
+  console.warn('Firebase en respaldo local:', err);
+}
+
+const appId =
+  typeof __app_id !== 'undefined' && __app_id ? __app_id : 'presupuestador-de-obra';
+
+const HOY_ISO = new Date().toISOString().slice(0, 10);
+
+// ============================================================================
+// DATOS INICIALES DEL SISTEMA
+// ============================================================================
+const INITIAL_CONFIG = {
+  codigo: 581,
+  proyecto: 'VIVIENDA UNIFAMILIAR — ESTUDIO',
+  comitente: 'Cliente Particular',
+  ubicacion: 'BUENOS AIRES, ARGENTINA',
+  superficie: 120,
+  moneda: 'USD',
+  tipoCambio: 1150,
+  ivaPct: 21,
+  gastosGeneralesPct: 12,
+  beneficioPct: 15,
+  vigenciaDias: 60
+};
+
+const INITIAL_INSUMOS = [
+  { id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 50kg', unidad: 'bolsa', precio: 11.5, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-2', codigo: 'MAT-02', familia: 'Hormigones', nombre: 'Hormigón Elaborado H21', unidad: 'm³', precio: 138, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-3', codigo: 'MAT-03', familia: 'Aceros', nombre: 'Hierro ADN 420 Ø12mm', unidad: 'barra', precio: 19.2, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-4', codigo: 'MAT-04', familia: 'Mampostería', nombre: 'Ladrillo Cerámico Hueco 18x18x33', unidad: 'u', precio: 0.72, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-5', codigo: 'MAT-05', familia: 'Terminaciones', nombre: 'Porcelanato 60x60 Primera Calidad', unidad: 'm²', precio: 24.5, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-6', codigo: 'MO-01', familia: 'Mano de Obra', nombre: 'Oficial Albañil / Encofrador', unidad: 'hs', precio: 14.0, vigenciaDias: 60, actualizado: HOY_ISO },
+  { id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Ayudante de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO }
+];
+
+const INITIAL_RECETAS = [
+  {
+    id: 'rec-1',
+    codigo: 'RUB-01',
+    rubro: 'Movimiento de suelos y platea',
+    unidad: 'm²',
+    rendimientoHs: 1.2,
+    insumos: [
+      { insumoId: 'ins-2', cantidad: 0.18 },
+      { insumoId: 'ins-3', cantidad: 0.45 },
+      { insumoId: 'ins-6', cantidad: 0.8 }
+    ]
+  },
+  {
+    id: 'rec-2',
+    codigo: 'RUB-02',
+    rubro: 'Mampostería y estructura',
+    unidad: 'm²',
+    rendimientoHs: 2.1,
+    insumos: [
+      { insumoId: 'ins-4', cantidad: 16 },
+      { insumoId: 'ins-1', cantidad: 0.35 },
+      { insumoId: 'ins-6', cantidad: 1.4 },
+      { insumoId: 'ins-7', cantidad: 1.1 }
+    ]
+  },
+  {
+    id: 'rec-3',
+    codigo: 'RUB-03',
+    rubro: 'Instalaciones, revoques y terminaciones',
+    unidad: 'm²',
+    rendimientoHs: 2.5,
+    insumos: [
+      { insumoId: 'ins-5', cantidad: 1.08 },
+      { insumoId: 'ins-1', cantidad: 0.25 },
+      { insumoId: 'ins-6', cantidad: 1.6 }
+    ]
+  }
+];
+
+const INITIAL_ITEMS_PRESUPUESTO = [
+  { id: 'it-1', recetaId: 'rec-1', codigo: 'RUB-01', rubro: 'Movimiento de suelos y platea', unidad: 'm²', cantidad: 120, precioUnitario: 180, avancePct: 100 },
+  { id: 'it-2', recetaId: 'rec-2', codigo: 'RUB-02', rubro: 'Mampostería y estructura', unidad: 'm²', cantidad: 120, precioUnitario: 340, avancePct: 65 },
+  { id: 'it-3', recetaId: 'rec-3', codigo: 'RUB-03', rubro: 'Instalaciones, revoques y terminaciones', unidad: 'm²', cantidad: 120, precioUnitario: 330, avancePct: 20 }
+];
+
+const INITIAL_DETALLE_CALCULADORA = {
+  perimetroM: 44,
+  alturaMurosM: 2.9,
+  aberturasM2: 18,
+  losasM2: 120
+};
+
+const INITIAL_GANTT = {
+  'it-1': { inicio: 1, duracion: 3 },
+  'it-2': { inicio: 3, duracion: 6 },
+  'it-3': { inicio: 7, duracion: 7 }
+};
+
+const INITIAL_SETTINGS = {
+  brandName: 'Estudio Presupuestador Pro',
+  trialDays: 30,
+  claveMaestra: 'admin123',
+  paywallEnabled: false,
+  updatedAt: HOY_ISO
+};
+
+const MANUAL_PLACAS = [
+  { titulo: '1. Portal de Acceso', texto: 'Ingresá como Profesional (con cuenta o registro) o como Administrador con la clave maestra.' },
+  { titulo: '2. Cómputo y Presupuesto', texto: 'Editá datos de obra, moneda, márgenes, cantidades, precios unitarios y avance. Agregá o duplicá rubros.' },
+  { titulo: '3. Calculadora Paramétrica', texto: 'Calculá superficies de muros netos y losas y aplicalas directo al presupuesto.' },
+  { titulo: '4. Insumos y Recetas', texto: 'Actualizá precios base, creá insumos y armá recetas con envío directo al cómputo.' },
+  { titulo: '5. Cronograma Gantt y Exportación', texto: 'Ajustá semanas de inicio y duración por rubro, exportá CSV/JSON o imprimí el informe.' }
+];
+
+function hashClaveSimple(str) {
+  let h = 0;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h = (h << 5) - h + s.charCodeAt(i);
+    h |= 0;
+  }
+  return `h_${Math.abs(h)}`;
+}
+
+function formatMoney(val, moneda = 'USD') {
+  const num = Number(val) || 0;
+  const symbol = moneda === 'ARS' ? '$' : 'US$';
+  return `${symbol} ${num.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+}
 
 export default function App() {
-  const [proyecto, setProyecto] = useState('Vivienda Unifamiliar');
-  const [superficie, setSuperficie] = useState(120);
-  const [costoM2, setCostoM2] = useState(850);
-  const [items, setItems] = useState([
-    { id: 1, rubro: 'Movimiento de suelos y platea', unidad: 'm²', cantidad: 120, precioUnitario: 180 },
-    { id: 2, rubro: 'Mampostería y estructura', unidad: 'm²', cantidad: 120, precioUnitario: 340 },
-    { id: 3, rubro: 'Instalaciones, revoques y terminaciones', unidad: 'm²', cantidad: 120, precioUnitario: 330 },
+  const [fbUser, setFbUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [currentAccount, setCurrentAccount] = useState(null);
+  const [isAdminSession, setIsAdminSession] = useState(false);
+  const [vistaActiva, setVistaActiva] = useState(0);
+
+  const [systemSettings, setSystemSettings] = useState(INITIAL_SETTINGS);
+  const [masterCatalog, setMasterCatalog] = useState({
+    insumos: INITIAL_INSUMOS,
+    recetas: INITIAL_RECETAS
+  });
+  const [registeredUsers, setRegisteredUsers] = useState([]);
+
+  const [userWorks, setUserWorks] = useState([]);
+  const [activeWorkId, setActiveWorkId] = useState(null);
+  const [worksLoadedForAccount, setWorksLoadedForAccount] = useState(false);
+  const [syncState, setSyncState] = useState('sincronizado');
+
+  const [config, setConfig] = useState(INITIAL_CONFIG);
+  const [customInsumoPrices, setCustomInsumoPrices] = useState({});
+  const [customInsumosExtra, setCustomInsumosExtra] = useState([]);
+  const [customRecetasExtra, setCustomRecetasExtra] = useState([]);
+  const [recetaOverrides, setRecetaOverrides] = useState({});
+  const [itemsPresupuesto, setItemsPresupuesto] = useState(INITIAL_ITEMS_PRESUPUESTO);
+  const [detalleCalculadora, setDetalleCalculadora] = useState(INITIAL_DETALLE_CALCULADORA);
+  const [ganttPlan, setGanttPlan] = useState(INITIAL_GANTT);
+
+  const [modalMisObrasOpen, setModalMisObrasOpen] = useState(false);
+  const [modalManualOpen, setModalManualOpen] = useState(false);
+  const [placaManualIdx, setPlacaManualIdx] = useState(0);
+  const [toast, setToast] = useState(null);
+
+  const hidratandoObraRef = useRef(false);
+  const saveTimerRef = useRef(null);
+
+  const mostrarToast = (msg, tipo = 'ok') => {
+    setToast({ msg, tipo });
+    setTimeout(() => setToast(null), 3200);
+  };
+
+  const coleccionObrasCuenta = useMemo(() => {
+    if (!currentAccount?.id) return null;
+    const safeId = String(currentAccount.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    return `works_${safeId}`;
+  }, [currentAccount]);
+
+  const cargarObraEnMemoria = (obra) => {
+    if (!obra) return;
+    hidratandoObraRef.current = true;
+    setActiveWorkId(obra.id);
+    setConfig({ ...INITIAL_CONFIG, ...(obra.config || {}) });
+    setCustomInsumoPrices(obra.customInsumoPrices || {});
+    setCustomInsumosExtra(obra.customInsumosExtra || []);
+    setCustomRecetasExtra(obra.customRecetasExtra || []);
+    setRecetaOverrides(obra.recetaOverrides || {});
+    setItemsPresupuesto(Array.isArray(obra.itemsPresupuesto) ? obra.itemsPresupuesto : []);
+    setDetalleCalculadora({ ...INITIAL_DETALLE_CALCULADORA, ...(obra.detalleCalculadora || {}) });
+    setGanttPlan(obra.ganttPlan || INITIAL_GANTT);
+    setTimeout(() => {
+      hidratandoObraRef.current = false;
+    }, 80);
+  };
+
+  useEffect(() => {
+    if (!auth || !db) {
+      try {
+        const savedSettings = localStorage.getItem('presu_sys_settings_v2');
+        if (savedSettings) setSystemSettings((p) => ({ ...p, ...JSON.parse(savedSettings) }));
+        const savedCatalog = localStorage.getItem('presu_master_catalog_v2');
+        if (savedCatalog) setMasterCatalog(JSON.parse(savedCatalog));
+        const savedUsers = localStorage.getItem('presu_reg_users_v2');
+        if (savedUsers) setRegisteredUsers(JSON.parse(savedUsers));
+      } catch {}
+      setFbUser({ uid: 'local_preview_uid' });
+      setAuthReady(true);
+      return;
+    }
+
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.warn('Error auth Firebase:', err);
+        setFbUser({ uid: 'local_fallback_uid' });
+        setAuthReady(true);
+      }
+    };
+    initAuth();
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setFbUser(u || { uid: 'local_fallback_uid' });
+      setAuthReady(true);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!fbUser || !db) return;
+
+    const configRef = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global');
+    const catalogRef = doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1');
+    const usersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'registered_accounts');
+
+    const unsubCfg = onSnapshot(configRef, (snap) => {
+      if (snap.exists()) setSystemSettings((p) => ({ ...p, ...snap.data() }));
+    }, () => {});
+
+    const unsubCat = onSnapshot(catalogRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.insumos) && Array.isArray(data.recetas)) {
+          setMasterCatalog({ insumos: data.insumos, recetas: data.recetas });
+        }
+      }
+    }, () => {});
+
+    const unsubUsers = onSnapshot(usersColRef, (snap) => {
+      setRegisteredUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    }, () => {});
+
+    return () => {
+      unsubCfg();
+      unsubCat();
+      unsubUsers();
+    };
+  }, [fbUser]);
+
+  useEffect(() => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta) {
+      setUserWorks([]);
+      setActiveWorkId(null);
+      setWorksLoadedForAccount(false);
+      return;
+    }
+
+    if (!db) {
+      try {
+        const raw = localStorage.getItem(`presu_${coleccionObrasCuenta}`);
+        let obrasLocal = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(obrasLocal) || obrasLocal.length === 0) {
+          const nuevaObraId = 'obra_inicial_' + Date.now();
+          obrasLocal = [{
+            id: nuevaObraId,
+            ownerAccountId: currentAccount.id,
+            ownerEmail: currentAccount.email,
+            config: {
+              ...INITIAL_CONFIG,
+              proyecto: `VIVIENDA UNIFAMILIAR — ${String(currentAccount.nombre || 'ESTUDIO').toUpperCase()}`
+            },
+            customInsumoPrices: {},
+            customInsumosExtra: [],
+            customRecetasExtra: [],
+            recetaOverrides: {},
+            itemsPresupuesto: INITIAL_ITEMS_PRESUPUESTO,
+            detalleCalculadora: INITIAL_DETALLE_CALCULADORA,
+            ganttPlan: INITIAL_GANTT,
+            updatedAt: new Date().toISOString()
+          }];
+          localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(obrasLocal));
+        }
+        setUserWorks(obrasLocal);
+        setWorksLoadedForAccount(true);
+        cargarObraEnMemoria(obrasLocal[0]);
+      } catch {}
+      return;
+    }
+
+    const colRef = collection(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta);
+    const unsubWorks = onSnapshot(colRef, async (snap) => {
+      const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      docs.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      if (docs.length === 0) {
+        const nuevaId = 'obra_inicial_' + Date.now();
+        const inicial = {
+          ownerAccountId: currentAccount.id,
+          ownerEmail: currentAccount.email,
+          firebaseUid: fbUser.uid,
+          config: {
+            ...INITIAL_CONFIG,
+            proyecto: `VIVIENDA UNIFAMILIAR — ${String(currentAccount.nombre || 'ESTUDIO').toUpperCase()}`
+          },
+          customInsumoPrices: {},
+          customInsumosExtra: [],
+          customRecetasExtra: [],
+          recetaOverrides: {},
+          itemsPresupuesto: INITIAL_ITEMS_PRESUPUESTO,
+          detalleCalculadora: INITIAL_DETALLE_CALCULADORA,
+          ganttPlan: INITIAL_GANTT,
+          updatedAt: new Date().toISOString()
+        };
+        try {
+          await setDoc(doc(colRef, nuevaId), inicial);
+        } catch {}
+        return;
+      }
+      setUserWorks(docs);
+      setWorksLoadedForAccount(true);
+      if (!activeWorkId || !docs.some((d) => d.id === activeWorkId)) {
+        cargarObraEnMemoria(docs[0]);
+      }
+    }, () => {});
+
+    return () => unsubWorks();
+  }, [fbUser, currentAccount, coleccionObrasCuenta]);
+
+  useEffect(() => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta || !activeWorkId || !worksLoadedForAccount) return;
+    if (hidratandoObraRef.current) return;
+
+    setSyncState('guardando');
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+
+    saveTimerRef.current = setTimeout(async () => {
+      const payloadObra = {
+        ownerAccountId: currentAccount.id,
+        ownerEmail: currentAccount.email,
+        firebaseUid: fbUser.uid,
+        config,
+        customInsumoPrices,
+        customInsumosExtra,
+        customRecetasExtra,
+        recetaOverrides,
+        itemsPresupuesto,
+        detalleCalculadora,
+        ganttPlan,
+        updatedAt: new Date().toISOString()
+      };
+
+      if (!db) {
+        setUserWorks((prev) => {
+          const next = prev.map((o) => (o.id === activeWorkId ? { id: activeWorkId, ...payloadObra } : o));
+          try {
+            localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+        setSyncState('sincronizado');
+        return;
+      }
+
+      try {
+        const workRef = doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, activeWorkId);
+        await setDoc(workRef, payloadObra, { merge: true });
+        setSyncState('sincronizado');
+      } catch (err) {
+        console.error('Error guardando obra:', err);
+        setSyncState('error');
+      }
+    }, 550);
+
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [
+    config,
+    customInsumoPrices,
+    customInsumosExtra,
+    customRecetasExtra,
+    recetaOverrides,
+    itemsPresupuesto,
+    detalleCalculadora,
+    ganttPlan
   ]);
 
-  const totalEstimado = items.reduce((acc, item) => acc + item.cantidad * item.precioUnitario, 0);
+  const crearNuevaObraCloud = async (enBlanco = true) => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta) return;
+    const nuevoCodigo = Math.max(580, ...userWorks.map((w) => Number(w.config?.codigo) || 580)) + 1;
+    const nuevaId = 'obra_' + Date.now();
+    const nuevaData = {
+      ownerAccountId: currentAccount.id,
+      ownerEmail: currentAccount.email,
+      firebaseUid: fbUser.uid,
+      config: {
+        ...INITIAL_CONFIG,
+        codigo: nuevoCodigo,
+        proyecto: enBlanco ? `NUEVA OBRA #${nuevoCodigo}` : `VIVIENDA DEMO #${nuevoCodigo}`,
+        superficie: 110
+      },
+      customInsumoPrices: {},
+      customInsumosExtra: [],
+      customRecetasExtra: [],
+      recetaOverrides: {},
+      itemsPresupuesto: enBlanco ? [] : INITIAL_ITEMS_PRESUPUESTO,
+      detalleCalculadora: enBlanco ? {} : INITIAL_DETALLE_CALCULADORA,
+      ganttPlan: enBlanco ? {} : INITIAL_GANTT,
+      updatedAt: new Date().toISOString()
+    };
+    if (db) {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, nuevaId), nuevaData);
+    } else {
+      const next = [{ id: nuevaId, ...nuevaData }, ...userWorks];
+      setUserWorks(next);
+      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+    }
+    cargarObraEnMemoria({ id: nuevaId, ...nuevaData });
+    setModalMisObrasOpen(false);
+    mostrarToast(`Obra #${nuevoCodigo} creada`);
+  };
+
+  const duplicarObraCloud = async (obra) => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta || !obra) return;
+    const nuevoCodigo = Math.max(580, ...userWorks.map((w) => Number(w.config?.codigo) || 580)) + 1;
+    const nuevaId = 'obra_' + Date.now();
+    const { id: _oldId, ...resto } = obra;
+    const copia = {
+      ...resto,
+      config: {
+        ...(obra.config || INITIAL_CONFIG),
+        codigo: nuevoCodigo,
+        proyecto: `${obra.config?.proyecto || 'OBRA'} (COPIA)`
+      },
+      updatedAt: new Date().toISOString()
+    };
+    if (db) {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, nuevaId), copia);
+    } else {
+      const next = [{ id: nuevaId, ...copia }, ...userWorks];
+      setUserWorks(next);
+      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+    }
+    cargarObraEnMemoria({ id: nuevaId, ...copia });
+    mostrarToast('Obra duplicada');
+  };
+
+  const eliminarObraCloud = async (obraId) => {
+    if (!fbUser || !currentAccount || !coleccionObrasCuenta) return;
+    if (userWorks.length <= 1) {
+      mostrarToast('Debe mantener al menos una obra activa', 'warn');
+      return;
+    }
+    if (db) {
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, obraId));
+    } else {
+      const next = userWorks.filter((w) => w.id !== obraId);
+      setUserWorks(next);
+      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+    }
+    if (obraId === activeWorkId) {
+      const otra = userWorks.find((w) => w.id !== obraId);
+      if (otra) cargarObraEnMemoria(otra);
+    }
+    mostrarToast('Obra eliminada');
+  };
+
+  const exportarCSV = () => {
+    const filas = [
+      ['Codigo', 'Rubro', 'Unidad', 'Cantidad', 'PrecioUnitario', 'AvancePct', 'Subtotal'],
+      ...itemsPresupuesto.map((it) => [
+        it.codigo || '',
+        `"${String(it.rubro || '').replace(/"/g, '""')}"`,
+        it.unidad || '',
+        it.cantidad || 0,
+        it.precioUnitario || 0,
+        it.avancePct || 0,
+        (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0)
+      ])
+    ];
+    const csv = filas.map((r) => r.join(';')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `presupuesto_${config.codigo || 'obra'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    mostrarToast('CSV exportado');
+  };
+
+  const insumosEfectivos = useMemo(() => {
+    const base = [...(masterCatalog.insumos || []), ...(customInsumosExtra || [])];
+    return base.map((ins) => ({
+      ...ins,
+      precioEfectivo: customInsumoPrices[ins.id] !== undefined ? Number(customInsumoPrices[ins.id]) : Number(ins.precio)
+    }));
+  }, [masterCatalog.insumos, customInsumosExtra, customInsumoPrices]);
+
+  const subtotalDirecto = useMemo(
+    () => itemsPresupuesto.reduce((acc, it) => acc + (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0), 0),
+    [itemsPresupuesto]
+  );
+
+  const gastosGenerales = subtotalDirecto * ((Number(config.gastosGeneralesPct) || 0) / 100);
+  const beneficio = (subtotalDirecto + gastosGenerales) * ((Number(config.beneficioPct) || 0) / 100);
+  const netoConMargen = subtotalDirecto + gastosGenerales + beneficio;
+  const iva = netoConMargen * ((Number(config.ivaPct) || 0) / 100);
+  const totalFinal = netoConMargen + iva;
+
+  const avanceGlobalPct = useMemo(() => {
+    if (!itemsPresupuesto.length || subtotalDirecto <= 0) return 0;
+    const ponderado = itemsPresupuesto.reduce((acc, it) => {
+      const sub = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+      return acc + sub * ((Number(it.avancePct) || 0) / 100);
+    }, 0);
+    return Math.round((ponderado / subtotalDirecto) * 100);
+  }, [itemsPresupuesto, subtotalDirecto]);
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
+        <div className="flex items-center gap-3 text-sm">
+          <Cloud className="w-5 h-5 animate-pulse text-blue-400" />
+          Cargando entorno de presupuestos...
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentAccount) {
+    return (
+      <>
+        <AuthPortalMinimalista
+          fbUser={fbUser}
+          registeredUsers={registeredUsers}
+          systemSettings={systemSettings}
+          onRegisterLocalUser={(nuevaCuentaConId) => {
+            setRegisteredUsers((prev) => {
+              const existe = prev.some((u) => u.id === nuevaCuentaConId.id);
+              const next = existe
+                ? prev.map((u) => (u.id === nuevaCuentaConId.id ? { ...u, ...nuevaCuentaConId } : u))
+                : [nuevaCuentaConId, ...prev];
+              try {
+                localStorage.setItem('presu_reg_users_v2', JSON.stringify(next));
+              } catch {}
+              return next;
+            });
+          }}
+          onAbrirManual={() => {
+            setPlacaManualIdx(0);
+            setModalManualOpen(true);
+          }}
+          onLoginSuccess={(cuenta, comoAdmin) => {
+            setCurrentAccount(cuenta);
+            setIsAdminSession(Boolean(comoAdmin));
+            setVistaActiva(comoAdmin ? 5 : 0);
+            mostrarToast(comoAdmin ? 'Sesión iniciada como Administrador' : `Bienvenido, ${cuenta.nombre}`);
+          }}
+        />
+        {modalManualOpen && (
+          <ModalVisorManual
+            placaIdx={placaManualIdx}
+            setPlacaIdx={setPlacaManualIdx}
+            onClose={() => setModalManualOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
+
+  const navItems = [
+    { id: 0, label: 'Presupuesto', icon: FileText },
+    { id: 1, label: 'Calculadora', icon: Calculator },
+    { id: 2, label: 'Insumos', icon: Package },
+    { id: 3, label: 'Recetas', icon: Layers },
+    { id: 4, label: 'Cronograma Gantt', icon: CalendarRange },
+    ...(isAdminSession ? [{ id: 5, label: 'Admin', icon: ShieldCheck }] : [])
+  ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 p-6">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <header className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
+      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 print:hidden">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-blue-600 text-white">
-              <Calculator className="w-6 h-6" />
+            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow">
+              <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">
-                Sistema Integral de Presupuestos y Obra
-              </h1>
-              <p className="text-sm text-slate-500">
-                Gestión de cómputos, costos y avance de obra
-              </p>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm sm:text-base tracking-tight">{config.proyecto}</span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                  #{config.codigo}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span>{currentAccount.nombre}</span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1">
+                  {syncState === 'guardando' && <Cloud className="w-3.5 h-3.5 text-amber-400 animate-pulse" />}
+                  {syncState === 'sincronizado' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
+                  {syncState === 'error' && <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />}
+                  {syncState === 'guardando' ? 'Guardando...' : syncState === 'error' ? 'Error sync' : 'Sincronizado'}
+                </span>
+              </div>
             </div>
           </div>
-          <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2 text-right">
-            <span className="text-xs uppercase tracking-wider text-blue-600 font-semibold block">
-              Total Presupuestado
-            </span>
-            <span className="text-2xl font-bold text-blue-900">
-              ${totalEstimado.toLocaleString('es-AR')}
-            </span>
-          </div>
-        </header>
 
-        <section className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Nombre de Obra
-            </label>
-            <input
-              type="text"
-              value={proyecto}
-              onChange={(e) => setProyecto(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setModalMisObrasOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <FolderOpen className="w-4 h-4 text-blue-400" />
+              Mis Obras ({userWorks.length})
+            </button>
+            <button
+              onClick={exportarCSV}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Download className="w-4 h-4 text-amber-400" />
+              CSV
+            </button>
+            <button
+              onClick={() => {
+                setPlacaManualIdx(0);
+                setModalManualOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <BookOpen className="w-4 h-4 text-emerald-400" />
+              Guía
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Printer className="w-4 h-4" />
+              Imprimir
+            </button>
+            <button
+              onClick={() => {
+                setCurrentAccount(null);
+                setIsAdminSession(false);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <LogOut className="w-4 h-4" />
+              Salir
+            </button>
           </div>
-          <div>
-            <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Superficie (m²)
-            </label>
-            <input
-              type="number"
-              value={superficie}
-              onChange={(e) => setSuperficie(Number(e.target.value) || 0)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Referencia USD/m²
-            </label>
-            <input
-              type="number"
-              value={costoM2}
-              onChange={(e) => setCostoM2(Number(e.target.value) || 0)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto pb-2">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = vistaActiva === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setVistaActiva(item.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition ${
+                  active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {Icon && <Icon className="w-4 h-4" />}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard label="Costo Directo" value={formatMoney(subtotalDirecto, config.moneda)} sub={`${itemsPresupuesto.length} rubros`} />
+          <KpiCard label="Neto c/ GG y Beneficio" value={formatMoney(netoConMargen, config.moneda)} sub={`GG ${config.gastosGeneralesPct}% · Ben ${config.beneficioPct}%`} />
+          <KpiCard label={`Total Final (IVA ${config.ivaPct}%)`} value={formatMoney(totalFinal, config.moneda)} sub={`${config.superficie || 0} m² declarados`} highlight />
+          <KpiCard label="Avance Ponderado" value={`${avanceGlobalPct}%`} sub={`Vigencia ${config.vigenciaDias} días`} />
         </section>
 
-        <section className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2 font-semibold text-slate-800">
-              <Layers className="w-4 h-4 text-blue-600" />
-              <span>Rubros del Presupuesto — {proyecto}</span>
+        {vistaActiva === 0 && (
+          <section className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-3">
+              <div className="lg:col-span-2">
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Nombre de Obra</label>
+                <input
+                  value={config.proyecto}
+                  onChange={(e) => setConfig({ ...config, proyecto: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Comitente</label>
+                <input
+                  value={config.comitente || ''}
+                  onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Superficie (m²)</label>
+                <input
+                  type="number"
+                  value={config.superficie}
+                  onChange={(e) => setConfig({ ...config, superficie: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Moneda</label>
+                <select
+                  value={config.moneda || 'USD'}
+                  onChange={(e) => setConfig({ ...config, moneda: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white"
+                >
+                  <option value="USD">USD</option>
+                  <option value="ARS">ARS</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">GG (%)</label>
+                <input
+                  type="number"
+                  value={config.gastosGeneralesPct}
+                  onChange={(e) => setConfig({ ...config, gastosGeneralesPct: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Beneficio (%)</label>
+                <input
+                  type="number"
+                  value={config.beneficioPct}
+                  onChange={(e) => setConfig({ ...config, beneficioPct: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">IVA (%)</label>
+                <input
+                  type="number"
+                  value={config.ivaPct}
+                  onChange={(e) => setConfig({ ...config, ivaPct: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
             </div>
-            <span className="text-xs text-slate-500 flex items-center gap-1">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              Listo para publicar
-            </span>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
-                <tr>
-                  <th className="px-6 py-3">Rubro</th>
-                  <th className="px-6 py-3">Unidad</th>
-                  <th className="px-6 py-3 text-right">Cantidad</th>
-                  <th className="px-6 py-3 text-right">Precio Unit.</th>
-                  <th className="px-6 py-3 text-right">Subtotal</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {items.map((item) => {
-                  const subtotal = item.cantidad * item.precioUnitario;
-                  return (
-                    <tr key={item.id} className="hover:bg-slate-50/70">
-                      <td className="px-6 py-4 font-medium text-slate-800 flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-slate-400" />
-                        {item.rubro}
-                      </td>
-                      <td className="px-6 py-4 text-slate-500">{item.unidad}</td>
-                      <td className="px-6 py-4 text-right">
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-bold text-slate-800">Cómputo y Presupuesto Editable</h2>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setItemsPresupuesto(INITIAL_ITEMS_PRESUPUESTO);
+                      mostrarToast('Rubros base restaurados');
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Restaurar base
+                  </button>
+                  <button
+                    onClick={() => {
+                      const id = 'it-' + Date.now();
+                      setItemsPresupuesto((prev) => [
+                        ...prev,
+                        {
+                          id,
+                          codigo: `RUB-0${prev.length + 1}`,
+                          rubro: 'Nuevo rubro de obra',
+                          unidad: 'm²',
+                          cantidad: Number(config.superficie) || 100,
+                          precioUnitario: 150,
+                          avancePct: 0
+                        }
+                      ]);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Agregar Rubro
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-slate-500 text-xs uppercase border-b">
+                    <tr>
+                      <th className="text-left px-4 py-3">Rubro</th>
+                      <th className="text-center px-3 py-3 w-24">Unidad</th>
+                      <th className="text-right px-3 py-3 w-28">Cantidad</th>
+                      <th className="text-right px-3 py-3 w-32">Precio Unit.</th>
+                      <th className="text-right px-3 py-3 w-28">Avance %</th>
+                      <th className="text-right px-4 py-3 w-36">Subtotal</th>
+                      <th className="w-20 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {itemsPresupuesto.map((item) => {
+                      const sub = (Number(item.cantidad) || 0) * (Number(item.precioUnitario) || 0);
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-2">
+                            <input
+                              value={item.rubro}
+                              onChange={(e) =>
+                                setItemsPresupuesto((prev) =>
+                                  prev.map((x) => (x.id === item.id ? { ...x, rubro: e.target.value } : x))
+                                )
+                              }
+                              className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <input
+                              value={item.unidad}
+                              onChange={(e) =>
+                                setItemsPresupuesto((prev) =>
+                                  prev.map((x) => (x.id === item.id ? { ...x, unidad: e.target.value } : x))
+                                )
+                              }
+                              className="w-full text-center rounded-lg border border-slate-200 px-2 py-1.5"
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <input
+                              type="number"
+                              value={item.cantidad}
+                              onChange={(e) =>
+                                setItemsPresupuesto((prev) =>
+                                  prev.map((x) => (x.id === item.id ? { ...x, cantidad: Number(e.target.value) || 0 } : x))
+                                )
+                              }
+                              className="w-full text-right rounded-lg border border-slate-200 px-2.5 py-1.5"
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <input
+                              type="number"
+                              value={item.precioUnitario}
+                              onChange={(e) =>
+                                setItemsPresupuesto((prev) =>
+                                  prev.map((x) =>
+                                    x.id === item.id ? { ...x, precioUnitario: Number(e.target.value) || 0 } : x
+                                  )
+                                )
+                              }
+                              className="w-full text-right rounded-lg border border-slate-200 px-2.5 py-1.5"
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={item.avancePct || 0}
+                              onChange={(e) =>
+                                setItemsPresupuesto((prev) =>
+                                  prev.map((x) =>
+                                    x.id === item.id
+                                      ? { ...x, avancePct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) }
+                                      : x
+                                  )
+                                )
+                              }
+                              className="w-full text-right rounded-lg border border-slate-200 px-2.5 py-1.5"
+                            />
+                          </td>
+                          <td className="px-4 py-2 text-right font-semibold text-slate-800">
+                            {formatMoney(sub, config.moneda)}
+                          </td>
+                          <td className="px-2 py-2 text-center whitespace-nowrap">
+                            <button
+                              onClick={() =>
+                                setItemsPresupuesto((prev) => {
+                                  const idx = prev.findIndex((x) => x.id === item.id);
+                                  const copia = { ...item, id: 'it-' + Date.now(), rubro: `${item.rubro} (copia)` };
+                                  const next = [...prev];
+                                  next.splice(idx + 1, 0, copia);
+                                  return next;
+                                })
+                              }
+                              className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg"
+                              title="Duplicar rubro"
+                            >
+                              <Copy className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => setItemsPresupuesto((prev) => prev.filter((x) => x.id !== item.id))}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
+                              title="Eliminar rubro"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {vistaActiva === 1 && (
+          <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <h2 className="text-lg font-bold text-slate-800">Calculadora Paramétrica de Cómputo</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                { key: 'perimetroM', label: 'Perímetro (m)' },
+                { key: 'alturaMurosM', label: 'Altura de muros (m)' },
+                { key: 'aberturasM2', label: 'Aberturas (m²)' },
+                { key: 'losasM2', label: 'Losas / Cubierta (m²)' }
+              ].map((campo) => (
+                <div key={campo.key}>
+                  <label className="text-xs font-semibold text-slate-500">{campo.label}</label>
+                  <input
+                    type="number"
+                    value={detalleCalculadora[campo.key] || 0}
+                    onChange={(e) =>
+                      setDetalleCalculadora((prev) => ({ ...prev, [campo.key]: Number(e.target.value) || 0 }))
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              ))}
+            </div>
+            {(() => {
+              const murosNetos = Math.max(
+                0,
+                (Number(detalleCalculadora.perimetroM) || 0) * (Number(detalleCalculadora.alturaMurosM) || 0) -
+                  (Number(detalleCalculadora.aberturasM2) || 0)
+              );
+              const losas = Number(detalleCalculadora.losasM2) || 0;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
+                  <div className="text-sm text-slate-700 space-y-1">
+                    <div>Mampostería neta estimada: <strong>{murosNetos.toFixed(1)} m²</strong></div>
+                    <div>Superficie de losas: <strong>{losas.toFixed(1)} m²</strong></div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setItemsPresupuesto((prev) =>
+                        prev.map((it) => {
+                          if (it.codigo === 'RUB-02') return { ...it, cantidad: Math.round(murosNetos) };
+                          if (it.codigo === 'RUB-01') return { ...it, cantidad: Math.round(losas) };
+                          return it;
+                        })
+                      );
+                      setVistaActiva(0);
+                      mostrarToast('Cómputos aplicados al presupuesto');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
+                  >
+                    Aplicar al Presupuesto
+                  </button>
+                </div>
+              );
+            })()}
+          </section>
+        )}
+
+        {vistaActiva === 2 && (
+          <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="px-4 py-3 border-b flex items-center justify-between">
+              <h2 className="font-bold text-slate-800">Catálogo de Insumos y Precios</h2>
+              <button
+                onClick={() => {
+                  const nuevo = {
+                    id: 'ins-extra-' + Date.now(),
+                    codigo: `MAT-${insumosEfectivos.length + 1}`,
+                    familia: 'Varios',
+                    nombre: 'Nuevo insumo de obra',
+                    unidad: 'u',
+                    precio: 25,
+                    vigenciaDias: 60,
+                    actualizado: HOY_ISO
+                  };
+                  setCustomInsumosExtra((prev) => [...prev, nuevo]);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <Plus className="w-4 h-4" />
+                Nuevo Insumo
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b">
+                  <tr>
+                    <th className="text-left px-4 py-3">Insumo</th>
+                    <th className="text-left px-3 py-3">Familia</th>
+                    <th className="text-center px-3 py-3">Unidad</th>
+                    <th className="text-right px-4 py-3">Precio (USD)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {insumosEfectivos.map((ins) => (
+                    <tr key={ins.id}>
+                      <td className="px-4 py-2 font-medium">{ins.nombre}</td>
+                      <td className="px-3 py-2 text-slate-500">{ins.familia}</td>
+                      <td className="px-3 py-2 text-center">{ins.unidad}</td>
+                      <td className="px-4 py-2 text-right">
                         <input
                           type="number"
-                          value={item.cantidad}
-                          onChange={(e) => {
-                            const val = Number(e.target.value) || 0;
-                            setItems((prev) =>
-                              prev.map((row) => (row.id === item.id ? { ...row, cantidad: val } : row))
-                            );
-                          }}
-                          className="w-24 text-right rounded-md border border-slate-300 px-2 py-1"
+                          step="0.1"
+                          value={ins.precioEfectivo}
+                          onChange={(e) =>
+                            setCustomInsumoPrices((prev) => ({
+                              ...prev,
+                              [ins.id]: Number(e.target.value) || 0
+                            }))
+                          }
+                          className="w-28 text-right rounded-lg border border-slate-200 px-2.5 py-1"
                         />
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <input
-                          type="number"
-                          value={item.precioUnitario}
-                          onChange={(e) => {
-                            const val = Number(e.target.value) || 0;
-                            setItems((prev) =>
-                              prev.map((row) =>
-                                row.id === item.id ? { ...row, precioUnitario: val } : row
-                              )
-                            );
-                          }}
-                          className="w-28 text-right rounded-md border border-slate-300 px-2 py-1"
-                        />
-                      </td>
-                      <td className="px-6 py-4 text-right font-semibold text-slate-900">
-                        ${subtotal.toLocaleString('es-AR')}
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {vistaActiva === 3 && (
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[...(masterCatalog.recetas || []), ...(customRecetasExtra || [])].map((rec) => {
+              const costoCalc = (rec.insumos || []).reduce((acc, line) => {
+                const ins = insumosEfectivos.find((i) => i.id === line.insumoId);
+                return acc + (ins ? ins.precioEfectivo * (Number(line.cantidad) || 0) : 0);
+              }, 0);
+              const precioFinal = recetaOverrides[rec.id] ?? Math.max(120, Math.round(costoCalc * 1.35));
+              return (
+                <div key={rec.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-bold text-blue-600">{rec.codigo}</div>
+                    <h3 className="font-bold text-slate-800 mt-1">{rec.rubro}</h3>
+                    <p className="text-xs text-slate-500 mt-2">
+                      Costo insumos calculado: <strong>{formatMoney(costoCalc, config.moneda)}</strong> / {rec.unidad}
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs text-slate-500">Precio unitario aplicado</label>
+                    <input
+                      type="number"
+                      value={precioFinal}
+                      onChange={(e) =>
+                        setRecetaOverrides((prev) => ({ ...prev, [rec.id]: Number(e.target.value) || 0 }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                    />
+                    <button
+                      onClick={() => {
+                        setItemsPresupuesto((prev) => [
+                          ...prev,
+                          {
+                            id: 'it-' + Date.now(),
+                            recetaId: rec.id,
+                            codigo: rec.codigo,
+                            rubro: rec.rubro,
+                            unidad: rec.unidad,
+                            cantidad: Number(config.superficie) || 100,
+                            precioUnitario: precioFinal,
+                            avancePct: 0
+                          }
+                        ]);
+                        setVistaActiva(0);
+                        mostrarToast('Receta agregada al presupuesto');
+                      }}
+                      className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                    >
+                      Enviar al Presupuesto
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {vistaActiva === 4 && (
+          <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <h2 className="font-bold text-slate-800">Cronograma de Obra (Semanas 1 a 16)</h2>
+            <div className="space-y-3">
+              {itemsPresupuesto.map((it, idx) => {
+                const plan = ganttPlan[it.id] || { inicio: idx * 2 + 1, duracion: 4 };
+                return (
+                  <div key={it.id} className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center border-b border-slate-100 pb-3">
+                    <div className="lg:col-span-4 text-sm font-medium text-slate-800 truncate">{it.rubro}</div>
+                    <div className="lg:col-span-2 flex items-center gap-2 text-xs">
+                      <span>Inicio:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={15}
+                        value={plan.inicio}
+                        onChange={(e) =>
+                          setGanttPlan((prev) => ({
+                            ...prev,
+                            [it.id]: { ...plan, inicio: Number(e.target.value) || 1 }
+                          }))
+                        }
+                        className="w-16 rounded border px-2 py-1"
+                      />
+                    </div>
+                    <div className="lg:col-span-2 flex items-center gap-2 text-xs">
+                      <span>Dur:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        value={plan.duracion}
+                        onChange={(e) =>
+                          setGanttPlan((prev) => ({
+                            ...prev,
+                            [it.id]: { ...plan, duracion: Number(e.target.value) || 1 }
+                          }))
+                        }
+                        className="w-16 rounded border px-2 py-1"
+                      />
+                    </div>
+                    <div className="lg:col-span-4 flex gap-0.5 bg-slate-100 p-1 rounded-lg">
+                      {Array.from({ length: 16 }).map((_, semIdx) => {
+                        const sem = semIdx + 1;
+                        const active = sem >= plan.inicio && sem < plan.inicio + plan.duracion;
+                        return (
+                          <div
+                            key={sem}
+                            className={`flex-1 h-5 rounded-sm ${active ? 'bg-blue-600' : 'bg-white'}`}
+                            title={`Semana ${sem}`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {vistaActiva === 5 && isAdminSession && (
+          <PanelAdministradorView
+            systemSettings={systemSettings}
+            registeredUsers={registeredUsers}
+            onUpdateSystemSettings={async (parcial) => {
+              const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
+              setSystemSettings(nuevo);
+              if (db) {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global');
+                await setDoc(ref, nuevo, { merge: true });
+              } else {
+                localStorage.setItem('presu_sys_settings_v2', JSON.stringify(nuevo));
+              }
+              mostrarToast('Configuración global actualizada');
+            }}
+          />
+        )}
+      </main>
+
+      {modalMisObrasOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold">Mis Obras en la Nube</h3>
+              <button onClick={() => setModalMisObrasOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => crearNuevaObraCloud(true)}
+                className="px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                Nueva Obra en Blanco
+              </button>
+              <button
+                onClick={() => crearNuevaObraCloud(false)}
+                className="px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                Nueva con Plantilla Demo
+              </button>
+            </div>
+            <div className="divide-y max-h-80 overflow-y-auto border rounded-xl">
+              {userWorks.map((w) => (
+                <div key={w.id} className="p-3 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-sm">{w.config?.proyecto || 'Obra'}</div>
+                    <div className="text-xs text-slate-500">
+                      #{w.config?.codigo} · {w.itemsPresupuesto?.length || 0} rubros
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => {
+                        cargarObraEnMemoria(w);
+                        setModalMisObrasOpen(false);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold"
+                    >
+                      Abrir
+                    </button>
+                    <button
+                      onClick={() => duplicarObraCloud(w)}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+                      title="Duplicar"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => eliminarObraCloud(w.id)}
+                      className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
+                      title="Eliminar"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </section>
+        </div>
+      )}
+
+      {modalManualOpen && (
+        <ModalVisorManual
+          placaIdx={placaManualIdx}
+          setPlacaIdx={setPlacaManualIdx}
+          onClose={() => setModalManualOpen(false)}
+        />
+      )}
+
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-lg ${
+            toast.tipo === 'warn' ? 'bg-amber-600' : 'bg-slate-900'
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function KpiCard({ label, value, sub, highlight = false }) {
+  return (
+    <div
+      className={`rounded-2xl border p-4 ${
+        highlight ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-900 border-slate-200'
+      }`}
+    >
+      <div className={`text-xs font-semibold uppercase ${highlight ? 'text-blue-100' : 'text-slate-500'}`}>
+        {String(label ?? '')}
+      </div>
+      <div className="text-2xl font-extrabold mt-1">{String(value ?? '')}</div>
+      <div className={`text-xs mt-1 ${highlight ? 'text-blue-100' : 'text-slate-400'}`}>{String(sub ?? '')}</div>
+    </div>
+  );
+}
+
+function AuthPortalMinimalista({
+  fbUser,
+  registeredUsers,
+  systemSettings,
+  onRegisterLocalUser,
+  onAbrirManual,
+  onLoginSuccess
+}) {
+  const [pestanaAcceso, setPestanaAcceso] = useState('USUARIO');
+  const [modoRegistro, setModoRegistro] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [claveAdmin, setClaveAdmin] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [procesando, setProcesando] = useState(false);
+
+  const claveMaestraActual = systemSettings?.claveMaestra || 'admin123';
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setProcesando(true);
+    try {
+      if (pestanaAcceso === 'ADMIN') {
+        if (claveAdmin.trim() !== claveMaestraActual) {
+          setErrorMsg('Clave de administrador incorrecta.');
+          setProcesando(false);
+          return;
+        }
+        const mailAdm = (email || 'admin@estudio.com').trim().toLowerCase();
+        const accId = 'acc_' + mailAdm.replace(/[^a-z0-9]/g, '_');
+        const cuentaAdmin = {
+          id: accId,
+          nombre: nombre.trim() || 'Dirección / Administrador',
+          email: mailAdm,
+          isAdmin: true
+        };
+        if (db) {
+          await setDoc(
+            doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
+            { ...cuentaAdmin, lastLoginAt: new Date().toISOString() },
+            { merge: true }
+          );
+        }
+        onLoginSuccess(cuentaAdmin, true);
+        return;
+      }
+
+      const mailLimpio = email.trim().toLowerCase();
+      if (!mailLimpio || !password.trim()) {
+        setErrorMsg('Completá email y contraseña.');
+        setProcesando(false);
+        return;
+      }
+
+      const accId = 'acc_' + mailLimpio.replace(/[^a-z0-9]/g, '_');
+      const existente = registeredUsers.find((u) => u.id === accId || u.email === mailLimpio);
+
+      if (modoRegistro) {
+        const nuevaCuenta = {
+          id: accId,
+          nombre: nombre.trim() || mailLimpio.split('@')[0],
+          email: mailLimpio,
+          passwordHash: hashClaveSimple(password),
+          createdAt: HOY_ISO
+        };
+        if (db) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId), nuevaCuenta);
+        } else if (onRegisterLocalUser) {
+          onRegisterLocalUser(nuevaCuenta);
+        }
+        onLoginSuccess(nuevaCuenta, false);
+      } else {
+        if (!existente) {
+          setErrorMsg('No encontramos una cuenta. Activá "Crear cuenta nueva".');
+          setProcesando(false);
+          return;
+        }
+        if (existente.passwordHash && existente.passwordHash !== hashClaveSimple(password)) {
+          setErrorMsg('Contraseña incorrecta.');
+          setProcesando(false);
+          return;
+        }
+        onLoginSuccess(existente, false);
+      }
+    } catch {
+      setErrorMsg('No se pudo procesar el ingreso.');
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-3xl p-7 shadow-2xl space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="font-extrabold text-slate-900 text-base">Presupuestador de Obra</h1>
+              <p className="text-xs text-slate-500">Sistema Integral Editable</p>
+            </div>
+          </div>
+          <button onClick={onAbrirManual} className="text-xs text-blue-600 hover:underline font-medium">
+            Ver guía
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => {
+              setPestanaAcceso('USUARIO');
+              setErrorMsg('');
+            }}
+            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
+              pestanaAcceso === 'USUARIO' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            <UserCheck className="w-4 h-4" />
+            Profesional
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPestanaAcceso('ADMIN');
+              setErrorMsg('');
+            }}
+            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
+              pestanaAcceso === 'ADMIN' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            <Lock className="w-4 h-4" />
+            Administrador
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {(modoRegistro || pestanaAcceso === 'ADMIN') && (
+            <input
+              type="text"
+              placeholder="Nombre o Estudio"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          )}
+          <input
+            type="email"
+            placeholder="correo@estudio.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+          />
+          {pestanaAcceso === 'USUARIO' ? (
+            <input
+              type="password"
+              placeholder="Contraseña"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          ) : (
+            <input
+              type="password"
+              placeholder="Clave maestra (ej: admin123)"
+              value={claveAdmin}
+              onChange={(e) => setClaveAdmin(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          )}
+
+          {errorMsg && (
+            <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              {errorMsg}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={procesando}
+            className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm disabled:opacity-60"
+          >
+            {procesando ? 'Ingresando...' : pestanaAcceso === 'ADMIN' ? 'Entrar como Admin' : modoRegistro ? 'Crear cuenta' : 'Ingresar'}
+          </button>
+        </form>
+
+        {pestanaAcceso === 'USUARIO' && (
+          <button
+            type="button"
+            onClick={() => setModoRegistro((v) => !v)}
+            className="w-full text-center text-xs text-slate-600 hover:text-slate-900"
+          >
+            {modoRegistro ? 'Ya tengo cuenta — Iniciar sesión' : '¿Primera vez? Crear cuenta nueva'}
+          </button>
+        )}
+
+        <div className="text-[11px] text-slate-400 text-center">
+          Sesión Firebase: {fbUser?.uid ? 'activa' : 'local'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PanelAdministradorView({ systemSettings, registeredUsers, onUpdateSystemSettings }) {
+  const [clave, setClave] = useState(systemSettings.claveMaestra || 'admin123');
+  const [busqueda, setBusqueda] = useState('');
+  const filtrados = registeredUsers.filter((u) =>
+    `${u.nombre || ''} ${u.email || ''}`.toLowerCase().includes(busqueda.toLowerCase())
+  );
+
+  return (
+    <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <SlidersHorizontal className="w-5 h-5 text-blue-600" />
+          Panel de Administración
+        </h2>
+        <div className="flex items-center gap-2">
+          <input
+            value={clave}
+            onChange={(e) => setClave(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            placeholder="Nueva clave maestra"
+          />
+          <button
+            onClick={() => onUpdateSystemSettings({ claveMaestra: clave })}
+            className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold"
+          >
+            Guardar Clave
+          </button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 text-xs text-slate-600">
+        <Users className="w-4 h-4 text-slate-400" />
+        <span>Cuentas registradas: <strong>{registeredUsers.length}</strong></span>
+      </div>
+
+      <div className="relative max-w-sm">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+        <input
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar cuentas registradas..."
+          className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div className="border rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="text-left px-4 py-2.5">Usuario</th>
+              <th className="text-left px-4 py-2.5">Email</th>
+              <th className="text-left px-4 py-2.5">Rol</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {filtrados.map((u) => (
+              <tr key={u.id}>
+                <td className="px-4 py-2.5 font-medium">{u.nombre || '—'}</td>
+                <td className="px-4 py-2.5 text-slate-600">{u.email || '—'}</td>
+                <td className="px-4 py-2.5">{u.isAdmin ? 'Admin' : 'Profesional'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function ModalVisorManual({ placaIdx, setPlacaIdx, onClose }) {
+  const placa = MANUAL_PLACAS[placaIdx] || MANUAL_PLACAS[0];
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-blue-600">GUÍA RÁPIDA</span>
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <h3 className="text-lg font-bold text-slate-900">{placa.titulo}</h3>
+        <p className="text-sm text-slate-600 leading-relaxed">{placa.texto}</p>
+        <div className="flex items-center justify-between pt-2">
+          <button
+            disabled={placaIdx === 0}
+            onClick={() => setPlacaIdx((i) => Math.max(0, i - 1))}
+            className="px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Anterior
+          </button>
+          <span className="text-xs text-slate-400">
+            {placaIdx + 1} / {MANUAL_PLACAS.length}
+          </span>
+          <button
+            disabled={placaIdx === MANUAL_PLACAS.length - 1}
+            onClick={() => setPlacaIdx((i) => Math.min(MANUAL_PLACAS.length - 1, i + 1))}
+            className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40"
+          >
+            Siguiente
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
       </div>
     </div>
   );
