@@ -1182,12 +1182,14 @@ export default function App() {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard label="Costo Directo" value={formatMoney(subtotalDirecto, config.moneda)} sub={`${itemsPresupuesto.length} rubros`} />
-          <KpiCard label="Neto c/ GG y Beneficio" value={formatMoney(netoConMargen, config.moneda)} sub={`GG ${config.gastosGeneralesPct}% · Ben ${config.beneficioPct}%`} />
-          <KpiCard label={`Total Final (IVA ${config.ivaPct}%)`} value={formatMoney(totalFinal, config.moneda)} sub={`${config.superficie || 0} m² declarados`} highlight />
-          <KpiCard label="Avance Ponderado" value={`${avanceGlobalPct}%`} sub={`Vigencia ${config.vigenciaDias} días`} />
-        </section>
+        {vistaActiva !== 5 && (
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <KpiCard label="Costo Directo" value={formatMoney(subtotalDirecto, config.moneda)} sub={`${itemsPresupuesto.length} rubros`} />
+            <KpiCard label="Neto c/ GG y Beneficio" value={formatMoney(netoConMargen, config.moneda)} sub={`GG ${config.gastosGeneralesPct}% · Ben ${config.beneficioPct}%`} />
+            <KpiCard label={`Total Final (IVA ${config.ivaPct}%)`} value={formatMoney(totalFinal, config.moneda)} sub={`${config.superficie || 0} m² declarados`} highlight />
+            <KpiCard label="Avance Ponderado" value={`${avanceGlobalPct}%`} sub={`Vigencia ${config.vigenciaDias} días`} />
+          </section>
+        )}
 
         {vistaActiva === 0 && (
           <section className="space-y-4">
@@ -1964,7 +1966,42 @@ export default function App() {
             masterCatalog={masterCatalog}
             proposals={proposals}
             onApproveProposal={aprobarPropuestaAdmin}
-            onRejectProposal={rechazarPropuestaAdmin}
+            onKeepPrivateProposal={async (prop) => {
+              if (db) {
+                await setDoc(
+                  doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
+                  { status: 'MANTENIDO_PRIVADO', reviewedAt: new Date().toISOString() },
+                  { merge: true }
+                );
+              }
+              setProposals((prev) =>
+                prev.map((p) => (p.id === prop.id ? { ...p, status: 'MANTENIDO_PRIVADO' } : p))
+              );
+              mostrarToast('Se mantiene privado: solo lo ve el cliente');
+            }}
+            onDeleteProposalGlobal={async (prop) => {
+              const nextInsumos = (masterCatalog.insumos || []).filter(
+                (i) => i.id !== prop.insumoPrivado?.id
+              );
+              const nextRecetas = (masterCatalog.recetas || []).filter(
+                (r) => r.id !== prop.receta?.id
+              );
+              const nuevoCatalogo = { insumos: nextInsumos, recetas: nextRecetas };
+              setMasterCatalog(nuevoCatalogo);
+              if (db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
+                  ...nuevoCatalogo,
+                  updatedAt: new Date().toISOString()
+                });
+                await deleteDoc(
+                  doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id)
+                );
+              } else {
+                localStorage.setItem('presu_master_catalog_v2', JSON.stringify(nuevoCatalogo));
+              }
+              setProposals((prev) => prev.filter((p) => p.id !== prop.id));
+              mostrarToast('Eliminado de la base de datos para todos', 'warn');
+            }}
             onUpdateSystemSettings={async (parcial) => {
               const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
               setSystemSettings(nuevo);
@@ -2484,12 +2521,17 @@ function PanelAdministradorView({
   masterCatalog,
   proposals = [],
   onApproveProposal,
-  onRejectProposal,
+  onKeepPrivateProposal,
+  onDeleteProposalGlobal,
   onUpdateSystemSettings,
   onSaveMasterCatalog
 }) {
   const [clave, setClave] = useState(systemSettings.claveMaestra || 'admin123');
-  const [busqueda, setBusqueda] = useState('');
+  const [busquedaClientes, setBusquedaClientes] = useState('');
+  const [filtroRendimientos, setFiltroRendimientos] = useState('');
+  const [filtroMateriales, setFiltroMateriales] = useState('');
+  const [recetaSeleccionadaId, setRecetaSeleccionadaId] = useState(null);
+
   const [insumosEdit, setInsumosEdit] = useState(masterCatalog?.insumos || INITIAL_INSUMOS);
   const [recetasEdit, setRecetasEdit] = useState(masterCatalog?.recetas || INITIAL_RECETAS);
 
@@ -2497,76 +2539,6 @@ function PanelAdministradorView({
     setInsumosEdit(masterCatalog?.insumos || INITIAL_INSUMOS);
     setRecetasEdit(masterCatalog?.recetas || INITIAL_RECETAS);
   }, [masterCatalog]);
-
-  const descargarPlantillaCatalogoCSV = () => {
-    const lineas = [
-      'TIPO;CODIGO;FAMILIA_O_UNIDAD;NOMBRE_O_RUBRO;PRECIO_O_REND_HS',
-      ...insumosEdit.map((i) => `INSUMO;${i.codigo || ''};${i.familia || 'General'};${i.nombre || ''};${i.precio || 0}`),
-      ...recetasEdit.map((r) => `RECETA;${r.codigo || ''};${r.unidad || 'm²'};${r.rubro || ''};${r.rendimientoHs || 0}`)
-    ];
-    const blob = new Blob([lineas.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'plantilla_catalogo_maestro.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const importarCatalogoCSV = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const filas = text
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-      const sep = filas[0]?.includes(';') ? ';' : ',';
-      const nuevosInsumos = [];
-      const nuevasRecetas = [];
-
-      filas.forEach((fila, idx) => {
-        const cols = fila.split(sep).map((c) => c.replace(/^"|"$/g, '').trim());
-        const tipo = (cols[0] || '').toUpperCase();
-        if (idx === 0 && tipo === 'TIPO') return;
-
-        if (tipo === 'INSUMO' || tipo === 'MAT' || tipo === 'MO') {
-          nuevosInsumos.push({
-            id: `ins-csv-${idx}-${Date.now()}`,
-            codigo: cols[1] || `MAT-${idx}`,
-            familia: cols[2] || 'General',
-            nombre: cols[3] || 'Insumo importado',
-            unidad: tipo === 'MO' ? 'hs' : 'u',
-            precio: Number(String(cols[4] || '0').replace(',', '.')) || 0,
-            vigenciaDias: 60,
-            actualizado: HOY_ISO,
-            scope: 'GLOBAL'
-          });
-        } else if (tipo === 'RECETA' || tipo === 'RUBRO' || tipo === 'SUBRUBRO') {
-          nuevasRecetas.push({
-            id: `rec-csv-${idx}-${Date.now()}`,
-            codigo: cols[1] || `RUB-${idx}`,
-            rubro: cols[3] || 'Rubro importado',
-            unidad: cols[2] || 'm²',
-            rendimientoHs: Number(String(cols[4] || '0').replace(',', '.')) || 0,
-            scope: 'GLOBAL',
-            insumos: []
-          });
-        }
-      });
-
-      const finalInsumos = nuevosInsumos.length ? nuevosInsumos : insumosEdit;
-      const finalRecetas = nuevasRecetas.length ? nuevasRecetas : recetasEdit;
-      setInsumosEdit(finalInsumos);
-      setRecetasEdit(finalRecetas);
-      await onSaveMasterCatalog({ insumos: finalInsumos, recetas: finalRecetas });
-    } catch (err) {
-      console.error('Error importando CSV:', err);
-    } finally {
-      e.target.value = '';
-    }
-  };
 
   const [excelRefName, setExcelRefName] = useState(systemSettings?.excelSourceName || 'presu_obra_limpio.xlsm');
   const [textoPegadoExcel, setTextoPegadoExcel] = useState('');
@@ -2619,9 +2591,61 @@ function PanelAdministradorView({
     setTextoPegadoExcel('');
   };
 
-  const filtrados = registeredUsers.filter((u) =>
-    `${u.nombre || ''} ${u.email || ''}`.toLowerCase().includes(busqueda.toLowerCase())
-  );
+  const recetasFiltradas = useMemo(() => {
+    const q = normalizarTexto(filtroRendimientos);
+    if (!q) return recetasEdit;
+    return recetasEdit.filter((r) => normalizarTexto(`${r.codigo || ''} ${r.rubro || ''}`).includes(q));
+  }, [recetasEdit, filtroRendimientos]);
+
+  const materialesFiltrados = useMemo(() => {
+    const q = normalizarTexto(filtroMateriales);
+    if (!q) return insumosEdit;
+    return insumosEdit.filter((i) =>
+      normalizarTexto(`${i.codigo || ''} ${i.familia || ''} ${i.nombre || ''}`).includes(q)
+    );
+  }, [insumosEdit, filtroMateriales]);
+
+  const clientesFiltrados = useMemo(() => {
+    const q = normalizarTexto(busquedaClientes);
+    if (!q) return registeredUsers;
+    return registeredUsers.filter((u) =>
+      normalizarTexto(`${u.nombre || ''} ${u.email || ''} ${u.id || ''}`).includes(q)
+    );
+  }, [registeredUsers, busquedaClientes]);
+
+  const recetaActiva = recetasEdit.find((r) => r.id === recetaSeleccionadaId) || null;
+
+  const actualizarLineaReceta = (recetaId, idxLinea, campo, valor) => {
+    setRecetasEdit((prev) =>
+      prev.map((r) => {
+        if (r.id !== recetaId) return r;
+        const lineas = [...(r.insumos || [])];
+        lineas[idxLinea] = { ...lineas[idxLinea], [campo]: valor };
+        return { ...r, insumos: lineas };
+      })
+    );
+  };
+
+  const agregarLineaReceta = (recetaId) => {
+    const primerInsumo = insumosEdit[0]?.id || 'ins-1';
+    setRecetasEdit((prev) =>
+      prev.map((r) =>
+        r.id === recetaId
+          ? { ...r, insumos: [...(r.insumos || []), { insumoId: primerInsumo, cantidad: 1 }] }
+          : r
+      )
+    );
+  };
+
+  const quitarLineaReceta = (recetaId, idxLinea) => {
+    setRecetasEdit((prev) =>
+      prev.map((r) =>
+        r.id === recetaId
+          ? { ...r, insumos: (r.insumos || []).filter((_, i) => i !== idxLinea) }
+          : r
+      )
+    );
+  };
 
   return (
     <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
@@ -2631,17 +2655,6 @@ function PanelAdministradorView({
           Panel de Administración — Catálogo Maestro en la Nube
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={descargarPlantillaCatalogoCSV}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold"
-          >
-            Descargar Plantilla CSV
-          </button>
-          <label className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
-            Importar CSV / Excel
-            <input type="file" accept=".csv,text/csv" onChange={importarCatalogoCSV} className="hidden" />
-          </label>
           <input
             value={clave}
             onChange={(e) => setClave(e.target.value)}
@@ -2665,7 +2678,216 @@ function PanelAdministradorView({
         </div>
       </div>
 
-      {/* BANDEJA DE APROBACIÓN DE SUB-RUBROS E INSUMOS PRIVADOS */}
+      {/* 1. BUSCADOR INTELIGENTE DE RENDIMIENTOS + 2. BUSCADOR INTELIGENTE DE MATERIALES */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="border rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm text-slate-800">1) Buscador de Rendimientos / Rubros</h3>
+            <button
+              type="button"
+              onClick={() => {
+                const nueva = {
+                  id: 'rec-' + Date.now(),
+                  codigo: `RUB-${recetasEdit.length + 1}`,
+                  rubro: 'Nuevo rubro con rendimiento',
+                  unidad: 'm²',
+                  rendimientoHs: 1.5,
+                  scope: 'GLOBAL',
+                  insumos: []
+                };
+                setRecetasEdit((p) => [nueva, ...p]);
+                setRecetaSeleccionadaId(nueva.id);
+              }}
+              className="text-xs text-blue-600 font-semibold"
+            >
+              + Nuevo rubro
+            </button>
+          </div>
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              value={filtroRendimientos}
+              onChange={(e) => setFiltroRendimientos(e.target.value)}
+              placeholder="Filtrar rendimientos (ej: muro, platea, revoque)..."
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs"
+            />
+          </div>
+          <div className="max-h-56 overflow-y-auto divide-y border rounded-lg">
+            {recetasFiltradas.map((rec) => (
+              <button
+                key={rec.id}
+                type="button"
+                onClick={() => setRecetaSeleccionadaId(rec.id)}
+                className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-blue-50 ${
+                  recetaSeleccionadaId === rec.id ? 'bg-blue-50 font-semibold' : ''
+                }`}
+              >
+                <span className="truncate">
+                  <strong className="text-blue-600 mr-1.5">{rec.codigo}</strong>
+                  {rec.rubro}
+                </span>
+                <span className="text-slate-500 shrink-0 ml-2">
+                  {rec.rendimientoHs || 0} hs/{rec.unidad}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {recetaActiva && (
+            <div className="border-t pt-3 space-y-2 text-xs bg-slate-50 rounded-lg p-3">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">
+                  Editar materiales y mano de obra: {recetaActiva.rubro}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => agregarLineaReceta(recetaActiva.id)}
+                  className="text-blue-600 font-semibold"
+                >
+                  + Agregar elemento
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={recetaActiva.rubro}
+                  onChange={(e) =>
+                    setRecetasEdit((p) =>
+                      p.map((x) => (x.id === recetaActiva.id ? { ...x, rubro: e.target.value } : x))
+                    )
+                  }
+                  className="border rounded px-2 py-1 bg-white"
+                  placeholder="Nombre del rubro"
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  value={recetaActiva.rendimientoHs || 0}
+                  onChange={(e) =>
+                    setRecetasEdit((p) =>
+                      p.map((x) =>
+                        x.id === recetaActiva.id ? { ...x, rendimientoHs: Number(e.target.value) || 0 } : x
+                      )
+                    )
+                  }
+                  className="border rounded px-2 py-1 bg-white"
+                  placeholder="Rendimiento hs/u"
+                />
+              </div>
+              {(recetaActiva.insumos || []).map((linea, idxLinea) => (
+                <div key={idxLinea} className="grid grid-cols-12 gap-1.5 items-center">
+                  <select
+                    value={linea.insumoId}
+                    onChange={(e) => actualizarLineaReceta(recetaActiva.id, idxLinea, 'insumoId', e.target.value)}
+                    className="col-span-7 border rounded px-2 py-1 bg-white"
+                  >
+                    {insumosEdit.map((ins) => (
+                      <option key={ins.id} value={ins.id}>
+                        {ins.nombre} ({ins.familia})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={linea.cantidad}
+                    onChange={(e) =>
+                      actualizarLineaReceta(recetaActiva.id, idxLinea, 'cantidad', Number(e.target.value) || 0)
+                    }
+                    className="col-span-3 border rounded px-2 py-1 bg-white text-right"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => quitarLineaReceta(recetaActiva.id, idxLinea)}
+                    className="col-span-2 text-rose-600 text-center"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="border rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm text-slate-800">2) Buscador de Materiales (Nombre, Unidad y Costo)</h3>
+            <button
+              type="button"
+              onClick={() =>
+                setInsumosEdit((prev) => [
+                  {
+                    id: 'ins-' + Date.now(),
+                    codigo: `MAT-${prev.length + 1}`,
+                    familia: 'General',
+                    nombre: 'Nuevo material',
+                    unidad: 'u',
+                    precio: 10,
+                    vigenciaDias: 60,
+                    actualizado: HOY_ISO,
+                    scope: 'GLOBAL'
+                  },
+                  ...prev
+                ])
+              }
+              className="text-xs text-blue-600 font-semibold"
+            >
+              + Nuevo material
+            </button>
+          </div>
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              value={filtroMateriales}
+              onChange={(e) => setFiltroMateriales(e.target.value)}
+              placeholder="Filtrar materiales (ej: cemento, ladrillo, oficial)..."
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs"
+            />
+          </div>
+          <div className="max-h-80 overflow-y-auto space-y-1.5 text-xs">
+            {materialesFiltrados.map((ins) => (
+              <div key={ins.id} className="grid grid-cols-12 gap-1.5 items-center">
+                <input
+                  value={ins.nombre}
+                  onChange={(e) =>
+                    setInsumosEdit((p) => p.map((x) => (x.id === ins.id ? { ...x, nombre: e.target.value } : x)))
+                  }
+                  className="col-span-6 border rounded px-2 py-1"
+                  placeholder="Nombre"
+                />
+                <input
+                  value={ins.unidad || 'u'}
+                  onChange={(e) =>
+                    setInsumosEdit((p) => p.map((x) => (x.id === ins.id ? { ...x, unidad: e.target.value } : x)))
+                  }
+                  className="col-span-2 border rounded px-2 py-1 text-center"
+                  placeholder="Unid."
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  value={ins.precio}
+                  onChange={(e) =>
+                    setInsumosEdit((p) =>
+                      p.map((x) => (x.id === ins.id ? { ...x, precio: Number(e.target.value) || 0 } : x))
+                    )
+                  }
+                  className="col-span-2 border rounded px-2 py-1 text-right"
+                  placeholder="Costo"
+                />
+                <button
+                  type="button"
+                  onClick={() => setInsumosEdit((p) => p.filter((x) => x.id !== ins.id))}
+                  className="col-span-2 text-rose-600 text-center"
+                >
+                  Quitar
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* INGRESO DIRECTO DESDE EXCEL */}
       <div className="border border-slate-200 bg-slate-50 rounded-xl p-4 space-y-2.5 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold text-slate-800">Ingreso directo desde Excel ({excelRefName})</span>
@@ -2694,10 +2916,11 @@ function PanelAdministradorView({
         />
       </div>
 
+      {/* PLANILLAS / CAMBIOS PROPUESTOS POR CLIENTES: VALIDAR / MANTENER / ELIMINAR */}
       <div className="border border-amber-200 bg-amber-50/40 rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-sm text-slate-900">
-            Solicitudes de Clientes para Catálogo Global ({proposals.filter((p) => p.status === 'PENDIENTE').length} pendientes)
+            Cambios o Agregados Propuestos por Clientes ({proposals.filter((p) => p.status === 'PENDIENTE').length} pendientes)
           </h3>
         </div>
         {proposals.length === 0 ? (
@@ -2718,7 +2941,7 @@ function PanelAdministradorView({
                   </div>
                   {prop.insumoPrivado && (
                     <div className="text-indigo-700">
-                      + Insumo privado nuevo: <strong>{prop.insumoPrivado.nombre}</strong> (US$ {prop.insumoPrivado.precio})
+                      + Insumo nuevo: <strong>{prop.insumoPrivado.nombre}</strong> ({prop.insumoPrivado.unidad} · US$ {prop.insumoPrivado.precio})
                     </div>
                   )}
                   <div className="text-[11px] text-slate-400">
@@ -2726,183 +2949,74 @@ function PanelAdministradorView({
                     <strong>{prop.status}</strong>
                   </div>
                 </div>
-                {prop.status === 'PENDIENTE' && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onApproveProposal?.(prop)}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-                    >
-                      Aprobar para todos
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRejectProposal?.(prop)}
-                      className="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 hover:bg-rose-50 font-semibold"
-                    >
-                      Rechazar
-                    </button>
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onApproveProposal?.(prop)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                  >
+                    Validar (Global)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onKeepPrivateProposal?.(prop)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold"
+                  >
+                    Mantener (Privado)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteProposalGlobal?.(prop)}
+                    className="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 hover:bg-rose-50 font-semibold"
+                  >
+                    Eliminar (Todos)
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="border rounded-xl p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-sm text-slate-800">Materiales / Mano de obra ({insumosEdit.length})</h3>
-            <button
-              type="button"
-              onClick={() =>
-                setInsumosEdit((prev) => [
-                  ...prev,
-                  {
-                    id: 'ins-' + Date.now(),
-                    codigo: `MAT-${prev.length + 1}`,
-                    familia: 'General',
-                    nombre: 'Nuevo material',
-                    unidad: 'u',
-                    precio: 10,
-                    vigenciaDias: 60,
-                    actualizado: HOY_ISO,
-                    scope: 'GLOBAL'
-                  }
-                ])
-              }
-              className="text-xs text-blue-600 font-semibold"
-            >
-              + Agregar
-            </button>
-          </div>
-          <div className="max-h-60 overflow-y-auto space-y-1.5 text-xs">
-            {insumosEdit.map((ins) => (
-              <div key={ins.id} className="grid grid-cols-12 gap-1.5 items-center">
-                <input
-                  value={ins.nombre}
-                  onChange={(e) =>
-                    setInsumosEdit((p) => p.map((x) => (x.id === ins.id ? { ...x, nombre: e.target.value } : x)))
-                  }
-                  className="col-span-7 border rounded px-2 py-1"
-                />
-                <input
-                  type="number"
-                  step="0.1"
-                  value={ins.precio}
-                  onChange={(e) =>
-                    setInsumosEdit((p) =>
-                      p.map((x) => (x.id === ins.id ? { ...x, precio: Number(e.target.value) || 0 } : x))
-                    )
-                  }
-                  className="col-span-3 border rounded px-2 py-1 text-right"
-                />
-                <button
-                  type="button"
-                  onClick={() => setInsumosEdit((p) => p.filter((x) => x.id !== ins.id))}
-                  className="col-span-2 text-rose-600 text-center"
-                >
-                  Quitar
-                </button>
-              </div>
-            ))}
-          </div>
+      {/* LISTADO DE CLIENTES CON SUS DATOS */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2 text-xs text-slate-600">
+          <Users className="w-4 h-4 text-slate-400" />
+          <span>Clientes registrados: <strong>{registeredUsers.length}</strong></span>
         </div>
 
-        <div className="border rounded-xl p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-sm text-slate-800">Rubros / Recetas y Rendimientos ({recetasEdit.length})</h3>
-            <button
-              type="button"
-              onClick={() =>
-                setRecetasEdit((prev) => [
-                  ...prev,
-                  {
-                    id: 'rec-' + Date.now(),
-                    codigo: `RUB-${prev.length + 1}`,
-                    rubro: 'Nuevo rubro con rendimiento',
-                    unidad: 'm²',
-                    rendimientoHs: 1.5,
-                    scope: 'GLOBAL',
-                    insumos: []
-                  }
-                ])
-              }
-              className="text-xs text-blue-600 font-semibold"
-            >
-              + Agregar
-            </button>
-          </div>
-          <div className="max-h-60 overflow-y-auto space-y-1.5 text-xs">
-            {recetasEdit.map((rec) => (
-              <div key={rec.id} className="grid grid-cols-12 gap-1.5 items-center">
-                <input
-                  value={rec.rubro}
-                  onChange={(e) =>
-                    setRecetasEdit((p) => p.map((x) => (x.id === rec.id ? { ...x, rubro: e.target.value } : x)))
-                  }
-                  className="col-span-7 border rounded px-2 py-1"
-                />
-                <input
-                  type="number"
-                  step="0.1"
-                  value={rec.rendimientoHs || 0}
-                  onChange={(e) =>
-                    setRecetasEdit((p) =>
-                      p.map((x) => (x.id === rec.id ? { ...x, rendimientoHs: Number(e.target.value) || 0 } : x))
-                    )
-                  }
-                  className="col-span-3 border rounded px-2 py-1 text-right"
-                  title="Rendimiento hs/unidad"
-                />
-                <button
-                  type="button"
-                  onClick={() => setRecetasEdit((p) => p.filter((x) => x.id !== rec.id))}
-                  className="col-span-2 text-rose-600 text-center"
-                >
-                  Quitar
-                </button>
-              </div>
-            ))}
-          </div>
+        <div className="relative max-w-sm">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            value={busquedaClientes}
+            onChange={(e) => setBusquedaClientes(e.target.value)}
+            placeholder="Buscar cliente por nombre o email..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm"
+          />
         </div>
-      </div>
 
-      <div className="flex items-center gap-2 text-xs text-slate-600">
-        <Users className="w-4 h-4 text-slate-400" />
-        <span>Cuentas registradas: <strong>{registeredUsers.length}</strong></span>
-      </div>
-
-      <div className="relative max-w-sm">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-        <input
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-          placeholder="Buscar cuentas registradas..."
-          className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
-
-      <div className="border rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="text-left px-4 py-2.5">Usuario</th>
-              <th className="text-left px-4 py-2.5">Email</th>
-              <th className="text-left px-4 py-2.5">Rol</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {filtrados.map((u) => (
-              <tr key={u.id}>
-                <td className="px-4 py-2.5 font-medium">{u.nombre || '—'}</td>
-                <td className="px-4 py-2.5 text-slate-600">{u.email || '—'}</td>
-                <td className="px-4 py-2.5">{u.isAdmin ? 'Admin' : 'Profesional'}</td>
+        <div className="border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="text-left px-4 py-2.5">Cliente / Estudio</th>
+                <th className="text-left px-4 py-2.5">Email</th>
+                <th className="text-left px-4 py-2.5">Alta</th>
+                <th className="text-left px-4 py-2.5">Rol</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y">
+              {clientesFiltrados.map((u) => (
+                <tr key={u.id}>
+                  <td className="px-4 py-2.5 font-medium">{u.nombre || '—'}</td>
+                  <td className="px-4 py-2.5 text-slate-600">{u.email || '—'}</td>
+                  <td className="px-4 py-2.5 text-slate-500 text-xs">{u.createdAt || '—'}</td>
+                  <td className="px-4 py-2.5">{u.isAdmin ? 'Admin' : 'Profesional'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   );
