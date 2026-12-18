@@ -226,6 +226,10 @@ export default function App() {
   const [detalleCalculadora, setDetalleCalculadora] = useState(INITIAL_DETALLE_CALCULADORA);
   const [ganttPlan, setGanttPlan] = useState(INITIAL_GANTT);
 
+  const [filtroRubro, setFiltroRubro] = useState('');
+  const [rubroCalcId, setRubroCalcId] = useState(null);
+  const [subrubrosPorItem, setSubrubrosPorItem] = useState({});
+
   const [modalMisObrasOpen, setModalMisObrasOpen] = useState(false);
   const [modalManualOpen, setModalManualOpen] = useState(false);
   const [placaManualIdx, setPlacaManualIdx] = useState(0);
@@ -257,6 +261,7 @@ export default function App() {
     setItemsPresupuesto(Array.isArray(obra.itemsPresupuesto) ? obra.itemsPresupuesto : []);
     setDetalleCalculadora({ ...INITIAL_DETALLE_CALCULADORA, ...(obra.detalleCalculadora || {}) });
     setGanttPlan(obra.ganttPlan || INITIAL_GANTT);
+    setSubrubrosPorItem(obra.subrubrosPorItem || {});
     setTimeout(() => {
       hidratandoObraRef.current = false;
     }, 80);
@@ -427,6 +432,7 @@ export default function App() {
         itemsPresupuesto,
         detalleCalculadora,
         ganttPlan,
+        subrubrosPorItem,
         updatedAt: new Date().toISOString()
       };
 
@@ -579,8 +585,14 @@ export default function App() {
   }, [masterCatalog.insumos, customInsumosExtra, customInsumoPrices]);
 
   const subtotalDirecto = useMemo(
-    () => itemsPresupuesto.reduce((acc, it) => acc + (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0), 0),
-    [itemsPresupuesto]
+    () =>
+      itemsPresupuesto.reduce((acc, it) => {
+        const subs = subrubrosPorItem[it.id] || [];
+        const base = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+        const totalSub = subs.reduce((s, r) => s + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
+        return acc + base + totalSub;
+      }, 0),
+    [itemsPresupuesto, subrubrosPorItem]
   );
 
   const gastosGenerales = subtotalDirecto * ((Number(config.gastosGeneralesPct) || 0) / 100);
@@ -830,7 +842,15 @@ export default function App() {
 
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-bold text-slate-800">Cómputo y Presupuesto Editable</h2>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="font-bold text-slate-800">Cómputo y Presupuesto Editable</h2>
+                  <input
+                    value={filtroRubro}
+                    onChange={(e) => setFiltroRubro(e.target.value)}
+                    placeholder="Filtro inteligente de rubro / receta..."
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-64"
+                  />
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => {
@@ -845,18 +865,25 @@ export default function App() {
                   <button
                     onClick={() => {
                       const id = 'it-' + Date.now();
-                      setItemsPresupuesto((prev) => [
+                      const match = [...(masterCatalog.recetas || []), ...(customRecetasExtra || [])].find((r) =>
+                        `${r.codigo} ${r.rubro}`.toLowerCase().includes(filtroRubro.trim().toLowerCase())
+                      );
+                      const nuevoRubro = {
+                        id,
+                        codigo: match?.codigo || `RUB-0${itemsPresupuesto.length + 1}`,
+                        rubro: match?.rubro || (filtroRubro.trim() || 'Nuevo rubro de obra'),
+                        unidad: match?.unidad || 'm²',
+                        cantidad: Number(config.superficie) || 100,
+                        precioUnitario: 150,
+                        avancePct: 0
+                      };
+                      setItemsPresupuesto((prev) => [...prev, nuevoRubro]);
+                      setSubrubrosPorItem((prev) => ({
                         ...prev,
-                        {
-                          id,
-                          codigo: `RUB-0${prev.length + 1}`,
-                          rubro: 'Nuevo rubro de obra',
-                          unidad: 'm²',
-                          cantidad: Number(config.superficie) || 100,
-                          precioUnitario: 150,
-                          avancePct: 0
-                        }
-                      ]);
+                        [id]: [{ id: 'sub-' + Date.now(), nombre: 'Subrubro inicial (materiales / MO)', cantidad: 1, precioUnitario: 0 }]
+                      }));
+                      setRubroCalcId(id);
+                      setVistaActiva(1);
                     }}
                     className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                   >
@@ -876,14 +903,20 @@ export default function App() {
                       <th className="text-right px-3 py-3 w-32">Precio Unit.</th>
                       <th className="text-right px-3 py-3 w-28">Avance %</th>
                       <th className="text-right px-4 py-3 w-36">Subtotal</th>
-                      <th className="w-20 text-center">Acciones</th>
+                      <th className="w-24 text-center">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {itemsPresupuesto.map((item) => {
-                      const sub = (Number(item.cantidad) || 0) * (Number(item.precioUnitario) || 0);
+                    {itemsPresupuesto
+                      .filter((it) => `${it.codigo || ''} ${it.rubro || ''}`.toLowerCase().includes(filtroRubro.toLowerCase()))
+                      .map((item) => {
+                      const subs = subrubrosPorItem[item.id] || [];
+                      const subBase = (Number(item.cantidad) || 0) * (Number(item.precioUnitario) || 0);
+                      const subHijos = subs.reduce((s, r) => s + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
+                      const sub = subBase + subHijos;
                       return (
-                        <tr key={item.id} className="hover:bg-slate-50/70">
+                        <React.Fragment key={item.id}>
+                        <tr className="hover:bg-slate-50/70">
                           <td className="px-4 py-2">
                             <input
                               value={item.rubro}
@@ -955,6 +988,16 @@ export default function App() {
                           </td>
                           <td className="px-2 py-2 text-center whitespace-nowrap">
                             <button
+                              onClick={() => {
+                                setRubroCalcId(item.id);
+                                setVistaActiva(1);
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg"
+                              title="Calculadora de metrajes del rubro"
+                            >
+                              <Calculator className="w-4 h-4" />
+                            </button>
+                            <button
                               onClick={() =>
                                 setItemsPresupuesto((prev) => {
                                   const idx = prev.findIndex((x) => x.id === item.id);
@@ -978,6 +1021,77 @@ export default function App() {
                             </button>
                           </td>
                         </tr>
+                        <tr className="bg-slate-50/60">
+                          <td colSpan={7} className="px-6 py-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 mb-1.5">
+                              <span className="font-semibold">Subrubros ({subs.length}) · Costo subrubros: {formatMoney(subHijos, config.moneda)}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSubrubrosPorItem((prev) => ({
+                                    ...prev,
+                                    [item.id]: [
+                                      ...(prev[item.id] || []),
+                                      { id: 'sub-' + Date.now(), nombre: 'Nuevo subrubro', cantidad: 1, precioUnitario: 50 }
+                                    ]
+                                  }))
+                                }
+                                className="text-blue-600 hover:underline font-semibold"
+                              >
+                                + Subrubro
+                              </button>
+                            </div>
+                            {subs.map((sr) => (
+                              <div key={sr.id} className="grid grid-cols-12 gap-2 items-center py-1 text-xs">
+                                <input
+                                  value={sr.nombre}
+                                  onChange={(e) =>
+                                    setSubrubrosPorItem((prev) => ({
+                                      ...prev,
+                                      [item.id]: (prev[item.id] || []).map((r) => (r.id === sr.id ? { ...r, nombre: e.target.value } : r))
+                                    }))
+                                  }
+                                  className="col-span-6 rounded border border-slate-200 bg-white px-2 py-1"
+                                />
+                                <input
+                                  type="number"
+                                  value={sr.cantidad}
+                                  onChange={(e) =>
+                                    setSubrubrosPorItem((prev) => ({
+                                      ...prev,
+                                      [item.id]: (prev[item.id] || []).map((r) => (r.id === sr.id ? { ...r, cantidad: Number(e.target.value) || 0 } : r))
+                                    }))
+                                  }
+                                  className="col-span-2 text-right rounded border border-slate-200 bg-white px-2 py-1"
+                                />
+                                <input
+                                  type="number"
+                                  value={sr.precioUnitario}
+                                  onChange={(e) =>
+                                    setSubrubrosPorItem((prev) => ({
+                                      ...prev,
+                                      [item.id]: (prev[item.id] || []).map((r) => (r.id === sr.id ? { ...r, precioUnitario: Number(e.target.value) || 0 } : r))
+                                    }))
+                                  }
+                                  className="col-span-3 text-right rounded border border-slate-200 bg-white px-2 py-1"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSubrubrosPorItem((prev) => ({
+                                      ...prev,
+                                      [item.id]: (prev[item.id] || []).filter((r) => r.id !== sr.id)
+                                    }))
+                                  }
+                                  className="col-span-1 text-rose-500 hover:text-rose-700 justify-self-center"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ))}
+                          </td>
+                        </tr>
+                        </React.Fragment>
                       );
                     })}
                   </tbody>
@@ -989,112 +1103,10 @@ export default function App() {
 
         {vistaActiva === 1 && (
           <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-            <h2 className="text-lg font-bold text-slate-800">Calculadora Paramétrica de Cómputo</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                { key: 'perimetroM', label: 'Perímetro (m)' },
-                { key: 'alturaMurosM', label: 'Altura de muros (m)' },
-                { key: 'aberturasM2', label: 'Aberturas (m²)' },
-                { key: 'losasM2', label: 'Losas / Cubierta (m²)' }
-              ].map((campo) => (
-                <div key={campo.key}>
-                  <label className="text-xs font-semibold text-slate-500">{campo.label}</label>
-                  <input
-                    type="number"
-                    value={detalleCalculadora[campo.key] || 0}
-                    onChange={(e) =>
-                      setDetalleCalculadora((prev) => ({ ...prev, [campo.key]: Number(e.target.value) || 0 }))
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              ))}
-            </div>
-            {(() => {
-              const murosNetos = Math.max(
-                0,
-                (Number(detalleCalculadora.perimetroM) || 0) * (Number(detalleCalculadora.alturaMurosM) || 0) -
-                  (Number(detalleCalculadora.aberturasM2) || 0)
-              );
-              const losas = Number(detalleCalculadora.losasM2) || 0;
-              return (
-                <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
-                  <div className="text-sm text-slate-700 space-y-1">
-                    <div>Mampostería neta estimada: <strong>{murosNetos.toFixed(1)} m²</strong></div>
-                    <div>Superficie de losas: <strong>{losas.toFixed(1)} m²</strong></div>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setItemsPresupuesto((prev) =>
-                        prev.map((it) => {
-                          if (it.codigo === 'RUB-02') return { ...it, cantidad: Math.round(murosNetos) };
-                          if (it.codigo === 'RUB-01') return { ...it, cantidad: Math.round(losas) };
-                          return it;
-                        })
-                      );
-                      setVistaActiva(0);
-                      mostrarToast('Cómputos aplicados al presupuesto');
-                    }}
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
-                  >
-                    Aplicar al Presupuesto
-                  </button>
-                </div>
-              );
-            })()}
-          </section>
-        )}
-
-        {vistaActiva === 2 && (
-          <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="px-4 py-3 border-b flex items-center justify-between">
-              <h2 className="font-bold text-slate-800">Catálogo de Insumos y Precios</h2>
-              <button
-                onClick={() => {
-                  const nuevo = {
-                    id: 'ins-extra-' + Date.now(),
-                    codigo: `MAT-${insumosEfectivos.length + 1}`,
-                    familia: 'Varios',
-                    nombre: 'Nuevo insumo de obra',
-                    unidad: 'u',
-                    precio: 25,
-                    vigenciaDias: 60,
-                    actualizado: HOY_ISO
-                  };
-                  setCustomInsumosExtra((prev) => [...prev, nuevo]);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
-              >
-                <Plus className="w-4 h-4" />
-                Nuevo Insumo
-              </button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b">
-                  <tr>
-                    <th className="text-left px-4 py-3">Insumo</th>
-                    <th className="text-left px-3 py-3">Familia</th>
-                    <th className="text-center px-3 py-3">Unidad</th>
-                    <th className="text-right px-4 py-3">Precio (USD)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {insumosEfectivos.map((ins) => (
-                    <tr key={ins.id}>
-                      <td className="px-4 py-2 font-medium">{ins.nombre}</td>
-                      <td className="px-3 py-2 text-slate-500">{ins.familia}</td>
-                      <td className="px-3 py-2 text-center">{ins.unidad}</td>
-                      <td className="px-4 py-2 text-right">
-                        <input
-                          type="number"
-                          step="0.1"
-                          value={ins.precioEfectivo}
-                          onChange={(e) =>
-                            setCustomInsumoPrices((prev) => ({
-                              ...prev,
-                              [ins.id]: Number(e.target.value) || 0
-                            }))
+            <h2 className="text-lg font-bold text-slate-800">
+              Calculadora Paramétrica de Cómputo
+              {rubroCalcId ? ` — ${itemsPresupuesto.find((i) => i.id === rubroCalcId)?.rubro || ''}` : ''}
+            </h2>
                           }
                           className="w-28 text-right rounded-lg border border-slate-200 px-2.5 py-1"
                         />
@@ -1135,27 +1147,26 @@ export default function App() {
                       className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                     />
                     <button
-                      onClick={() => {
-                        setItemsPresupuesto((prev) => [
-                          ...prev,
-                          {
-                            id: 'it-' + Date.now(),
-                            recetaId: rec.id,
-                            codigo: rec.codigo,
-                            rubro: rec.rubro,
-                            unidad: rec.unidad,
-                            cantidad: Number(config.superficie) || 100,
-                            precioUnitario: precioFinal,
-                            avancePct: 0
+                    onClick={() => {
+                      setItemsPresupuesto((prev) =>
+                        prev.map((it) => {
+                          if (rubroCalcId && it.id === rubroCalcId) {
+                            const esMuro = /mamposter|muro|revoque/i.test(it.rubro || '');
+                            return { ...it, cantidad: Math.round(esMuro ? murosNetos : losas) };
                           }
-                        ]);
-                        setVistaActiva(0);
-                        mostrarToast('Receta agregada al presupuesto');
-                      }}
-                      className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
-                    >
-                      Enviar al Presupuesto
-                    </button>
+                          if (it.codigo === 'RUB-02') return { ...it, cantidad: Math.round(murosNetos) };
+                          if (it.codigo === 'RUB-01') return { ...it, cantidad: Math.round(losas) };
+                          return it;
+                        })
+                      );
+                      setRubroCalcId(null);
+                      setVistaActiva(0);
+                      mostrarToast('Cómputos aplicados al presupuesto');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
+                  >
+                    Aplicar al Presupuesto
+                  </button>
                   </div>
                 </div>
               );
