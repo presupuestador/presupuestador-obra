@@ -229,6 +229,16 @@ export default function App() {
   const [filtroRubro, setFiltroRubro] = useState('');
   const [rubroCalcId, setRubroCalcId] = useState(null);
   const [subrubrosPorItem, setSubrubrosPorItem] = useState({});
+  const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
+  const [rubroDestinoId, setRubroDestinoId] = useState('');
+  const [calcMat, setCalcMat] = useState({
+    largoM: 10,
+    anchoM: 10,
+    espesorM: 0.15,
+    desperdicioPct: 10,
+    precioUnitario: 120,
+    unidad: 'm²'
+  });
 
   const [modalMisObrasOpen, setModalMisObrasOpen] = useState(false);
   const [modalManualOpen, setModalManualOpen] = useState(false);
@@ -595,251 +605,94 @@ export default function App() {
     [itemsPresupuesto, subrubrosPorItem]
   );
 
-  const gastosGenerales = subtotalDirecto * ((Number(config.gastosGeneralesPct) || 0) / 100);
-  const beneficio = (subtotalDirecto + gastosGenerales) * ((Number(config.beneficioPct) || 0) / 100);
-  const netoConMargen = subtotalDirecto + gastosGenerales + beneficio;
-  const iva = netoConMargen * ((Number(config.ivaPct) || 0) / 100);
-  const totalFinal = netoConMargen + iva;
+  const catalogoSugerenciasSubrubros = useMemo(() => {
+    const recetas = [...(masterCatalog.recetas || []), ...(customRecetasExtra || [])];
+    const insumos = insumosEfectivos || [];
+    const base = [
+      ...recetas.map((r) => ({
+        id: `rec-${r.id}`,
+        codigo: r.codigo,
+        nombre: r.rubro,
+        unidad: r.unidad || 'm²',
+        precioUnitario: recetaOverrides[r.id] ?? 150,
+        rubroSugerido: r.codigo
+      })),
+      ...insumos.map((i) => ({
+        id: `ins-${i.id}`,
+        codigo: i.codigo,
+        nombre: i.nombre,
+        unidad: i.unidad || 'u',
+        precioUnitario: i.precioEfectivo ?? i.precio ?? 25,
+        rubroSugerido: i.familia === 'Hormigones' ? 'RUB-01' : i.familia === 'Mampostería' ? 'RUB-02' : 'RUB-03'
+      }))
+    ];
+    const q = busquedaSubrubro.trim().toLowerCase();
+    if (!q) return base.slice(0, 8);
+    return base.filter((x) => `${x.codigo || ''} ${x.nombre || ''}`.toLowerCase().includes(q)).slice(0, 8);
+  }, [masterCatalog.recetas, customRecetasExtra, insumosEfectivos, recetaOverrides, busquedaSubrubro]);
 
-  const avanceGlobalPct = useMemo(() => {
-    if (!itemsPresupuesto.length || subtotalDirecto <= 0) return 0;
-    const ponderado = itemsPresupuesto.reduce((acc, it) => {
-      const sub = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
-      return acc + sub * ((Number(it.avancePct) || 0) / 100);
-    }, 0);
-    return Math.round((ponderado / subtotalDirecto) * 100);
-  }, [itemsPresupuesto, subtotalDirecto]);
+  const cantidadCalculadaMat = useMemo(() => {
+    const area = (Number(calcMat.largoM) || 0) * (Number(calcMat.anchoM) || 0);
+    const baseQty = calcMat.unidad === 'm³' ? area * (Number(calcMat.espesorM) || 0) : area;
+    return Number((baseQty * (1 + (Number(calcMat.desperdicioPct) || 0) / 100)).toFixed(2));
+  }, [calcMat]);
 
-  if (!authReady) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
-        <div className="flex items-center gap-3 text-sm">
-          <Cloud className="w-5 h-5 animate-pulse text-blue-400" />
-          Cargando entorno de presupuestos...
-        </div>
-      </div>
-    );
-  }
+  const agregarSubrubroDesdeCalculadora = (sugerenciaSeleccionada = null) => {
+    let rubrosActuales = itemsPresupuesto;
+    let destinoId = rubroDestinoId || itemsPresupuesto[0]?.id;
 
-  if (!currentAccount) {
-    return (
-      <>
-        <AuthPortalMinimalista
-          fbUser={fbUser}
-          registeredUsers={registeredUsers}
-          systemSettings={systemSettings}
-          onRegisterLocalUser={(nuevaCuentaConId) => {
-            setRegisteredUsers((prev) => {
-              const existe = prev.some((u) => u.id === nuevaCuentaConId.id);
-              const next = existe
-                ? prev.map((u) => (u.id === nuevaCuentaConId.id ? { ...u, ...nuevaCuentaConId } : u))
-                : [nuevaCuentaConId, ...prev];
-              try {
-                localStorage.setItem('presu_reg_users_v2', JSON.stringify(next));
-              } catch {}
-              return next;
-            });
-          }}
-          onAbrirManual={() => {
-            setPlacaManualIdx(0);
-            setModalManualOpen(true);
-          }}
-          onLoginSuccess={(cuenta, comoAdmin) => {
-            setCurrentAccount(cuenta);
-            setIsAdminSession(Boolean(comoAdmin));
-            setVistaActiva(comoAdmin ? 5 : 0);
-            mostrarToast(comoAdmin ? 'Sesión iniciada como Administrador' : `Bienvenido, ${cuenta.nombre}`);
-          }}
-        />
-        {modalManualOpen && (
-          <ModalVisorManual
-            placaIdx={placaManualIdx}
-            setPlacaIdx={setPlacaManualIdx}
-            onClose={() => setModalManualOpen(false)}
-          />
-        )}
-      </>
-    );
-  }
+    if (!destinoId) {
+      const nuevoPadreId = 'it-padre-' + Date.now();
+      const padreInicial = {
+        id: nuevoPadreId,
+        codigo: 'RUB-01',
+        rubro: 'Rubro Principal (Suma de subrubros)',
+        unidad: 'gl',
+        cantidad: 0,
+        precioUnitario: 0,
+        avancePct: 0
+      };
+      rubrosActuales = [padreInicial];
+      setItemsPresupuesto(rubrosActuales);
+      destinoId = nuevoPadreId;
+      setRubroDestinoId(nuevoPadreId);
+    }
 
-  const navItems = [
-    { id: 0, label: 'Presupuesto', icon: FileText },
-    { id: 1, label: 'Calculadora', icon: Calculator },
-    { id: 2, label: 'Insumos', icon: Package },
-    { id: 3, label: 'Recetas', icon: Layers },
-    { id: 4, label: 'Cronograma Gantt', icon: CalendarRange },
-    ...(isAdminSession ? [{ id: 5, label: 'Admin', icon: ShieldCheck }] : [])
-  ];
+    const nombreSub =
+      sugerenciaSeleccionada?.nombre ||
+      busquedaSubrubro.trim() ||
+      'Subrubro calculado de materiales';
+    const unidadSub = sugerenciaSeleccionada?.unidad || calcMat.unidad || 'm²';
+    const precioSub =
+      sugerenciaSeleccionada?.precioUnitario !== undefined
+        ? Number(sugerenciaSeleccionada.precioUnitario) || 0
+        : Number(calcMat.precioUnitario) || 0;
+    const cantSub = cantidadCalculadaMat > 0 ? cantidadCalculadaMat : 1;
 
-  return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 print:hidden">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm sm:text-base tracking-tight">{config.proyecto}</span>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
-                  #{config.codigo}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <span>{currentAccount.nombre}</span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1">
-                  {syncState === 'guardando' && <Cloud className="w-3.5 h-3.5 text-amber-400 animate-pulse" />}
-                  {syncState === 'sincronizado' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
-                  {syncState === 'error' && <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />}
-                  {syncState === 'guardando' ? 'Guardando...' : syncState === 'error' ? 'Error sync' : 'Sincronizado'}
-                </span>
-              </div>
-            </div>
-          </div>
+    const nuevoSub = {
+      id: 'sub-' + Date.now(),
+      codigo: sugerenciaSeleccionada?.codigo || 'SUB',
+      nombre: nombreSub,
+      unidad: unidadSub,
+      cantidad: cantSub,
+      precioUnitario: precioSub
+    };
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setModalMisObrasOpen(true)}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-            >
-              <FolderOpen className="w-4 h-4 text-blue-400" />
-              Mis Obras ({userWorks.length})
-            </button>
-            <button
-              onClick={exportarCSV}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-            >
-              <Download className="w-4 h-4 text-amber-400" />
-              CSV
-            </button>
-            <button
-              onClick={() => {
-                setPlacaManualIdx(0);
-                setModalManualOpen(true);
-              }}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-            >
-              <BookOpen className="w-4 h-4 text-emerald-400" />
-              Guía
-            </button>
-            <button
-              onClick={() => window.print()}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
-            >
-              <Printer className="w-4 h-4" />
-              Imprimir
-            </button>
-            <button
-              onClick={() => {
-                setCurrentAccount(null);
-                setIsAdminSession(false);
-              }}
-              className="px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-xs font-medium inline-flex items-center gap-1.5"
-            >
-              <LogOut className="w-4 h-4" />
-              Salir
-            </button>
-          </div>
-        </div>
+    setSubrubrosPorItem((prev) => ({
+      ...prev,
+      [destinoId]: [...(prev[destinoId] || []), nuevoSub]
+    }));
+    mostrarToast(`Subrubro agregado debajo del rubro seleccionado`);
+  };
 
-        <div className="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto pb-2">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = vistaActiva === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setVistaActiva(item.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition ${
-                  active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
-                }`}
-              >
-                {Icon && <Icon className="w-4 h-4" />}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard label="Costo Directo" value={formatMoney(subtotalDirecto, config.moneda)} sub={`${itemsPresupuesto.length} rubros`} />
-          <KpiCard label="Neto c/ GG y Beneficio" value={formatMoney(netoConMargen, config.moneda)} sub={`GG ${config.gastosGeneralesPct}% · Ben ${config.beneficioPct}%`} />
-          <KpiCard label={`Total Final (IVA ${config.ivaPct}%)`} value={formatMoney(totalFinal, config.moneda)} sub={`${config.superficie || 0} m² declarados`} highlight />
-          <KpiCard label="Avance Ponderado" value={`${avanceGlobalPct}%`} sub={`Vigencia ${config.vigenciaDias} días`} />
-        </section>
-
-        {vistaActiva === 0 && (
-          <section className="space-y-4">
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-3">
-              <div className="lg:col-span-2">
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Nombre de Obra</label>
-                <input
-                  value={config.proyecto}
-                  onChange={(e) => setConfig({ ...config, proyecto: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Comitente</label>
-                <input
-                  value={config.comitente || ''}
-                  onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Superficie (m²)</label>
-                <input
-                  type="number"
-                  value={config.superficie}
-                  onChange={(e) => setConfig({ ...config, superficie: Number(e.target.value) || 0 })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Moneda</label>
-                <select
-                  value={config.moneda || 'USD'}
-                  onChange={(e) => setConfig({ ...config, moneda: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white"
-                >
-                  <option value="USD">USD</option>
-                  <option value="ARS">ARS</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">GG (%)</label>
-                <input
-                  type="number"
-                  value={config.gastosGeneralesPct}
-                  onChange={(e) => setConfig({ ...config, gastosGeneralesPct: Number(e.target.value) || 0 })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">Beneficio (%)</label>
-                <input
-                  type="number"
-                  value={config.beneficioPct}
-                  onChange={(e) => setConfig({ ...config, beneficioPct: Number(e.target.value) || 0 })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-500 uppercase">IVA (%)</label>
-                <input
-                  type="number"
-                  value={config.ivaPct}
-                  onChange={(e) => setConfig({ ...config, ivaPct: Number(e.target.value) || 0 })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-            </div>
-
+  const limpiarFormularioPresupuesto = () => {
+    setItemsPresupuesto([]);
+    setSubrubrosPorItem({});
+    setFiltroRubro('');
+    setBusquedaSubrubro('');
+    setRubroCalcId(null);
+    mostrarToast('Formulario limpiado');
+  };
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-3">
@@ -847,57 +700,25 @@ export default function App() {
                   <input
                     value={filtroRubro}
                     onChange={(e) => setFiltroRubro(e.target.value)}
-                    placeholder="Filtro inteligente de rubro / receta..."
+                    placeholder="Buscar rubro o subrubro..."
                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-64"
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setItemsPresupuesto(INITIAL_ITEMS_PRESUPUESTO);
-                      mostrarToast('Rubros base restaurados');
-                    }}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Restaurar base
-                  </button>
-                  <button
-                    onClick={() => {
-                      const id = 'it-' + Date.now();
-                      const match = [...(masterCatalog.recetas || []), ...(customRecetasExtra || [])].find((r) =>
-                        `${r.codigo} ${r.rubro}`.toLowerCase().includes(filtroRubro.trim().toLowerCase())
-                      );
-                      const nuevoRubro = {
-                        id,
-                        codigo: match?.codigo || `RUB-0${itemsPresupuesto.length + 1}`,
-                        rubro: match?.rubro || (filtroRubro.trim() || 'Nuevo rubro de obra'),
-                        unidad: match?.unidad || 'm²',
-                        cantidad: Number(config.superficie) || 100,
-                        precioUnitario: 150,
-                        avancePct: 0
-                      };
-                      setItemsPresupuesto((prev) => [...prev, nuevoRubro]);
-                      setSubrubrosPorItem((prev) => ({
-                        ...prev,
-                        [id]: [{ id: 'sub-' + Date.now(), nombre: 'Subrubro inicial (materiales / MO)', cantidad: 1, precioUnitario: 0 }]
-                      }));
-                      setRubroCalcId(id);
-                      setVistaActiva(1);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Agregar Rubro
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={limpiarFormularioPresupuesto}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Limpiar formulario
+                </button>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 text-slate-500 text-xs uppercase border-b">
                     <tr>
-                      <th className="text-left px-4 py-3">Rubro</th>
+                      <th className="text-left px-4 py-3">Rubro Principal / Subrubros</th>
                       <th className="text-center px-3 py-3 w-24">Unidad</th>
                       <th className="text-right px-3 py-3 w-28">Cantidad</th>
                       <th className="text-right px-3 py-3 w-32">Precio Unit.</th>
@@ -908,194 +729,356 @@ export default function App() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {itemsPresupuesto
-                      .filter((it) => `${it.codigo || ''} ${it.rubro || ''}`.toLowerCase().includes(filtroRubro.toLowerCase()))
+                      .filter((it) => {
+                        const q = filtroRubro.trim().toLowerCase();
+                        if (!q) return true;
+                        const matchPadre = `${it.codigo || ''} ${it.rubro || ''}`.toLowerCase().includes(q);
+                        const matchSub = (subrubrosPorItem[it.id] || []).some((sr) =>
+                          `${sr.codigo || ''} ${sr.nombre || ''}`.toLowerCase().includes(q)
+                        );
+                        return matchPadre || matchSub;
+                      })
                       .map((item) => {
-                      const subs = subrubrosPorItem[item.id] || [];
-                      const subBase = (Number(item.cantidad) || 0) * (Number(item.precioUnitario) || 0);
-                      const subHijos = subs.reduce((s, r) => s + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
-                      const sub = subBase + subHijos;
-                      return (
-                        <React.Fragment key={item.id}>
-                        <tr className="hover:bg-slate-50/70">
-                          <td className="px-4 py-2">
-                            <input
-                              value={item.rubro}
-                              onChange={(e) =>
-                                setItemsPresupuesto((prev) =>
-                                  prev.map((x) => (x.id === item.id ? { ...x, rubro: e.target.value } : x))
-                                )
-                              }
-                              className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
-                            />
-                          </td>
-                          <td className="px-3 py-2">
-                            <input
-                              value={item.unidad}
-                              onChange={(e) =>
-                                setItemsPresupuesto((prev) =>
-                                  prev.map((x) => (x.id === item.id ? { ...x, unidad: e.target.value } : x))
-                                )
-                              }
-                              className="w-full text-center rounded-lg border border-slate-200 px-2 py-1.5"
-                            />
-                          </td>
-                          <td className="px-3 py-2">
-                            <input
-                              type="number"
-                              value={item.cantidad}
-                              onChange={(e) =>
-                                setItemsPresupuesto((prev) =>
-                                  prev.map((x) => (x.id === item.id ? { ...x, cantidad: Number(e.target.value) || 0 } : x))
-                                )
-                              }
-                              className="w-full text-right rounded-lg border border-slate-200 px-2.5 py-1.5"
-                            />
-                          </td>
-                          <td className="px-3 py-2">
-                            <input
-                              type="number"
-                              value={item.precioUnitario}
-                              onChange={(e) =>
-                                setItemsPresupuesto((prev) =>
-                                  prev.map((x) =>
-                                    x.id === item.id ? { ...x, precioUnitario: Number(e.target.value) || 0 } : x
-                                  )
-                                )
-                              }
-                              className="w-full text-right rounded-lg border border-slate-200 px-2.5 py-1.5"
-                            />
-                          </td>
-                          <td className="px-3 py-2">
-                            <input
-                              type="number"
-                              min={0}
-                              max={100}
-                              value={item.avancePct || 0}
-                              onChange={(e) =>
-                                setItemsPresupuesto((prev) =>
-                                  prev.map((x) =>
-                                    x.id === item.id
-                                      ? { ...x, avancePct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) }
-                                      : x
-                                  )
-                                )
-                              }
-                              className="w-full text-right rounded-lg border border-slate-200 px-2.5 py-1.5"
-                            />
-                          </td>
-                          <td className="px-4 py-2 text-right font-semibold text-slate-800">
-                            {formatMoney(sub, config.moneda)}
-                          </td>
-                          <td className="px-2 py-2 text-center whitespace-nowrap">
-                            <button
-                              onClick={() => {
-                                setRubroCalcId(item.id);
-                                setVistaActiva(1);
-                              }}
-                              className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg"
-                              title="Calculadora de metrajes del rubro"
-                            >
-                              <Calculator className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() =>
-                                setItemsPresupuesto((prev) => {
-                                  const idx = prev.findIndex((x) => x.id === item.id);
-                                  const copia = { ...item, id: 'it-' + Date.now(), rubro: `${item.rubro} (copia)` };
-                                  const next = [...prev];
-                                  next.splice(idx + 1, 0, copia);
-                                  return next;
-                                })
-                              }
-                              className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg"
-                              title="Duplicar rubro"
-                            >
-                              <Copy className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => setItemsPresupuesto((prev) => prev.filter((x) => x.id !== item.id))}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
-                              title="Eliminar rubro"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </td>
-                        </tr>
-                        <tr className="bg-slate-50/60">
-                          <td colSpan={7} className="px-6 py-2">
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 mb-1.5">
-                              <span className="font-semibold">Subrubros ({subs.length}) · Costo subrubros: {formatMoney(subHijos, config.moneda)}</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSubrubrosPorItem((prev) => ({
-                                    ...prev,
-                                    [item.id]: [
-                                      ...(prev[item.id] || []),
-                                      { id: 'sub-' + Date.now(), nombre: 'Nuevo subrubro', cantidad: 1, precioUnitario: 50 }
-                                    ]
-                                  }))
-                                }
-                                className="text-blue-600 hover:underline font-semibold"
-                              >
-                                + Subrubro
-                              </button>
-                            </div>
-                            {subs.map((sr) => (
-                              <div key={sr.id} className="grid grid-cols-12 gap-2 items-center py-1 text-xs">
+                        const subs = subrubrosPorItem[item.id] || [];
+                        const subBase = (Number(item.cantidad) || 0) * (Number(item.precioUnitario) || 0);
+                        const subHijos = subs.reduce(
+                          (s, r) => s + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0),
+                          0
+                        );
+                        const sub = subBase + subHijos;
+                        return (
+                          <React.Fragment key={item.id}>
+                            <tr className="hover:bg-slate-50/70 bg-slate-50/40">
+                              <td className="px-4 py-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">
+                                    {item.codigo || 'RUB'}
+                                  </span>
+                                  <input
+                                    value={item.rubro}
+                                    onChange={(e) =>
+                                      setItemsPresupuesto((prev) =>
+                                        prev.map((x) => (x.id === item.id ? { ...x, rubro: e.target.value } : x))
+                                      )
+                                    }
+                                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold"
+                                  />
+                                </div>
+                              </td>
+                              <td className="px-3 py-2">
                                 <input
-                                  value={sr.nombre}
+                                  value={item.unidad}
                                   onChange={(e) =>
-                                    setSubrubrosPorItem((prev) => ({
-                                      ...prev,
-                                      [item.id]: (prev[item.id] || []).map((r) => (r.id === sr.id ? { ...r, nombre: e.target.value } : r))
-                                    }))
+                                    setItemsPresupuesto((prev) =>
+                                      prev.map((x) => (x.id === item.id ? { ...x, unidad: e.target.value } : x))
+                                    )
                                   }
-                                  className="col-span-6 rounded border border-slate-200 bg-white px-2 py-1"
+                                  className="w-full text-center rounded-lg border border-slate-200 bg-white px-2 py-1.5"
                                 />
+                              </td>
+                              <td className="px-3 py-2">
                                 <input
                                   type="number"
-                                  value={sr.cantidad}
+                                  value={item.cantidad}
                                   onChange={(e) =>
-                                    setSubrubrosPorItem((prev) => ({
-                                      ...prev,
-                                      [item.id]: (prev[item.id] || []).map((r) => (r.id === sr.id ? { ...r, cantidad: Number(e.target.value) || 0 } : r))
-                                    }))
+                                    setItemsPresupuesto((prev) =>
+                                      prev.map((x) =>
+                                        x.id === item.id ? { ...x, cantidad: Number(e.target.value) || 0 } : x
+                                      )
+                                    )
                                   }
-                                  className="col-span-2 text-right rounded border border-slate-200 bg-white px-2 py-1"
+                                  className="w-full text-right rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
                                 />
+                              </td>
+                              <td className="px-3 py-2">
                                 <input
                                   type="number"
-                                  value={sr.precioUnitario}
+                                  value={item.precioUnitario}
                                   onChange={(e) =>
-                                    setSubrubrosPorItem((prev) => ({
-                                      ...prev,
-                                      [item.id]: (prev[item.id] || []).map((r) => (r.id === sr.id ? { ...r, precioUnitario: Number(e.target.value) || 0 } : r))
-                                    }))
+                                    setItemsPresupuesto((prev) =>
+                                      prev.map((x) =>
+                                        x.id === item.id ? { ...x, precioUnitario: Number(e.target.value) || 0 } : x
+                                      )
+                                    )
                                   }
-                                  className="col-span-3 text-right rounded border border-slate-200 bg-white px-2 py-1"
+                                  className="w-full text-right rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
                                 />
+                              </td>
+                              <td className="px-3 py-2">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  value={item.avancePct || 0}
+                                  onChange={(e) =>
+                                    setItemsPresupuesto((prev) =>
+                                      prev.map((x) =>
+                                        x.id === item.id
+                                          ? { ...x, avancePct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) }
+                                          : x
+                                      )
+                                    )
+                                  }
+                                  className="w-full text-right rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
+                                />
+                              </td>
+                              <td className="px-4 py-2 text-right font-bold text-slate-900">
+                                {formatMoney(sub, config.moneda)}
+                                {subHijos > 0 && (
+                                  <div className="text-[10px] font-normal text-blue-600">
+                                    incl. subrubros {formatMoney(subHijos, config.moneda)}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-2 py-2 text-center whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRubroDestinoId(item.id);
+                                    setRubroCalcId(item.id);
+                                    setVistaActiva(1);
+                                  }}
+                                  className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg"
+                                  title="Calculadora de materiales del rubro"
+                                >
+                                  <Calculator className="w-4 h-4" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    setSubrubrosPorItem((prev) => ({
-                                      ...prev,
-                                      [item.id]: (prev[item.id] || []).filter((r) => r.id !== sr.id)
-                                    }))
+                                    setItemsPresupuesto((prev) => {
+                                      const idx = prev.findIndex((x) => x.id === item.id);
+                                      const copia = { ...item, id: 'it-' + Date.now(), rubro: `${item.rubro} (copia)` };
+                                      const next = [...prev];
+                                      next.splice(idx + 1, 0, copia);
+                                      return next;
+                                    })
                                   }
-                                  className="col-span-1 text-rose-500 hover:text-rose-700 justify-self-center"
+                                  className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg"
+                                  title="Duplicar rubro"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Copy className="w-4 h-4" />
                                 </button>
-                              </div>
-                            ))}
-                          </td>
-                        </tr>
-                        </React.Fragment>
-                      );
-                    })}
+                                <button
+                                  type="button"
+                                  onClick={() => setItemsPresupuesto((prev) => prev.filter((x) => x.id !== item.id))}
+                                  className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
+                                  title="Eliminar rubro"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </td>
+                            </tr>
+                            <tr className="bg-white">
+                              <td colSpan={7} className="px-6 py-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 mb-1.5">
+                                  <span className="font-semibold">
+                                    Subrubros de {item.codigo || 'Rubro'} ({subs.length}) · Suma subrubros:{' '}
+                                    <strong className="text-slate-900">{formatMoney(subHijos, config.moneda)}</strong>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRubroDestinoId(item.id);
+                                      setSubrubrosPorItem((prev) => ({
+                                        ...prev,
+                                        [item.id]: [
+                                          ...(prev[item.id] || []),
+                                          { id: 'sub-' + Date.now(), codigo: 'SUB', nombre: 'Nuevo subrubro', unidad: 'm²', cantidad: 1, precioUnitario: 50 }
+                                        ]
+                                      }));
+                                    }}
+                                    className="text-blue-600 hover:underline font-semibold"
+                                  >
+                                    + Subrubro aquí
+                                  </button>
+                                </div>
+                                {subs.map((sr) => (
+                                  <div key={sr.id} className="grid grid-cols-12 gap-2 items-center py-1 text-xs">
+                                    <input
+                                      value={sr.nombre}
+                                      onChange={(e) =>
+                                        setSubrubrosPorItem((prev) => ({
+                                          ...prev,
+                                          [item.id]: (prev[item.id] || []).map((r) =>
+                                            r.id === sr.id ? { ...r, nombre: e.target.value } : r
+                                          )
+                                        }))
+                                      }
+                                      className="col-span-6 rounded border border-slate-200 bg-slate-50 px-2 py-1"
+                                    />
+                                    <input
+                                      type="number"
+                                      value={sr.cantidad}
+                                      onChange={(e) =>
+                                        setSubrubrosPorItem((prev) => ({
+                                          ...prev,
+                                          [item.id]: (prev[item.id] || []).map((r) =>
+                                            r.id === sr.id ? { ...r, cantidad: Number(e.target.value) || 0 } : r
+                                          )
+                                        }))
+                                      }
+                                      className="col-span-2 text-right rounded border border-slate-200 bg-slate-50 px-2 py-1"
+                                    />
+                                    <input
+                                      type="number"
+                                      value={sr.precioUnitario}
+                                      onChange={(e) =>
+                                        setSubrubrosPorItem((prev) => ({
+                                          ...prev,
+                                          [item.id]: (prev[item.id] || []).map((r) =>
+                                            r.id === sr.id ? { ...r, precioUnitario: Number(e.target.value) || 0 } : r
+                                          )
+                                        }))
+                                      }
+                                      className="col-span-3 text-right rounded border border-slate-200 bg-slate-50 px-2 py-1"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSubrubrosPorItem((prev) => ({
+                                          ...prev,
+                                          [item.id]: (prev[item.id] || []).filter((r) => r.id !== sr.id)
+                                        }))
+                                      }
+                                      className="col-span-1 text-rose-500 hover:text-rose-700 justify-self-center"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </td>
+                            </tr>
+                          </React.Fragment>
+                        );
+                      })}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="px-4 py-4 bg-slate-50 border-t border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                    <select
+                      value={rubroDestinoId || itemsPresupuesto[0]?.id || ''}
+                      onChange={(e) => setRubroDestinoId(e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium"
+                    >
+                      {itemsPresupuesto.map((it) => (
+                        <option key={it.id} value={it.id}>
+                          Rubro destino: {it.codigo} — {it.rubro}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="relative flex-1 min-w-[220px]">
+                      <input
+                        value={busquedaSubrubro}
+                        onChange={(e) => setBusquedaSubrubro(e.target.value)}
+                        placeholder="Buscador con filtro inteligente para subrubro / material..."
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => agregarSubrubroDesdeCalculadora(null)}
+                    className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    + Agregar subrubro
+                  </button>
+                </div>
+
+                {busquedaSubrubro.trim().length > 0 && (
+                  <div className="bg-white rounded-xl border border-slate-200 p-2 space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-500 px-2">
+                      Coincidencias inteligentes (clic para ubicar debajo del rubro correspondiente):
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                      {catalogoSugerenciasSubrubros.map((sug) => (
+                        <button
+                          key={sug.id}
+                          type="button"
+                          onClick={() => {
+                            const matchPadre = itemsPresupuesto.find((it) => it.codigo === sug.rubroSugerido);
+                            if (matchPadre) setRubroDestinoId(matchPadre.id);
+                            setCalcMat((prev) => ({
+                              ...prev,
+                              unidad: sug.unidad || prev.unidad,
+                              precioUnitario: sug.precioUnitario || prev.precioUnitario
+                            }));
+                            agregarSubrubroDesdeCalculadora(sug);
+                          }}
+                          className="text-left px-3 py-2 rounded-lg hover:bg-blue-50 border border-slate-100 flex items-center justify-between text-xs"
+                        >
+                          <span className="font-medium text-slate-800 truncate">
+                            <strong className="text-blue-600 mr-1.5">{sug.codigo}</strong>
+                            {sug.nombre}
+                          </span>
+                          <span className="text-slate-500 ml-2 shrink-0">
+                            {formatMoney(sug.precioUnitario, config.moneda)}/{sug.unidad}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="bg-white rounded-xl border border-slate-200 p-3 grid grid-cols-2 sm:grid-cols-6 gap-2 items-end text-xs">
+                  <div>
+                    <label className="text-[10px] font-semibold text-slate-500 uppercase">Largo (m)</label>
+                    <input
+                      type="number"
+                      value={calcMat.largoM}
+                      onChange={(e) => setCalcMat((p) => ({ ...p, largoM: Number(e.target.value) || 0 }))}
+                      className="mt-1 w-full rounded border px-2 py-1.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold text-slate-500 uppercase">Ancho (m)</label>
+                    <input
+                      type="number"
+                      value={calcMat.anchoM}
+                      onChange={(e) => setCalcMat((p) => ({ ...p, anchoM: Number(e.target.value) || 0 }))}
+                      className="mt-1 w-full rounded border px-2 py-1.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold text-slate-500 uppercase">Espesor (m)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={calcMat.espesorM}
+                      onChange={(e) => setCalcMat((p) => ({ ...p, espesorM: Number(e.target.value) || 0 }))}
+                      className="mt-1 w-full rounded border px-2 py-1.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold text-slate-500 uppercase">Desperdicio %</label>
+                    <input
+                      type="number"
+                      value={calcMat.desperdicioPct}
+                      onChange={(e) => setCalcMat((p) => ({ ...p, desperdicioPct: Number(e.target.value) || 0 }))}
+                      className="mt-1 w-full rounded border px-2 py-1.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-semibold text-slate-500 uppercase">Precio Unit.</label>
+                    <input
+                      type="number"
+                      value={calcMat.precioUnitario}
+                      onChange={(e) => setCalcMat((p) => ({ ...p, precioUnitario: Number(e.target.value) || 0 }))}
+                      className="mt-1 w-full rounded border px-2 py-1.5"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => agregarSubrubroDesdeCalculadora(null)}
+                    className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                  >
+                    Agregar a presupuesto ({cantidadCalculadaMat} {calcMat.unidad})
+                  </button>
+                </div>
               </div>
             </div>
           </section>
