@@ -226,6 +226,7 @@ export default function App() {
   const [detalleCalculadora, setDetalleCalculadora] = useState(INITIAL_DETALLE_CALCULADORA);
   const [ganttPlan, setGanttPlan] = useState(INITIAL_GANTT);
 
+  // Filtro inteligente, subrubros y calculadora de materiales
   const [filtroRubro, setFiltroRubro] = useState('');
   const [rubroCalcId, setRubroCalcId] = useState(null);
   const [subrubrosPorItem, setSubrubrosPorItem] = useState({});
@@ -373,6 +374,7 @@ export default function App() {
             itemsPresupuesto: INITIAL_ITEMS_PRESUPUESTO,
             detalleCalculadora: INITIAL_DETALLE_CALCULADORA,
             ganttPlan: INITIAL_GANTT,
+            subrubrosPorItem: {},
             updatedAt: new Date().toISOString()
           }];
           localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(obrasLocal));
@@ -405,6 +407,7 @@ export default function App() {
           itemsPresupuesto: INITIAL_ITEMS_PRESUPUESTO,
           detalleCalculadora: INITIAL_DETALLE_CALCULADORA,
           ganttPlan: INITIAL_GANTT,
+          subrubrosPorItem: {},
           updatedAt: new Date().toISOString()
         };
         try {
@@ -479,7 +482,8 @@ export default function App() {
     recetaOverrides,
     itemsPresupuesto,
     detalleCalculadora,
-    ganttPlan
+    ganttPlan,
+    subrubrosPorItem
   ]);
 
   const crearNuevaObraCloud = async (enBlanco = true) => {
@@ -503,6 +507,7 @@ export default function App() {
       itemsPresupuesto: enBlanco ? [] : INITIAL_ITEMS_PRESUPUESTO,
       detalleCalculadora: enBlanco ? {} : INITIAL_DETALLE_CALCULADORA,
       ganttPlan: enBlanco ? {} : INITIAL_GANTT,
+      subrubrosPorItem: {},
       updatedAt: new Date().toISOString()
     };
     if (db) {
@@ -565,15 +570,20 @@ export default function App() {
   const exportarCSV = () => {
     const filas = [
       ['Codigo', 'Rubro', 'Unidad', 'Cantidad', 'PrecioUnitario', 'AvancePct', 'Subtotal'],
-      ...itemsPresupuesto.map((it) => [
-        it.codigo || '',
-        `"${String(it.rubro || '').replace(/"/g, '""')}"`,
-        it.unidad || '',
-        it.cantidad || 0,
-        it.precioUnitario || 0,
-        it.avancePct || 0,
-        (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0)
-      ])
+      ...itemsPresupuesto.map((it) => {
+        const subs = subrubrosPorItem[it.id] || [];
+        const base = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+        const totalSub = subs.reduce((s, r) => s + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
+        return [
+          it.codigo || '',
+          `"${String(it.rubro || '').replace(/"/g, '""')}"`,
+          it.unidad || '',
+          it.cantidad || 0,
+          it.precioUnitario || 0,
+          it.avancePct || 0,
+          base + totalSub
+        ];
+      })
     ];
     const csv = filas.map((r) => r.join(';')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -638,7 +648,6 @@ export default function App() {
   }, [calcMat]);
 
   const agregarSubrubroDesdeCalculadora = (sugerenciaSeleccionada = null) => {
-    let rubrosActuales = itemsPresupuesto;
     let destinoId = rubroDestinoId || itemsPresupuesto[0]?.id;
 
     if (!destinoId) {
@@ -652,8 +661,7 @@ export default function App() {
         precioUnitario: 0,
         avancePct: 0
       };
-      rubrosActuales = [padreInicial];
-      setItemsPresupuesto(rubrosActuales);
+      setItemsPresupuesto([padreInicial]);
       destinoId = nuevoPadreId;
       setRubroDestinoId(nuevoPadreId);
     }
@@ -682,7 +690,7 @@ export default function App() {
       ...prev,
       [destinoId]: [...(prev[destinoId] || []), nuevoSub]
     }));
-    mostrarToast(`Subrubro agregado debajo del rubro seleccionado`);
+    mostrarToast('Subrubro agregado debajo del rubro seleccionado');
   };
 
   const limpiarFormularioPresupuesto = () => {
@@ -693,6 +701,254 @@ export default function App() {
     setRubroCalcId(null);
     mostrarToast('Formulario limpiado');
   };
+
+  const gastosGenerales = subtotalDirecto * ((Number(config.gastosGeneralesPct) || 0) / 100);
+  const beneficio = (subtotalDirecto + gastosGenerales) * ((Number(config.beneficioPct) || 0) / 100);
+  const netoConMargen = subtotalDirecto + gastosGenerales + beneficio;
+  const iva = netoConMargen * ((Number(config.ivaPct) || 0) / 100);
+  const totalFinal = netoConMargen + iva;
+
+  const avanceGlobalPct = useMemo(() => {
+    if (!itemsPresupuesto.length || subtotalDirecto <= 0) return 0;
+    const ponderado = itemsPresupuesto.reduce((acc, it) => {
+      const subs = subrubrosPorItem[it.id] || [];
+      const base = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+      const totalSub = subs.reduce((s, r) => s + (Number(r.cantidad) || 0) * (Number(r.precioUnitario) || 0), 0);
+      return acc + (base + totalSub) * ((Number(it.avancePct) || 0) / 100);
+    }, 0);
+    return Math.round((ponderado / subtotalDirecto) * 100);
+  }, [itemsPresupuesto, subrubrosPorItem, subtotalDirecto]);
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
+        <div className="flex items-center gap-3 text-sm">
+          <Cloud className="w-5 h-5 animate-pulse text-blue-400" />
+          Cargando entorno de presupuestos...
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentAccount) {
+    return (
+      <>
+        <AuthPortalMinimalista
+          fbUser={fbUser}
+          registeredUsers={registeredUsers}
+          systemSettings={systemSettings}
+          onRegisterLocalUser={(nuevaCuentaConId) => {
+            setRegisteredUsers((prev) => {
+              const existe = prev.some((u) => u.id === nuevaCuentaConId.id);
+              const next = existe
+                ? prev.map((u) => (u.id === nuevaCuentaConId.id ? { ...u, ...nuevaCuentaConId } : u))
+                : [nuevaCuentaConId, ...prev];
+              try {
+                localStorage.setItem('presu_reg_users_v2', JSON.stringify(next));
+              } catch {}
+              return next;
+            });
+          }}
+          onAbrirManual={() => {
+            setPlacaManualIdx(0);
+            setModalManualOpen(true);
+          }}
+          onLoginSuccess={(cuenta, comoAdmin) => {
+            setCurrentAccount(cuenta);
+            setIsAdminSession(Boolean(comoAdmin));
+            setVistaActiva(comoAdmin ? 5 : 0);
+            mostrarToast(comoAdmin ? 'Sesión iniciada como Administrador' : `Bienvenido, ${cuenta.nombre}`);
+          }}
+        />
+        {modalManualOpen && (
+          <ModalVisorManual
+            placaIdx={placaManualIdx}
+            setPlacaIdx={setPlacaManualIdx}
+            onClose={() => setModalManualOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
+
+  const navItems = [
+    { id: 0, label: 'Presupuesto', icon: FileText },
+    { id: 1, label: 'Calculadora', icon: Calculator },
+    { id: 2, label: 'Insumos', icon: Package },
+    { id: 3, label: 'Recetas', icon: Layers },
+    { id: 4, label: 'Cronograma Gantt', icon: CalendarRange },
+    ...(isAdminSession ? [{ id: 5, label: 'Admin', icon: ShieldCheck }] : [])
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col">
+      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 print:hidden">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-sm sm:text-base tracking-tight">{config.proyecto}</span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                  #{config.codigo}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span>{currentAccount.nombre}</span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1">
+                  {syncState === 'guardando' && <Cloud className="w-3.5 h-3.5 text-amber-400 animate-pulse" />}
+                  {syncState === 'sincronizado' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
+                  {syncState === 'error' && <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />}
+                  {syncState === 'guardando' ? 'Guardando...' : syncState === 'error' ? 'Error sync' : 'Sincronizado'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setModalMisObrasOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <FolderOpen className="w-4 h-4 text-blue-400" />
+              Mis Obras ({userWorks.length})
+            </button>
+            <button
+              onClick={exportarCSV}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Download className="w-4 h-4 text-amber-400" />
+              CSV
+            </button>
+            <button
+              onClick={() => {
+                setPlacaManualIdx(0);
+                setModalManualOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <BookOpen className="w-4 h-4 text-emerald-400" />
+              Guía
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Printer className="w-4 h-4" />
+              Imprimir
+            </button>
+            <button
+              onClick={() => {
+                setCurrentAccount(null);
+                setIsAdminSession(false);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <LogOut className="w-4 h-4" />
+              Salir
+            </button>
+          </div>
+        </div>
+
+        <div className="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto pb-2">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = vistaActiva === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setVistaActiva(item.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition ${
+                  active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {Icon && <Icon className="w-4 h-4" />}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard label="Costo Directo" value={formatMoney(subtotalDirecto, config.moneda)} sub={`${itemsPresupuesto.length} rubros`} />
+          <KpiCard label="Neto c/ GG y Beneficio" value={formatMoney(netoConMargen, config.moneda)} sub={`GG ${config.gastosGeneralesPct}% · Ben ${config.beneficioPct}%`} />
+          <KpiCard label={`Total Final (IVA ${config.ivaPct}%)`} value={formatMoney(totalFinal, config.moneda)} sub={`${config.superficie || 0} m² declarados`} highlight />
+          <KpiCard label="Avance Ponderado" value={`${avanceGlobalPct}%`} sub={`Vigencia ${config.vigenciaDias} días`} />
+        </section>
+
+        {vistaActiva === 0 && (
+          <section className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-3">
+              <div className="lg:col-span-2">
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Nombre de Obra</label>
+                <input
+                  value={config.proyecto}
+                  onChange={(e) => setConfig({ ...config, proyecto: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Comitente</label>
+                <input
+                  value={config.comitente || ''}
+                  onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Superficie (m²)</label>
+                <input
+                  type="number"
+                  value={config.superficie}
+                  onChange={(e) => setConfig({ ...config, superficie: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Moneda</label>
+                <select
+                  value={config.moneda || 'USD'}
+                  onChange={(e) => setConfig({ ...config, moneda: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white"
+                >
+                  <option value="USD">USD</option>
+                  <option value="ARS">ARS</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">GG (%)</label>
+                <input
+                  type="number"
+                  value={config.gastosGeneralesPct}
+                  onChange={(e) => setConfig({ ...config, gastosGeneralesPct: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">Beneficio (%)</label>
+                <input
+                  type="number"
+                  value={config.beneficioPct}
+                  onChange={(e) => setConfig({ ...config, beneficioPct: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 uppercase">IVA (%)</label>
+                <input
+                  type="number"
+                  value={config.ivaPct}
+                  onChange={(e) => setConfig({ ...config, ivaPct: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-3">
