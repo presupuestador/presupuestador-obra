@@ -5200,6 +5200,352 @@ export default function App() {
           )}
 
           {/* ====================================================================
+              PESTAÑA "CRONOGRAMA GANTT":
+              - ARRIBA DE LA BARRA DE SEMANAS (FIJO): FECHA ESTIMADA / JORNALES DIARIOS ALBAÑILERÍA / RECALCULAR AUTOMÁTICO
+              - SCROLL VERTICAL SOLO DEBAJO DE LOS TÍTULOS DE SEMANA
+              - SCROLL HORIZONTAL MUEVE SOLO LA GRILLA DE BARRAS (RUBROS Y FECHAS FIJOS)
+          ==================================================================== */}
+          {vistaActiva === 4 && (
+            <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+              <div className="px-4 py-2.5 bg-slate-900 text-white border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <label className="font-bold text-blue-300 uppercase text-[11px]">
+                      Fecha estimada:
+                    </label>
+                    <input
+                      type="date"
+                      value={config.fechaInicioObra || config.fechaPresupuesto || HOY_ISO}
+                      onChange={(e) => setConfig((prev) => ({ ...prev, fechaInicioObra: e.target.value }))}
+                      className="rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-1 text-xs font-semibold"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label className="font-bold text-blue-300 uppercase text-[11px]">
+                      Jornales diarios Albañilería:
+                    </label>
+                    <DecimalTextInput
+                      value={
+                        config.jornalesAlbaDia ??
+                        Math.max(1, Math.round((parseNumeroSeguro(config.jornalesAlbaSemana) || 15) / 5))
+                      }
+                      onValueChange={(num) => aplicarCapacidadJornalesAlbaDiarios(num || 3)}
+                      className="w-16 text-center rounded-lg border border-slate-700 bg-slate-800 text-white px-2 py-1 text-xs font-extrabold"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      aplicarCapacidadJornalesAlbaDiarios(
+                        config.jornalesAlbaDia ??
+                          Math.max(1, Math.round((parseNumeroSeguro(config.jornalesAlbaSemana) || 15) / 5))
+                      )
+                    }
+                    className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                  >
+                    Recalcular automático
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">
+                    A: Albañilería
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">
+                    S: Sanitaria
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">
+                    E: Eléctrica
+                  </span>
+                </div>
+              </div>
+
+              {datosGanttCalculados.tareas.length === 0 ? (
+                <div className="p-10 text-center text-xs text-slate-500">
+                  Cargá sub-rubros en la pestaña <strong>Presupuesto</strong> para calcular automáticamente sus jornales y planificar las barras por semana.
+                </div>
+              ) : (
+                <div className="overflow-auto max-h-[calc(100vh-220px)] relative">
+                  <table className="w-max min-w-full text-xs border-separate border-spacing-0">
+                    <thead className="sticky top-0 z-30">
+                      <tr className="bg-slate-900 text-white text-[10px] uppercase">
+                        <th className="w-[32px] min-w-[32px] max-w-[32px] text-center px-1 py-2 sticky left-0 bg-slate-900 z-40 border-b border-slate-800">
+                          N°
+                        </th>
+                        <th className="w-[190px] min-w-[190px] max-w-[190px] text-left px-2 py-2 sticky left-[32px] bg-slate-900 z-40 border-b border-slate-800">
+                          Sub-rubro
+                        </th>
+                        <th className="w-[46px] min-w-[46px] max-w-[46px] text-right px-1.5 py-2 sticky left-[222px] bg-slate-900 z-40 border-b border-slate-800">
+                          Jorn.
+                        </th>
+                        <th className="w-[38px] min-w-[38px] max-w-[38px] text-center px-1 py-2 sticky left-[268px] bg-slate-900 z-40 border-b border-slate-800">
+                          Gr.
+                        </th>
+                        <th
+                          className="w-[44px] min-w-[44px] max-w-[44px] text-center px-1 py-2 sticky left-[306px] bg-slate-900 z-40 border-b border-slate-800"
+                          title="Cantidad de gente por día"
+                        >
+                          Cuad.
+                        </th>
+                        <th
+                          className="w-[44px] min-w-[44px] max-w-[44px] text-center px-1 py-2 sticky left-[350px] bg-slate-900 z-40 border-b border-slate-800"
+                          title="Semana de comienzo"
+                        >
+                          Sem.
+                        </th>
+                        <th className="w-[74px] min-w-[74px] max-w-[74px] text-center px-1 py-2 sticky left-[394px] bg-slate-900 z-40 border-b border-slate-800">
+                          Inicio
+                        </th>
+                        <th className="w-[74px] min-w-[74px] max-w-[74px] text-center px-1 py-2 sticky left-[468px] bg-slate-900 z-40 border-b border-slate-800 border-r border-r-slate-700">
+                          Fin
+                        </th>
+                        {datosGanttCalculados.semanas.map((sem) => (
+                          <th
+                            key={sem}
+                            className="text-center px-0.5 py-2 min-w-[34px] bg-slate-900 border-b border-l border-slate-800"
+                          >
+                            S{sem}
+                          </th>
+                        ))}
+                      </tr>
+
+                      <tr className="bg-blue-50 text-blue-950 font-bold text-[10px]">
+                        <td
+                          colSpan={8}
+                          className="w-[542px] min-w-[542px] max-w-[542px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-blue-50 z-40 border-b border-blue-200 border-r border-r-blue-200"
+                        >
+                          Gente / día — Albañilería (A)
+                        </td>
+                        {datosGanttCalculados.personalPorSemana.A.map((cant, i) => (
+                          <td
+                            key={i}
+                            className={`text-center py-1 border-b border-l border-blue-200 ${
+                              cant > 0 ? 'bg-blue-600 text-white font-extrabold' : 'bg-blue-50 text-blue-300'
+                            }`}
+                          >
+                            {cant > 0 ? cant : '·'}
+                          </td>
+                        ))}
+                      </tr>
+
+                      <tr className="bg-emerald-50 text-emerald-950 font-bold text-[10px]">
+                        <td
+                          colSpan={8}
+                          className="w-[542px] min-w-[542px] max-w-[542px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-emerald-50 z-40 border-b border-emerald-200 border-r border-r-emerald-200"
+                        >
+                          Gente / día — Sanitaria (S)
+                        </td>
+                        {datosGanttCalculados.personalPorSemana.S.map((cant, i) => (
+                          <td
+                            key={i}
+                            className={`text-center py-1 border-b border-l border-emerald-200 ${
+                              cant > 0 ? 'bg-emerald-600 text-white font-extrabold' : 'bg-emerald-50 text-emerald-300'
+                            }`}
+                          >
+                            {cant > 0 ? cant : '·'}
+                          </td>
+                        ))}
+                      </tr>
+
+                      <tr className="bg-amber-50 text-amber-950 font-bold text-[10px]">
+                        <td
+                          colSpan={8}
+                          className="w-[542px] min-w-[542px] max-w-[542px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-amber-50 z-40 border-b-2 border-slate-300 border-r border-r-amber-200"
+                        >
+                          Gente / día — Eléctrica (E)
+                        </td>
+                        {datosGanttCalculados.personalPorSemana.E.map((cant, i) => (
+                          <td
+                            key={i}
+                            className={`text-center py-1 border-b-2 border-slate-300 border-l border-l-amber-200 ${
+                              cant > 0 ? 'bg-amber-500 text-white font-extrabold' : 'bg-amber-50 text-amber-300'
+                            }`}
+                          >
+                            {cant > 0 ? cant : '·'}
+                          </td>
+                        ))}
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {datosGanttCalculados.tareas.map((tarea) => {
+                        const maxSem = datosGanttCalculados.semanas.length;
+                        const celdasSemanas = [];
+                        let s = 1;
+                        while (s <= maxSem) {
+                          if (s === tarea.semanaInicio) {
+                            const span = Math.min(tarea.semanasDuracion, maxSem - s + 1);
+                            celdasSemanas.push(
+                              <td
+                                key={s}
+                                colSpan={span}
+                                className="px-0.5 py-1.5 border-b border-l border-slate-100"
+                              >
+                                <div className="h-6 rounded-md bg-blue-600 text-white text-[11px] font-extrabold flex items-center justify-between px-1 shadow-2xs select-none">
+                                  <button
+                                    type="button"
+                                    onClick={() => moverBarraGantt(tarea, -1)}
+                                    title="Mover barra 1 semana atrás"
+                                    className="hover:bg-blue-700 rounded p-0.5 transition"
+                                  >
+                                    <ChevronLeft className="w-3.5 h-3.5" />
+                                  </button>
+                                  <span>{tarea.cuadrillaDia}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => moverBarraGantt(tarea, 1)}
+                                    title="Mover barra 1 semana adelante"
+                                    className="hover:bg-blue-700 rounded p-0.5 transition"
+                                  >
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            );
+                            s += span;
+                          } else {
+                            celdasSemanas.push(
+                              <td key={s} className="px-0.5 py-1.5 border-b border-l border-slate-100"></td>
+                            );
+                            s += 1;
+                          }
+                        }
+
+                        return (
+                          <tr key={tarea.id} className="hover:bg-slate-50">
+                            <td className="w-[32px] min-w-[32px] max-w-[32px] px-1 py-1.5 text-center font-bold text-slate-500 sticky left-0 bg-white z-10 border-b border-slate-100">
+                              {tarea.numero}
+                            </td>
+                            <td className="w-[190px] min-w-[190px] max-w-[190px] px-2 py-1.5 font-semibold text-slate-800 truncate sticky left-[32px] bg-white z-10 border-b border-slate-100">
+                              {tarea.nombre}
+                            </td>
+                            <td className="w-[46px] min-w-[46px] max-w-[46px] px-1.5 py-1.5 text-right font-extrabold text-slate-800 sticky left-[222px] bg-white z-10 border-b border-slate-100">
+                              {tarea.jornales}
+                            </td>
+                            <td className="w-[38px] min-w-[38px] max-w-[38px] px-0.5 py-1.5 text-center sticky left-[268px] bg-white z-10 border-b border-slate-100">
+                              <input
+                                type="text"
+                                maxLength={1}
+                                value={tarea.gremio}
+                                onChange={(e) => {
+                                  const v = e.target.value.toUpperCase().replace(/[^ASE]/g, '');
+                                  setGanttPlan((prev) => ({
+                                    ...prev,
+                                    [tarea.id]: {
+                                      ...(prev[tarea.id] || {}),
+                                      gremio: v || 'A',
+                                      cuadrillaDia: tarea.cuadrillaDia,
+                                      semanaInicio: tarea.semanaInicio
+                                    }
+                                  }));
+                                }}
+                                className="w-7 text-center font-extrabold uppercase rounded border border-slate-300 py-0.5 bg-white"
+                              />
+                            </td>
+                            <td className="w-[44px] min-w-[44px] max-w-[44px] px-0.5 py-1.5 text-center sticky left-[306px] bg-white z-10 border-b border-slate-100">
+                              <DecimalTextInput
+                                value={tarea.cuadrillaDia}
+                                onValueChange={(num) =>
+                                  setGanttPlan((prev) => ({
+                                    ...prev,
+                                    [tarea.id]: {
+                                      ...(prev[tarea.id] || {}),
+                                      gremio: tarea.gremio,
+                                      cuadrillaDia: Math.max(1, Math.round(num || 1)),
+                                      semanaInicio: tarea.semanaInicio
+                                    }
+                                  }))
+                                }
+                                className="w-9 text-center font-bold rounded border border-slate-300 py-0.5 bg-white"
+                              />
+                            </td>
+                            <td className="w-[44px] min-w-[44px] max-w-[44px] px-0.5 py-1.5 text-center sticky left-[350px] bg-white z-10 border-b border-slate-100">
+                              <DecimalTextInput
+                                value={tarea.semanaInicio}
+                                onValueChange={(num) =>
+                                  setGanttPlan((prev) => ({
+                                    ...prev,
+                                    [tarea.id]: {
+                                      ...(prev[tarea.id] || {}),
+                                      gremio: tarea.gremio,
+                                      cuadrillaDia: tarea.cuadrillaDia,
+                                      semanaInicio: Math.max(1, Math.round(num || 1))
+                                    }
+                                  }))
+                                }
+                                className="w-9 text-center font-bold rounded border border-slate-300 py-0.5 bg-white"
+                              />
+                            </td>
+                            <td className="w-[74px] min-w-[74px] max-w-[74px] px-1 py-1.5 text-center text-[11px] text-slate-600 sticky left-[394px] bg-white z-10 border-b border-slate-100">
+                              {formatearFechaCorta(tarea.fechaInicioIso)}
+                            </td>
+                            <td className="w-[74px] min-w-[74px] max-w-[74px] px-1 py-1.5 text-center text-[11px] text-slate-600 sticky left-[468px] bg-white z-10 border-b border-slate-100 border-r border-r-slate-300">
+                              {formatearFechaCorta(tarea.fechaFinIso)}
+                            </td>
+                            {celdasSemanas}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* ====================================================================
+              PESTAÑA "ADMIN"
+          ==================================================================== */}
+          {vistaActiva === 5 && isAdminSession && (
+            <PanelAdministradorView
+              systemSettings={systemSettings}
+              registeredUsers={registeredUsers}
+              masterCatalog={masterCatalog}
+              proposals={proposals}
+              onApproveProposal={aprobarPropuestaAdmin}
+              onRenameInsumoGlobal={guardarRenombradoInsumoGlobal}
+              onRenameRecetaGlobal={guardarRenombradoRecetaGlobal}
+              onMergeInsumosGlobal={fusionarInsumosGlobalmente}
+              onMergeRecetasGlobal={fusionarRecetasGlobalmente}
+              onKeepPrivateProposal={async (prop) => {
+                if (db) {
+                  await setDoc(
+                    doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
+                    { status: 'MANTENIDO_PRIVADO', reviewedAt: new Date().toISOString() },
+                    { merge: true }
+                  );
+                }
+                setProposals((prev) =>
+                  prev.map((p) => (p.id === prop.id ? { ...p, status: 'MANTENIDO_PRIVADO' } : p))
+                );
+                mostrarToast('Se mantiene privado para la empresa');
+              }}
+              onUpdateSystemSettings={async (parcial) => {
+                const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
+                setSystemSettings(nuevo);
+                if (db) {
+                  await setDoc(
+                    doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global'),
+                    nuevo,
+                    { merge: true }
+                  );
+                } else {
+                  localStorage.setItem('presu_sys_settings_v4', JSON.stringify(nuevo));
+                }
+                mostrarToast('Configuración global actualizada');
+              }}
+              onSaveMasterCatalog={async (nuevoCatalogo) => {
+                await persistirCatalogoMaestroGlobal(nuevoCatalogo);
+                mostrarToast('Catálogo maestro publicado en la nube');
+              }}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* ====================================================================
           PANTALLA INDEPENDIENTE UNIFICADA PARA CARGAR / EDITAR SUB-RUBRO:
           - UN SOLO CRITERIO PARA CREAR NUEVO Y EDITAR EXISTENTE
           - MONEDA $ / USD + RENDIMIENTO POR UNIDAD O POR CANTIDAD TOTAL
