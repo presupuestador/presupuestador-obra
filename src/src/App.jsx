@@ -42,7 +42,8 @@ import {
   SlidersHorizontal,
   Download,
   RotateCcw,
-  Upload
+  Upload,
+  ClipboardList
 } from 'lucide-react';
 
 // ============================================================================
@@ -779,6 +780,7 @@ export default function App() {
   const saveTimerRef = useRef(null);
   const profileSaveTimerRef = useRef(null);
   const logoInputRef = useRef(null);
+  const ganttScrollRef = useRef(null);
 
   const mostrarToast = (msg, tipo = 'ok') => {
     setToast({ msg, tipo });
@@ -2586,7 +2588,7 @@ export default function App() {
         { id: 0, label: 'Presupuesto', icon: FileText },
         { id: 2, label: 'Insumos', icon: Package },
         { id: 3, label: 'Recetas', icon: Layers },
-        { id: 4, label: 'Cronograma Gantt', icon: CalendarRange }
+        { id: 4, label: 'Cronograma', icon: CalendarRange }
       ];
 
   const insumosFiltradosParaComponente = insumosEfectivos
@@ -2627,15 +2629,15 @@ export default function App() {
 
   const etiquetaImprimirActual =
     vistaActiva === 4
-      ? 'Imprimir Gantt'
+      ? 'Imprimir Cronograma'
       : vistaActiva === 2
       ? 'Imprimir Insumos'
       : vistaActiva === 3
       ? 'Imprimir Recetas'
-      : 'Imprimir';
+      : 'Imprimir Presupuesto';
 
   return (
-    <div className="min-h-screen bg-slate-100 print:bg-white text-slate-900 flex">
+    <div className="h-screen overflow-hidden print:h-auto print:overflow-visible bg-slate-100 print:bg-white text-slate-900 flex">
       {/* INPUT OCULTO PARA SUBIR EL LOGO PERMANENTE DE LA EMPRESA */}
       <input
         ref={logoInputRef}
@@ -2646,13 +2648,15 @@ export default function App() {
       />
 
       {/* ====================================================================
-          BARRA VERTICAL FINA IZQUIERDA (SOLO ÍCONOS, AL PARARSE ARRIBA SE ABRE
-          Y DESPLIEGA TEXTOS; ARRIBA A LA IZQUIERDA SALIR E IMPRIMIR UNO ARRIBA DEL OTRO)
+          FAJA VERTICAL IZQUIERDA EN TODAS LAS PÁGINAS:
+          SOLO ÍCONOS VISIBLES; AL PARARSE ARRIBA SE DESPLIEGAN LOS NOMBRES:
+          SALIR / IMPRIMIR / OBRA / PRESUPUESTO / INSUMOS / RECETAS / CRONOGRAMA /
+          OBRA EMPRESA / CSV / GUÍA / IMPRIMIR MATERIALES
       ==================================================================== */}
-      <aside className="group/sidebar w-14 hover:w-52 bg-slate-950 text-slate-300 border-r border-slate-800/80 flex flex-col justify-between py-3 px-2 transition-all duration-200 sticky top-0 h-screen z-40 shrink-0 overflow-hidden print:hidden">
-        <div className="space-y-4">
-          {/* SALIR E IMPRIMIR UNO ARRIBA DEL OTRO ARRIBA A LA IZQUIERDA */}
-          <div className="space-y-1.5 pb-3 border-b border-slate-800">
+      <aside className="group/sidebar w-14 hover:w-56 bg-slate-950 text-slate-300 border-r border-slate-800 flex flex-col justify-between py-2.5 px-2 transition-all duration-200 h-screen z-40 shrink-0 overflow-y-auto overflow-x-hidden print:hidden">
+        <div className="space-y-2.5">
+          {/* ARRIBA A LA IZQUIERDA: SALIR E IMPRIMIR UNO ARRIBA DEL OTRO */}
+          <div className="space-y-1 pb-2 border-b border-slate-800">
             <button
               type="button"
               onClick={() => {
@@ -2660,7 +2664,7 @@ export default function App() {
                 setIsAdminSession(false);
               }}
               title="Salir"
-              className="w-full h-9 px-2.5 rounded-xl bg-rose-600/15 hover:bg-rose-600 text-rose-300 hover:text-white flex items-center gap-3 transition"
+              className="w-full h-8 px-2.5 rounded-lg bg-rose-600/15 hover:bg-rose-600 text-rose-300 hover:text-white flex items-center gap-3 transition"
             >
               <LogOut className="w-4 h-4 shrink-0" />
               <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
@@ -2673,7 +2677,7 @@ export default function App() {
                 type="button"
                 onClick={imprimirVistaActiva}
                 title={etiquetaImprimirActual}
-                className="w-full h-9 px-2.5 rounded-xl bg-slate-800/90 hover:bg-blue-600 text-slate-200 hover:text-white flex items-center gap-3 transition"
+                className="w-full h-8 px-2.5 rounded-lg bg-slate-800/90 hover:bg-blue-600 text-slate-200 hover:text-white flex items-center gap-3 transition"
               >
                 <Printer className="w-4 h-4 shrink-0" />
                 <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
@@ -2683,8 +2687,8 @@ export default function App() {
             )}
           </div>
 
-          {/* NAVEGACIÓN PRINCIPAL DESPLEGABLE AL PASAR EL CURSOR */}
-          <nav className="space-y-1">
+          {/* LAS 5 PÁGINAS: OBRA / PRESUPUESTO / INSUMOS / RECETAS / CRONOGRAMA */}
+          <nav className="space-y-1 pb-2 border-b border-slate-800">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = vistaActiva === item.id;
@@ -2694,7 +2698,7 @@ export default function App() {
                   type="button"
                   onClick={() => setVistaActiva(item.id)}
                   title={item.label}
-                  className={`w-full h-10 px-2.5 rounded-xl flex items-center gap-3 transition ${
+                  className={`w-full h-9 px-2.5 rounded-lg flex items-center gap-3 transition ${
                     active
                       ? 'bg-blue-600 text-white shadow-sm'
                       : 'text-slate-400 hover:bg-slate-900 hover:text-white'
@@ -2708,47 +2712,87 @@ export default function App() {
               );
             })}
           </nav>
-        </div>
 
-        {/* GUÍA RÁPIDA ABAJO EN LA BARRA LATERAL */}
-        <div className="pt-2 border-t border-slate-800">
-          <button
-            type="button"
-            onClick={() => {
-              setPlacaManualIdx(0);
-              setModalManualOpen(true);
-            }}
-            title="Guía rápida"
-            className="w-full h-9 px-2.5 rounded-xl text-slate-400 hover:bg-slate-900 hover:text-white flex items-center gap-3 transition"
-          >
-            <BookOpen className="w-4 h-4 shrink-0 text-blue-400" />
-            <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
-              Guía
-            </span>
-          </button>
+          {/* HERRAMIENTAS EN TODAS LAS PÁGINAS: OBRA EMPRESA / CSV / GUÍA / IMPRIMIR MATERIALES */}
+          <div className="space-y-1">
+            {!isAdminSession && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setModalMisObrasOpen(true)}
+                  title={`Obra Empresa (${userWorks.length})`}
+                  className="w-full h-8 px-2.5 rounded-lg text-slate-400 hover:bg-slate-900 hover:text-white flex items-center gap-3 transition"
+                >
+                  <FolderOpen className="w-4 h-4 shrink-0 text-blue-400" />
+                  <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
+                    Obra Empresa ({userWorks.length})
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={exportarCSV}
+                  title="Exportar CSV"
+                  className="w-full h-8 px-2.5 rounded-lg text-slate-400 hover:bg-slate-900 hover:text-white flex items-center gap-3 transition"
+                >
+                  <Download className="w-4 h-4 shrink-0 text-amber-400" />
+                  <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
+                    CSV
+                  </span>
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setPlacaManualIdx(0);
+                setModalManualOpen(true);
+              }}
+              title="Guía rápida"
+              className="w-full h-8 px-2.5 rounded-lg text-slate-400 hover:bg-slate-900 hover:text-white flex items-center gap-3 transition"
+            >
+              <BookOpen className="w-4 h-4 shrink-0 text-emerald-400" />
+              <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
+                Guía
+              </span>
+            </button>
+
+            {!isAdminSession && (
+              <button
+                type="button"
+                onClick={() => dispararImpresion('MATERIALES')}
+                title="Imprimir Materiales"
+                className="w-full h-8 px-2.5 rounded-lg text-slate-400 hover:bg-slate-900 hover:text-white flex items-center gap-3 transition"
+              >
+                <ClipboardList className="w-4 h-4 shrink-0 text-indigo-400" />
+                <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
+                  Imprimir Materiales
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </aside>
 
-      {/* CONTENEDOR DERECHO PRINCIPAL */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* ====================================================================
-            CABECERA SUTIL, MODERNA Y MINIMALISTA
-        ==================================================================== */}
-        <header className="bg-white/95 backdrop-blur border-b border-slate-200/80 sticky top-0 z-30 print:hidden">
-          <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+      {/* CONTENEDOR DERECHO CON ALTURA BLOQUEADA PARA QUE SOLO DESPLACEN LAS LISTAS */}
+      <div className="flex-1 min-w-0 h-screen overflow-hidden print:h-auto print:overflow-visible flex flex-col">
+        {/* CABECERA MINIMALISTA */}
+        <header className="bg-white border-b border-slate-200/80 shrink-0 z-30 print:hidden">
+          <div className="max-w-7xl mx-auto px-3 py-1 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => logoInputRef.current?.click()}
                 title="Clic para subir o cambiar el logo permanente de tu empresa"
-                className="group relative h-8 min-w-[74px] max-w-[120px] px-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden transition shrink-0"
+                className="group relative h-7 min-w-[70px] max-w-[115px] px-2 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden transition shrink-0"
               >
                 {companyProfile.empresaLogo ? (
                   <>
                     <img
                       src={companyProfile.empresaLogo}
                       alt="Logo Empresa"
-                      className="max-h-6 max-w-[104px] object-contain"
+                      className="max-h-5 max-w-[100px] object-contain"
                     />
                     <span className="absolute inset-0 bg-slate-900/75 opacity-0 group-hover:opacity-100 text-[9px] font-semibold text-white flex items-center justify-center transition">
                       Logo
@@ -2763,7 +2807,7 @@ export default function App() {
               </button>
 
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-semibold text-xs sm:text-sm text-slate-800 tracking-tight truncate">
+                <span className="font-semibold text-xs text-slate-800 tracking-tight truncate">
                   {config.proyecto}
                 </span>
                 <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">
@@ -2772,7 +2816,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-slate-400 shrink-0">
+            <div className="flex items-center gap-1.5 text-[10px] text-slate-400 shrink-0">
               {syncState === 'guardando' && <Cloud className="w-3.5 h-3.5 text-amber-500 animate-pulse" />}
               {syncState === 'sincronizado' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
               {syncState === 'error' && <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />}
@@ -2784,8 +2828,7 @@ export default function App() {
         </header>
 
         {/* ====================================================================
-            HOJAS DE IMPRESIÓN DEDICADAS SEGÚN LA PÁGINA ACTIVA:
-            1) PRESUPUESTO · 2) CRONOGRAMA GANTT · 3) MATERIALES · 4) RECETAS
+            HOJAS DE IMPRESIÓN DEDICADAS
         ==================================================================== */}
         {printMode === 'PRESUPUESTO' && (
           <div className="hidden print:block w-full max-w-5xl mx-auto p-6 text-neutral-900 bg-white">
@@ -3100,7 +3143,6 @@ export default function App() {
           </div>
         )}
 
-        {/* IMPRESIÓN PDF DE RECETAS (CUANDO SE IMPRIME DESDE LA PÁGINA RECETAS) */}
         {printMode === 'RECETAS' && (
           <div className="hidden print:block w-full max-w-4xl mx-auto p-6 text-neutral-900 bg-white">
             <div className="flex items-start justify-between gap-6 pb-4 border-b-2 border-neutral-900">
@@ -3132,18 +3174,18 @@ export default function App() {
             <table className="w-full text-xs mt-4 border-collapse">
               <thead>
                 <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
-                  <th className="py-2 pr-2 text-left w-10 font-semibold">N°</th>
+                  <th className="py-2 pr-2 text-left w-16 font-semibold">Código</th>
                   <th className="py-2 px-2 text-left font-semibold">Sub-rubro</th>
                   <th className="py-2 px-2 text-center w-20 font-semibold">Unidad</th>
                   <th className="py-2 pl-2 text-right w-32 font-semibold">Unitario</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
-                {recetasEfectivas.map((rec, idx) => {
+                {recetasEfectivas.map((rec) => {
                   const desglose = calcularDesgloseUnitarioReceta(rec);
                   return (
                     <tr key={rec.id}>
-                      <td className="py-1.5 pr-2 text-neutral-500">{idx + 1}</td>
+                      <td className="py-1.5 pr-2 text-neutral-500">{rec.codigo}</td>
                       <td className="py-1.5 px-2 font-medium text-neutral-950">{rec.rubro}</td>
                       <td className="py-1.5 px-2 text-center text-neutral-600">{rec.unidad}</td>
                       <td className="py-1.5 pl-2 text-right font-semibold text-neutral-950">
@@ -3158,202 +3200,207 @@ export default function App() {
         )}
 
         {/* ====================================================================
-            CONTENIDO INTERACTIVO EN PANTALLA
+            CONTENIDO PRINCIPAL CON CABECERAS FIJAS Y SCROLL SOLO EN LAS FILAS
         ==================================================================== */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-2.5 space-y-2.5 print:hidden">
-          {/* ====================================================================
-              CARTELES DE COSTOS MÁS CHICOS Y COMPACTOS
-          ==================================================================== */}
+        <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-3 py-1.5 flex flex-col gap-1.5 overflow-hidden print:hidden">
+          {/* LOS 7 CARTELES CON VALORES BIEN CHICOS Y COMPACTOS */}
           {!isAdminSession && vistaActiva !== 5 && (
-            <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+            <section className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1 shrink-0">
               <CompactKpiButton
                 label="Costo Directo"
                 value={fmtMoney(totalesObra.costoDirecto)}
                 sub={`${rubrosActivosConSubrubros.length} rubros`}
               />
               <CompactKpiButton
-                label="Neto"
-                value={fmtMoney(totalesObra.neto)}
-                sub="Sin imp."
-              />
-              <CompactKpiButton
                 label="Materiales"
                 value={fmtMoney(totalesObra.totalMateriales)}
-                sub={`Desp. +${config.desperdicioMatPct ?? 5}%`}
+                sub={`+${config.desperdicioMatPct ?? 5}% desp.`}
               />
               <CompactKpiButton
                 label="Mano de Obra"
                 value={fmtMoney(totalesObra.totalManoObra)}
-                sub={`${totalesObra.totalJornalesMO} jorn. · LLSS ${config.llssPct ?? 71.8}%`}
+                sub={`${totalesObra.totalJornalesMO} jorn.`}
               />
               <CompactKpiButton
                 label="Beneficio"
                 value={fmtMoney(totalesObra.beneficio)}
-                sub={`Margen ${config.beneficioPct ?? 20}%`}
+                sub={`${config.beneficioPct ?? 20}%`}
+              />
+              <CompactKpiButton
+                label="Neto"
+                value={fmtMoney(totalesObra.neto)}
+                sub="Subtotales"
+              />
+              <CompactKpiButton
+                label="LLSS"
+                value={fmtMoney(totalesObra.llssMonto)}
+                sub={`${config.llssPct ?? 71.8}% MO`}
               />
               <CompactKpiButton
                 label="Total Final"
                 value={fmtMoney(totalesObra.totalCostoObra)}
-                sub={`LLSS + IVA ${config.ivaPct ?? 22}%`}
+                sub={`IVA ${config.ivaPct ?? 22}%`}
                 highlight
               />
             </section>
           )}
 
           {/* ====================================================================
-              PESTAÑA "OBRA": TODOS LOS TÍTULOS UNIFICADOS CON EL CELESTE DE MONEDA
+              PESTAÑA "OBRA":
+              - TÍTULO: "DATOS EMPRESA / PROPIETARIO / OBRA"
+              - TODOS LOS TEXTOS UNIFICADOS EN AZUL COMO EL TÍTULO
           ==================================================================== */}
           {vistaActiva === 6 && (
-            <section className="space-y-3">
-              <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-5 space-y-4 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <section className="flex-1 min-h-0 overflow-y-auto">
+              <div className="bg-slate-900 text-blue-300 rounded-2xl border border-slate-800 p-4 space-y-3.5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                   <div>
                     <h2 className="text-sm font-bold uppercase tracking-wider text-blue-300">
-                      Datos de Empresa, Obra, Cliente e Indicadores Globales
+                      DATOS EMPRESA / PROPIETARIO / OBRA
                     </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-[11px] text-blue-300/80 mt-0.5">
                       Los datos de empresa quedan guardados por defecto. Valores base: LLSS 71.8 · IVA 22 · Beneficio 20 · Desperdicio 5 · Rendimiento 90.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setVistaActiva(0)}
-                    className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold"
+                    className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-blue-50 text-xs font-semibold"
                   >
                     Ir a Presupuesto →
                   </button>
                 </div>
 
-                {/* DATOS DE EMPRESA PERSISTENTES (TÍTULOS EN CELESTE DE MONEDA) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                {/* DATOS DE EMPRESA */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Nombre de Empresa</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Nombre de Empresa</label>
                     <input
                       type="text"
                       value={config.empresaNombre ?? ''}
                       onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaNombre', e.target.value)}
                       placeholder="Empresa o Estudio"
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 placeholder:text-blue-300/35 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Representante (Firma)</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Representante (Firma)</label>
                     <input
                       type="text"
                       value={config.empresaRepresentante ?? ''}
                       onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaRepresentante', e.target.value)}
                       placeholder="Nombre de quien firma"
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 placeholder:text-blue-300/35 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">RUT de la Empresa</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">RUT de la Empresa</label>
                     <input
                       type="text"
                       value={config.empresaRut ?? ''}
                       onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaRut', e.target.value)}
                       placeholder="N° de RUT"
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 placeholder:text-blue-300/35 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Dirección Empresa</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Dirección Empresa</label>
                     <input
                       type="text"
                       value={config.empresaDireccion ?? ''}
                       onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaDireccion', e.target.value)}
                       placeholder="Dirección comercial"
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 placeholder:text-blue-300/35 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Correo Empresa</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Correo Empresa</label>
                     <input
                       type="text"
                       value={config.empresaCorreo ?? ''}
                       onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaCorreo', e.target.value)}
                       placeholder="correo@empresa.com"
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 placeholder:text-blue-300/35 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Teléfono Empresa</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Teléfono Empresa</label>
                     <input
                       type="text"
                       value={config.empresaTelefono ?? ''}
                       onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaTelefono', e.target.value)}
                       placeholder="Teléfono"
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 placeholder:text-blue-300/35 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                 </div>
 
-                {/* DATOS DE OBRA Y CLIENTE (TÍTULOS EN CELESTE DE MONEDA) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                {/* PROPIETARIO Y OBRA */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Nombre Obra / Proyecto</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Nombre Obra / Proyecto</label>
                     <input
                       type="text"
                       value={config.proyecto || ''}
                       onChange={(e) => setConfig({ ...config, proyecto: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Cliente</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Propietario / Cliente</label>
                     <input
                       type="text"
                       value={config.comitente || ''}
                       onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Domicilio de Obra</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Domicilio de Obra</label>
                     <input
                       type="text"
                       value={config.domicilio || ''}
                       onChange={(e) => setConfig({ ...config, domicilio: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Teléfono Cliente</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Teléfono Propietario</label>
                     <input
                       type="text"
                       value={config.telefono || ''}
                       onChange={(e) => setConfig({ ...config, telefono: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Correo Cliente</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Correo Propietario</label>
                     <input
                       type="text"
                       value={config.correo || ''}
                       onChange={(e) => setConfig({ ...config, correo: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Fecha Fija Presup.</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Fecha Fija Presup.</label>
                     <input
                       type="date"
                       value={config.fechaPresupuesto || HOY_ISO}
                       onChange={(e) => setConfig({ ...config, fechaPresupuesto: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                 </div>
 
-                {/* INDICADORES GLOBALES (TÍTULOS EN CELESTE DE MONEDA) */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-3 pt-1">
+                {/* PARÁMETROS DE OBRA */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2.5 pt-1">
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Moneda</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Moneda</label>
                     <select
                       value={config.moneda === 'ARS' ? 'USD' : config.moneda || 'USD'}
                       onChange={(e) => cambiarMonedaActiva(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2 py-1.5 text-xs"
                     >
                       <option value="USD">USD</option>
                       <option value="URU">$ URU</option>
@@ -3363,11 +3410,11 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Tipo de Obra</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Tipo de Obra</label>
                     <select
                       value={config.tipoObra || 'CONTRATO'}
                       onChange={(e) => setConfig({ ...config, tipoObra: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2 py-1.5 text-xs"
                     >
                       <option value="CONTRATO">Contrato</option>
                       <option value="ADMINISTRACION">Administración</option>
@@ -3375,74 +3422,74 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">LLSS % (MO)</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">LLSS % (MO)</label>
                     <DecimalTextInput
                       value={config.llssPct ?? 71.8}
                       onValueChange={(num) => setConfig({ ...config, llssPct: num })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm font-semibold"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs font-semibold"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">IVA %</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">IVA %</label>
                     <DecimalTextInput
                       value={config.ivaPct ?? 22}
                       onValueChange={(num) => setConfig({ ...config, ivaPct: num })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Beneficio %</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Beneficio %</label>
                     <DecimalTextInput
                       value={config.beneficioPct ?? 20}
                       onValueChange={(num) => setConfig({ ...config, beneficioPct: num })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Desperdicio %</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Desperdicio %</label>
                     <DecimalTextInput
                       value={config.desperdicioMatPct ?? 5}
                       onValueChange={(num) => setConfig({ ...config, desperdicioMatPct: num })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Rendimiento %</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Rendimiento %</label>
                     <DecimalTextInput
                       value={config.rendimientoMoPct ?? 90}
                       onValueChange={(num) => setConfig({ ...config, rendimientoMoPct: num || 90 })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">TC $ UYU/USD</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">TC $ UYU/USD</label>
                     <DecimalTextInput
                       value={config.tcUyu ?? 42.5}
                       onValueChange={(num) => setConfig({ ...config, tcUyu: num || 42.5 })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">UI BROU ($)</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">UI BROU ($)</label>
                     <DecimalTextInput
                       value={config.valorUiBrou ?? 6.18}
                       onValueChange={(num) => setConfig({ ...config, valorUiBrou: num || 6.18 })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Superficie m²</label>
+                    <label className="text-[10px] font-semibold text-blue-300 uppercase">Superficie m²</label>
                     <DecimalTextInput
                       value={config.superficie ?? 120}
                       onValueChange={(num) => setConfig({ ...config, superficie: num })}
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-blue-200 px-2.5 py-1.5 text-xs"
                     />
                   </div>
                 </div>
@@ -3452,39 +3499,38 @@ export default function App() {
 
           {/* ====================================================================
               PESTAÑA "INSUMOS":
-              UNA SOLA PLANILLA CON CAMBIO ARBITRARIO ENTRE $ (UYU) Y USD ARRIBA
+              - UNA SOLA PLANILLA
+              - EN LA TIRA FIJA ARRIBA DE LOS IMPORTES APARECEN LAS MONEDAS
+              - TÍTULOS FIJOS, SOLO SE MUEVEN LOS MATERIALES CON EL SCROLL
           ==================================================================== */}
           {vistaActiva === 2 && (
-            <section className="space-y-3">
+            <section className="flex-1 min-h-0 flex flex-col gap-1.5">
               {isAdminSession &&
                 proposals.filter((p) => p.tipoPropuesta === 'PRECIO_INSUMO' && p.status === 'PENDIENTE').length > 0 && (
-                  <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-2 shadow-xs">
-                    <div className="text-xs font-extrabold uppercase text-amber-900">
-                      Cambios de precios de insumos pendientes de validar
+                  <div className="bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-1.5 shrink-0 max-h-32 overflow-y-auto">
+                    <div className="text-[11px] font-extrabold uppercase text-amber-900">
+                      Cambios de precios pendientes de validar
                     </div>
                     <div className="divide-y divide-amber-200 bg-white rounded-lg border border-amber-200">
                       {proposals
                         .filter((p) => p.tipoPropuesta === 'PRECIO_INSUMO' && p.status === 'PENDIENTE')
                         .map((prop) => (
-                          <div key={prop.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div key={prop.id} className="p-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div>
                               <span className="font-bold text-slate-900">{prop.insumoNombre}</span>{' '}
-                              <span className="text-slate-500">({prop.insumoUnidad})</span> · Empresa:{' '}
-                              <strong>{prop.ownerNombre}</strong>
-                              <div className="text-[11px] text-slate-600">
-                                Anterior: <strong>US$ {Number(prop.precioAnteriorUsd || 0).toFixed(2)}</strong> → Nuevo:{' '}
-                                <strong className="text-emerald-700">
-                                  US$ {Number(prop.precioNuevoUsd || 0).toFixed(2)} ($ {((Number(prop.precioNuevoUsd) || 0) * (parseNumeroSeguro(config.tcUyu) || 42.5)).toFixed(2)})
-                                </strong>
-                              </div>
+                              <span className="text-slate-500">({prop.insumoUnidad})</span> ·{' '}
+                              <strong>{prop.ownerNombre}</strong> · US$ {Number(prop.precioAnteriorUsd || 0).toFixed(2)} →{' '}
+                              <strong className="text-emerald-700">
+                                US$ {Number(prop.precioNuevoUsd || 0).toFixed(2)}
+                              </strong>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => validarCambioPrecioInsumoAdmin(prop)}
-                                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                                className="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                               >
-                                Validar cambio de precio
+                                Validar
                               </button>
                               <button
                                 type="button"
@@ -3500,7 +3546,7 @@ export default function App() {
                                     prev.map((x) => (x.id === prop.id ? { ...x, status: 'DESCARTADO' } : x))
                                   );
                                 }}
-                                className="px-2.5 py-1 rounded-lg border border-slate-300 text-slate-600 font-semibold"
+                                className="px-2 py-0.5 rounded border border-slate-300 text-slate-600 font-semibold"
                               >
                                 Descartar
                               </button>
@@ -3511,194 +3557,147 @@ export default function App() {
                   </div>
                 )}
 
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-                <div className="px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-3 bg-slate-50">
-                  <div>
-                    <h2 className="font-bold text-slate-800 text-xs sm:text-sm">
-                      Insumos y Materiales
+              <div className="flex-1 min-h-0 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+                {/* TIRA SUPERIOR FIJA CON LAS MONEDAS ARRIBA DE LA COLUMNA DE IMPORTES */}
+                <div className="px-3 py-1.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-slate-800 text-xs uppercase tracking-wide">
+                      Insumos y Materiales ({(isAdminSession || mostrarTodosInsumos ? insumosEfectivos : insumosParaMostrar).length})
                     </h2>
-                    <p className="text-[11px] text-slate-500">
-                      Cambiá entre <strong>$</strong> y <strong>USD</strong> para verificar o cargar precios (quedan grabados en base única). Doble clic en el nombre para renombrar.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* CONMUTADOR $ / USD PARA LA PLANILLA ÚNICA DE INSUMOS */}
-                    <div className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 bg-slate-100 text-xs font-bold">
-                      <button
-                        type="button"
-                        onClick={() => setMonedaInsumos('URU')}
-                        className={`px-3 py-1 rounded-lg transition ${
-                          monedaInsumos === 'URU'
-                            ? 'bg-blue-600 text-white shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        $ (Pesos)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMonedaInsumos('USD')}
-                        className={`px-3 py-1 rounded-lg transition ${
-                          monedaInsumos === 'USD'
-                            ? 'bg-blue-600 text-white shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        USD
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs">
-                      <span className="text-slate-500 font-semibold">TC $:</span>
-                      <DecimalTextInput
-                        value={config.tcUyu ?? 42.5}
-                        onValueChange={(num) => setConfig((prev) => ({ ...prev, tcUyu: num || 42.5 }))}
-                        className="w-14 text-right font-bold text-slate-800 focus:outline-none"
-                      />
-                    </div>
-
                     {!isAdminSession && (
                       <button
                         type="button"
                         onClick={() => setMostrarTodosInsumos((v) => !v)}
-                        className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold"
+                        className="px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold"
                       >
-                        {mostrarTodosInsumos ? 'Solo vinculados' : 'Ver todo el catálogo'}
+                        {mostrarTodosInsumos ? 'Ver solo vinculados' : 'Ver todos los materiales'}
                       </button>
                     )}
                   </div>
+
+                  {/* MONEDAS ALINEADAS ARRIBA DE LOS IMPORTES */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase text-slate-500">Moneda costos:</span>
+                    <CurrencySwitcher moneda={config.moneda} onChange={cambiarMonedaActiva} />
+                  </div>
                 </div>
 
-                {(() => {
-                  const tcUyuActual = parseNumeroSeguro(config.tcUyu) || 42.5;
-                  const esPesos = monedaInsumos === 'URU';
-                  const factorIns = esPesos ? tcUyuActual : 1;
-                  const listaTabla = isAdminSession || mostrarTodosInsumos ? insumosEfectivos : insumosParaMostrar;
+                {/* TÍTULOS DE COLUMNAS FIJOS */}
+                <div className="grid grid-cols-12 gap-2 px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-600 shrink-0">
+                  <div className="col-span-1">N°</div>
+                  <div className={isAdminSession ? 'col-span-7' : 'col-span-5'}>
+                    Material / Insumo (doble clic renombra)
+                  </div>
+                  <div className="col-span-2 text-center">Unidad</div>
+                  {!isAdminSession && <div className="col-span-2 text-right">Cant. Obra</div>}
+                  <div className="col-span-2 text-right">Costo ({simboloMoneda(config.moneda)})</div>
+                </div>
 
-                  if (listaTabla.length === 0) {
-                    return (
-                      <div className="p-8 text-center space-y-2 text-xs text-slate-500">
-                        <div className="font-bold text-slate-700">
-                          No hay insumos vinculados al presupuesto todavía
-                        </div>
-                        <p>
-                          Cargá sub-rubros en <strong>Presupuesto</strong> o tocá{' '}
+                {/* LISTA MÓVIL CON SCROLL SOLO EN LOS MATERIALES */}
+                <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+                  {(() => {
+                    const listaTabla =
+                      isAdminSession || mostrarTodosInsumos ? insumosEfectivos : insumosParaMostrar;
+
+                    if (listaTabla.length === 0) {
+                      return (
+                        <div className="p-8 text-center space-y-2 text-xs text-slate-500">
+                          <div className="font-bold text-slate-700">
+                            No hay materiales vinculados al presupuesto todavía
+                          </div>
                           <button
                             type="button"
                             onClick={() => setMostrarTodosInsumos(true)}
-                            className="text-blue-600 font-bold hover:underline"
+                            className="px-3 py-1 rounded-lg bg-blue-600 text-white font-semibold"
                           >
-                            Ver todo el catálogo
-                          </button>{' '}
-                          para verificar o cargar precios en $ o USD.
-                        </p>
-                      </div>
-                    );
-                  }
+                            Ver todos los materiales ({insumosEfectivos.length})
+                          </button>
+                        </div>
+                      );
+                    }
 
-                  return (
-                    <div className="overflow-x-auto max-h-[calc(100vh-220px)] overflow-y-auto">
-                      <table className="w-full text-xs">
-                        <thead className="bg-slate-100 text-[10px] uppercase text-slate-600 border-b sticky top-0 z-10">
-                          <tr>
-                            <th className="text-left px-3 py-2 w-12">N°</th>
-                            <th className="text-left px-3 py-2">Material / Insumo (doble clic renombra)</th>
-                            <th className="text-center px-2 py-2 w-20">Unidad</th>
-                            {!isAdminSession && (
-                              <th className="text-right px-3 py-2 w-28">Cant. en Obra</th>
+                    return listaTabla.map((ins, idx) => {
+                      const precioMostrado = Number(((ins.precioEfectivo || 0) * factorMoneda).toFixed(2));
+                      const cantObra = insumosVinculadosMap.get(ins.id) || 0;
+                      return (
+                        <div
+                          key={ins.id}
+                          className="grid grid-cols-12 gap-2 px-3 py-1.5 items-center text-xs hover:bg-slate-50"
+                        >
+                          <div className="col-span-1 text-slate-400 font-semibold">{idx + 1}</div>
+                          <div className={isAdminSession ? 'col-span-7 min-w-0' : 'col-span-5 min-w-0'}>
+                            {editingInsumoId === ins.id ? (
+                              <input
+                                autoFocus
+                                type="text"
+                                value={editingInsumoNombre}
+                                onChange={(e) => setEditingInsumoNombre(e.target.value)}
+                                onBlur={() => guardarRenombradoInsumoGlobal(ins, editingInsumoNombre)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') guardarRenombradoInsumoGlobal(ins, editingInsumoNombre);
+                                  if (e.key === 'Escape') setEditingInsumoId(null);
+                                }}
+                                className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-0.5 font-bold text-slate-900"
+                              />
+                            ) : (
+                              <div
+                                onDoubleClick={() => {
+                                  setEditingInsumoId(ins.id);
+                                  setEditingInsumoNombre(ins.nombre);
+                                }}
+                                title="Doble clic para renombrar material"
+                                className="font-medium text-slate-800 cursor-pointer hover:text-blue-700 truncate select-none"
+                              >
+                                {ins.nombre}
+                              </div>
                             )}
-                            <th className="text-right px-4 py-2 w-36">
-                              Precio ({esPesos ? '$ UYU' : 'USD'})
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {listaTabla.map((ins, idx) => {
-                            const precioMostrado = Number(((ins.precioEfectivo || 0) * factorIns).toFixed(2));
-                            const cantObra = insumosVinculadosMap.get(ins.id) || 0;
-                            return (
-                              <tr key={ins.id} className="hover:bg-slate-50">
-                                <td className="px-3 py-1.5 text-slate-400 font-semibold">{idx + 1}</td>
-                                <td className="px-3 py-1.5">
-                                  {editingInsumoId === ins.id ? (
-                                    <input
-                                      autoFocus
-                                      type="text"
-                                      value={editingInsumoNombre}
-                                      onChange={(e) => setEditingInsumoNombre(e.target.value)}
-                                      onBlur={() => guardarRenombradoInsumoGlobal(ins, editingInsumoNombre)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') guardarRenombradoInsumoGlobal(ins, editingInsumoNombre);
-                                        if (e.key === 'Escape') setEditingInsumoId(null);
-                                      }}
-                                      className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-1 font-bold text-slate-900"
-                                    />
-                                  ) : (
-                                    <div
-                                      onDoubleClick={() => {
-                                        setEditingInsumoId(ins.id);
-                                        setEditingInsumoNombre(ins.nombre);
-                                      }}
-                                      title="Doble clic para cambiar el nombre"
-                                      className="font-medium text-slate-800 cursor-pointer hover:text-blue-700 select-none"
-                                    >
-                                      {ins.nombre}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="px-2 py-1.5 text-center text-slate-500 font-semibold">
-                                  {ins.unidad}
-                                </td>
-                                {!isAdminSession && (
-                                  <td className="px-3 py-1.5 text-right text-slate-600 font-medium">
-                                    {cantObra > 0
-                                      ? cantObra.toLocaleString('es-UY', { maximumFractionDigits: 2 })
-                                      : '—'}
-                                  </td>
-                                )}
-                                <td className="px-4 py-1.5">
-                                  <DecimalTextInput
-                                    value={precioMostrado}
-                                    onValueChange={(num) =>
-                                      actualizarPrecioInsumoConValidacion(
-                                        ins,
-                                        esPesos ? num / tcUyuActual : num
-                                      )
-                                    }
-                                    className="w-full text-right rounded-lg border border-slate-200 px-2.5 py-1 font-bold text-slate-900"
-                                  />
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  );
-                })()}
+                          </div>
+                          <div className="col-span-2 text-center text-slate-500 font-semibold">
+                            {ins.unidad}
+                          </div>
+                          {!isAdminSession && (
+                            <div className="col-span-2 text-right text-slate-600 font-medium">
+                              {cantObra > 0
+                                ? cantObra.toLocaleString('es-UY', { maximumFractionDigits: 2 })
+                                : '—'}
+                            </div>
+                          )}
+                          <div className="col-span-2">
+                            <DecimalTextInput
+                              value={precioMostrado}
+                              onValueChange={(num) =>
+                                actualizarPrecioInsumoConValidacion(
+                                  ins,
+                                  num / (factorMoneda || 1)
+                                )
+                              }
+                              className="w-full text-right rounded-lg border border-slate-200 px-2 py-1 font-bold text-slate-900"
+                            />
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
               </div>
             </section>
           )}
 
           {/* ====================================================================
               PESTAÑA "RECETAS":
-              - FILTRO Y TÍTULOS (N° / SUB-RUBRO / UNIDAD / UNITARIO) FIJOS ARRIBA
-              - SIN RUBRO PADRE EN EL LISTADO INFERIOR (SOLO SUB-RUBRO)
-              - BARRA DESPLAZADORA AFECTA SOLO A LA LISTA DE SUB-RUBROS
+              - BUSCADOR CON FILTRO Y MONEDAS FIJO ARRIBA
+              - TÍTULOS FIJOS: CÓDIGO / SUB RUBRO / UNIDAD / UNITARIO / ACCIONES
+              - BOTONES PARA EDITAR O CALCULAR RENDIMIENTO
           ==================================================================== */}
           {vistaActiva === 3 && (
-            <section className="space-y-2.5">
+            <section className="flex-1 min-h-0 flex flex-col gap-1.5">
               {proposals.filter((p) => p.tipoPropuesta !== 'PRECIO_INSUMO' && p.status === 'PENDIENTE' && p.receta)
                 .length > 0 && (
-                <div className="bg-amber-50 border border-amber-400 rounded-xl p-3 space-y-2 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase text-amber-950">
-                      Rubros de Empresas Pendientes para Validar
-                    </span>
+                <div className="bg-amber-50 border border-amber-400 rounded-xl p-2.5 space-y-1.5 shrink-0 max-h-36 overflow-y-auto">
+                  <div className="text-[11px] font-extrabold uppercase text-amber-950">
+                    Rubros de Empresas Pendientes para Validar
                   </div>
-
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                  <div className="space-y-1">
                     {proposals
                       .filter((p) => p.tipoPropuesta !== 'PRECIO_INSUMO' && p.status === 'PENDIENTE' && p.receta)
                       .map((prop) => {
@@ -3706,19 +3705,18 @@ export default function App() {
                         const recMostrar = editandoProp ? propuestaRecetaDraft : prop.receta;
 
                         return (
-                          <div key={prop.id} className="bg-white rounded-lg border border-amber-200 p-2.5 space-y-2 text-xs">
+                          <div key={prop.id} className="bg-white rounded-lg border border-amber-200 p-2 space-y-1.5 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <span className="font-bold text-slate-900">{recMostrar?.rubro}</span>
-                                <span className="ml-2 text-slate-500 font-semibold">
+                                <span className="ml-1.5 text-slate-500 font-semibold">
                                   ({recMostrar?.unidad || 'm²'})
                                 </span>
                                 <span className="ml-2 text-[11px] text-slate-400">
                                   · {prop.ownerNombre || prop.ownerEmail || 'Empresa'}
                                 </span>
                               </div>
-
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -3733,18 +3731,17 @@ export default function App() {
                                       });
                                     }
                                   }}
-                                  className="px-2.5 py-1 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-800 font-bold"
+                                  className="px-2 py-0.5 rounded border border-indigo-300 bg-indigo-50 text-indigo-800 font-bold"
                                 >
                                   {editandoProp ? 'Cerrar' : 'Editar'}
                                 </button>
-
                                 {isAdminSession && (
                                   <button
                                     type="button"
                                     onClick={() =>
                                       aprobarPropuestaAdmin(prop, editandoProp ? propuestaRecetaDraft : null)
                                     }
-                                    className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                                    className="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                                   >
                                     Validar
                                   </button>
@@ -3753,20 +3750,18 @@ export default function App() {
                             </div>
 
                             {editandoProp && (
-                              <div className="pt-2 border-t border-amber-100 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                              <div className="pt-1.5 border-t border-amber-100 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                                 <div className="sm:col-span-5">
-                                  <label className="text-[10px] font-bold uppercase text-slate-500">Nombre Sub-rubro</label>
                                   <input
                                     type="text"
                                     value={propuestaRecetaDraft.rubro || ''}
                                     onChange={(e) =>
                                       setPropuestaRecetaDraft((p) => ({ ...p, rubro: e.target.value }))
                                     }
-                                    className="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1"
+                                    className="w-full rounded border border-slate-300 px-2 py-1"
                                   />
                                 </div>
                                 <div className="sm:col-span-5">
-                                  <label className="text-[10px] font-bold uppercase text-slate-500">Rubro Principal</label>
                                   <input
                                     type="text"
                                     list="lista-rubros-prop"
@@ -3774,7 +3769,7 @@ export default function App() {
                                     onChange={(e) =>
                                       setPropuestaRecetaDraft((p) => ({ ...p, rubroPadre: e.target.value }))
                                     }
-                                    className="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1"
+                                    className="w-full rounded border border-slate-300 px-2 py-1"
                                   />
                                   <datalist id="lista-rubros-prop">
                                     {rubrosPadreDisponibles.map((rp) => (
@@ -3783,14 +3778,13 @@ export default function App() {
                                   </datalist>
                                 </div>
                                 <div className="sm:col-span-2">
-                                  <label className="text-[10px] font-bold uppercase text-slate-500">Unidad</label>
                                   <input
                                     type="text"
                                     value={propuestaRecetaDraft.unidad || 'm²'}
                                     onChange={(e) =>
                                       setPropuestaRecetaDraft((p) => ({ ...p, unidad: e.target.value }))
                                     }
-                                    className="mt-0.5 w-full rounded-lg border border-slate-300 px-2 py-1 text-center font-bold"
+                                    className="w-full rounded border border-slate-300 px-2 py-1 text-center font-bold"
                                   />
                                 </div>
                               </div>
@@ -3802,17 +3796,17 @@ export default function App() {
                 </div>
               )}
 
-              {/* CONTENEDOR CON FILTRO Y TÍTULOS FIJOS ARRIBA + SCROLL SOLO EN LA LISTA */}
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-                <div className="p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
-                  <div className="relative flex-1 min-w-[240px]">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <div className="flex-1 min-h-0 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+                {/* BUSCADOR CON FILTRO Y MONEDAS FIJO */}
+                <div className="px-3 py-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white shrink-0">
+                  <div className="relative flex-1 min-w-[220px]">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2" />
                     <input
                       type="text"
                       value={filtroRecetasCliente}
                       onChange={(e) => setFiltroRecetasCliente(e.target.value)}
-                      placeholder="Filtrar sub-rubro..."
-                      className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+                      placeholder="Filtrar por código o sub-rubro..."
+                      className="w-full pl-8 pr-3 py-1 rounded-lg border border-slate-300 text-xs"
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -3824,7 +3818,7 @@ export default function App() {
                           setVistaActiva(0);
                           setNuevoSubOpen(true);
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                        className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
                       >
                         + Nuevo Sub-rubro
                       </button>
@@ -3832,33 +3826,35 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* REFERENCIAS / TÍTULOS FIJOS ABAJO DEL FILTRO: N° / SUB-RUBRO / UNIDAD / UNITARIO */}
-                <div className="grid grid-cols-12 gap-2 px-4 py-2 bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-600">
-                  <div className="col-span-1">N°</div>
-                  <div className="col-span-6">Sub-rubro</div>
+                {/* TÍTULOS FIJOS: CÓDIGO / SUB RUBRO / UNIDAD / UNITARIO / ACCIONES */}
+                <div className="grid grid-cols-12 gap-2 px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-600 shrink-0">
+                  <div className="col-span-2">Código</div>
+                  <div className="col-span-5">Sub-rubro</div>
                   <div className="col-span-1 text-center">Unidad</div>
                   <div className="col-span-2 text-right">Unitario ({simboloMoneda(config.moneda)})</div>
-                  <div className="col-span-2 text-right">Acciones</div>
+                  <div className="col-span-2 text-right">Rendimiento</div>
                 </div>
 
-                {/* BARRA DESPLAZADORA AFECTA SOLO A LA LISTA DE SUB-RUBROS */}
-                <div className="divide-y divide-slate-100 max-h-[calc(100vh-250px)] overflow-y-auto">
+                {/* SCROLL SOLO EN LA LISTA DE SUB-RUBROS */}
+                <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
                   {recetasEfectivas
                     .filter((rec) => {
                       const q = normalizarTexto(filtroRecetasCliente);
                       if (!q) return true;
-                      return normalizarTexto(`${rec.rubro} ${rec.codigo}`).includes(q);
+                      return normalizarTexto(`${rec.codigo} ${rec.rubro}`).includes(q);
                     })
-                    .map((rec, idxRec) => {
+                    .map((rec) => {
                       const estaEditando = recetaClienteEditId === rec.id && recetaClienteDraft;
                       const baseRec = estaEditando ? recetaClienteDraft : rec;
                       const desglose = calcularDesgloseUnitarioReceta(baseRec);
 
                       return (
-                        <div key={rec.id} className="px-4 py-2.5 hover:bg-slate-50/70 transition">
+                        <div key={rec.id} className="px-3 py-2 hover:bg-slate-50/70 transition">
                           <div className="grid grid-cols-12 gap-2 items-center text-xs">
-                            <div className="col-span-1 text-slate-400 font-semibold">{idxRec + 1}</div>
-                            <div className="col-span-6 font-semibold text-slate-800 truncate">
+                            <div className="col-span-2 font-bold text-blue-600 truncate">
+                              {rec.codigo}
+                            </div>
+                            <div className="col-span-5 font-semibold text-slate-800 truncate">
                               {rec.rubro}
                             </div>
                             <div className="col-span-1 text-center text-slate-600 font-semibold">
@@ -3867,7 +3863,7 @@ export default function App() {
                             <div className="col-span-2 text-right font-bold text-slate-900">
                               {fmtMoney(desglose.unitarioConBeneficio, 2)}
                             </div>
-                            <div className="col-span-2 flex items-center justify-end gap-1.5">
+                            <div className="col-span-2 flex items-center justify-end gap-1">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -3886,7 +3882,7 @@ export default function App() {
                                     setRecetaClienteDraft({ ...rec, insumos: [...(rec.insumos || [])] });
                                   }
                                 }}
-                                className="px-2 py-1 rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold text-[11px]"
+                                className="px-2 py-1 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold text-[11px]"
                               >
                                 {estaEditando ? 'Cerrar' : 'Editar'}
                               </button>
@@ -3905,21 +3901,21 @@ export default function App() {
                                       scope: rec.scope
                                     });
                                   }}
-                                  title="Calcular y cargar al presupuesto"
-                                  className="px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] inline-flex items-center gap-1"
+                                  title="Calcular rendimiento / metraje"
+                                  className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] inline-flex items-center gap-1"
                                 >
                                   <Calculator className="w-3 h-3" />
-                                  <span>Cargar</span>
+                                  <span>Calcular</span>
                                 </button>
                               )}
                             </div>
                           </div>
 
                           {estaEditando && (
-                            <div className="mt-2.5 border border-indigo-200 rounded-xl p-3 bg-indigo-50/40 space-y-2 text-xs">
+                            <div className="mt-2 border border-indigo-200 rounded-xl p-2.5 bg-indigo-50/40 space-y-2 text-xs">
                               <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-indigo-100">
                                 <span className="font-bold text-indigo-950">
-                                  Composición por 1 {recetaClienteDraft.unidad} de "{recetaClienteDraft.rubro}"
+                                  Rendimiento por 1 {recetaClienteDraft.unidad} de "{recetaClienteDraft.rubro}"
                                 </span>
                                 <div className="flex items-center gap-2">
                                   <label className="font-semibold text-slate-600">Unidad:</label>
@@ -4046,7 +4042,7 @@ export default function App() {
                                 );
                               })}
 
-                              <div className="flex items-center justify-between pt-2 border-t border-indigo-100">
+                              <div className="flex items-center justify-between pt-1.5 border-t border-indigo-100">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -4058,7 +4054,7 @@ export default function App() {
                                     setFiltrosInsumoReceta((p) => ({ ...p, [nuevoIdx]: '' }));
                                     setLineaInsumoFocoIdx(nuevoIdx);
                                   }}
-                                  className="px-3 py-1 rounded-lg bg-white border border-indigo-300 text-indigo-700 font-bold"
+                                  className="px-2.5 py-1 rounded bg-white border border-indigo-300 text-indigo-700 font-bold"
                                 >
                                   + Insumo
                                 </button>
@@ -4102,7 +4098,7 @@ export default function App() {
                                     setLineaInsumoFocoIdx(null);
                                     mostrarToast('Rendimiento guardado');
                                   }}
-                                  className="px-3.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                                  className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                                 >
                                   Guardar cambios
                                 </button>
@@ -4119,35 +4115,32 @@ export default function App() {
 
           {/* ====================================================================
               PESTAÑA "PRESUPUESTO":
-              - BUSCADOR COMPACTO JUNTO A MONEDA / OBRAS EMPRESA / CSV
-              - SIN CÓDIGO DE SUB-RUBRO (EST / CON / CIE / MAMP)
-              - EN FONDO NEGRO: RÓTULOS EN BLANCO Y TEXTOS/NÚMEROS CON EL CELESTE DE OBRA
-              - TÍTULOS DE LA PLANILLA FIJOS (SOLO SE MUEVEN LOS RUBRADOS)
+              - BUSCADOR COMPRIMIDO: "BUSCADOR DE RUBROS (X disponibles)" + MONEDA A LA DERECHA
+              - DESDE ARRIBA HASTA LOS TÍTULOS DEL RUBRADO PERMANECEN FIJOS
+              - SOLO SE MUEVEN LOS RUBROS Y SUB-RUBROS
           ==================================================================== */}
           {vistaActiva === 0 && (
-            <section className="space-y-2.5">
-              {/* FORMULARIO INDEPENDIENTE: CARGAR SUB-RUBRO NUEVO */}
+            <section className="flex-1 min-h-0 flex flex-col gap-1.5">
+              {/* FORMULARIO DE ALTA DE NUEVO SUB-RUBRO (SI SE ABRE) */}
               {nuevoSubOpen && (
                 <form
                   onSubmit={guardarNuevoSubrubroEnBaseYObra}
-                  className="bg-indigo-50 border-2 border-indigo-400 rounded-2xl p-4 space-y-3 shadow-md"
+                  className="bg-indigo-50 border-2 border-indigo-400 rounded-xl p-3 space-y-2.5 shadow-md shrink-0 max-h-64 overflow-y-auto"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200 pb-2">
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
-                        Cargar Nuevo Sub-rubro
-                      </h3>
-                    </div>
+                  <div className="flex items-center justify-between gap-2 border-b border-indigo-200 pb-1.5">
+                    <h3 className="text-xs font-extrabold text-slate-900 uppercase">
+                      Cargar Nuevo Sub-rubro
+                    </h3>
                     <button
                       type="button"
                       onClick={() => setNuevoSubOpen(false)}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700"
+                      className="px-2 py-0.5 rounded bg-white border border-slate-300 text-[11px] font-semibold text-slate-700"
                     >
                       Cerrar
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
                     <div className="sm:col-span-4">
                       <label className="font-bold text-slate-700">Nombre del Sub-rubro</label>
                       <input
@@ -4155,7 +4148,7 @@ export default function App() {
                         value={nuevoSubForm.nombre}
                         onChange={(e) => setNuevoSubForm((p) => ({ ...p, nombre: e.target.value }))}
                         placeholder="Ej: Tabique yeso doble placa acústico"
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2.5 py-1"
                       />
                     </div>
 
@@ -4168,8 +4161,7 @@ export default function App() {
                           setFiltroRubroPadreInput(e.target.value);
                           setNuevoSubForm((p) => ({ ...p, rubroPadre: e.target.value }));
                         }}
-                        placeholder="Elegí o escribí el rubro principal..."
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2.5 py-1"
                       />
                       <datalist id="lista-rubros-existentes">
                         {rubrosPadreDisponibles.map((rp) => (
@@ -4185,7 +4177,7 @@ export default function App() {
                         list="lista-unidades-base"
                         value={nuevoSubForm.unidad}
                         onChange={(e) => setNuevoSubForm((p) => ({ ...p, unidad: e.target.value }))}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-center font-bold"
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 text-center font-bold"
                       />
                       <datalist id="lista-unidades-base">
                         <option value="m²" />
@@ -4201,18 +4193,18 @@ export default function App() {
                       <DecimalTextInput
                         value={nuevoSubForm.cantidadRubro}
                         onValueChange={(num) => actualizarCantidadRubroEnNuevoSub(num)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-right font-bold"
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 text-right font-bold"
                       />
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl border border-indigo-200 p-2.5 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-slate-700">Cargar rendimientos por:</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-lg border border-indigo-200 p-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-slate-700">Rendimientos:</span>
                       <button
                         type="button"
                         onClick={() => setNuevoSubForm((p) => ({ ...p, modoCarga: 'UNIDAD' }))}
-                        className={`px-2.5 py-1 rounded-lg font-semibold ${
+                        className={`px-2 py-0.5 rounded font-semibold ${
                           nuevoSubForm.modoCarga === 'UNIDAD'
                             ? 'bg-indigo-600 text-white'
                             : 'bg-slate-100 text-slate-700'
@@ -4223,13 +4215,13 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setNuevoSubForm((p) => ({ ...p, modoCarga: 'TOTAL' }))}
-                        className={`px-2.5 py-1 rounded-lg font-semibold ${
+                        className={`px-2 py-0.5 rounded font-semibold ${
                           nuevoSubForm.modoCarga === 'TOTAL'
                             ? 'bg-indigo-600 text-white'
                             : 'bg-slate-100 text-slate-700'
                         }`}
                       >
-                        Por el total ({nuevoSubForm.cantidadRubro} {nuevoSubForm.unidad})
+                        Por total ({nuevoSubForm.cantidadRubro} {nuevoSubForm.unidad})
                       </button>
                     </div>
                     <button
@@ -4237,23 +4229,21 @@ export default function App() {
                       onClick={() => setCrearInsumoRapidoOpen((v) => !v)}
                       className="text-indigo-700 font-bold hover:underline"
                     >
-                      {crearInsumoRapidoOpen ? 'Cancelar insumo nuevo' : '+ Crear material/MO que no existe'}
+                      {crearInsumoRapidoOpen ? 'Cancelar insumo nuevo' : '+ Crear material/MO'}
                     </button>
                   </div>
 
                   {crearInsumoRapidoOpen && (
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-white p-2.5 rounded-xl border border-amber-300 text-xs items-end">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-white p-2 rounded-lg border border-amber-300 text-xs items-end">
                       <div className="sm:col-span-5">
-                        <label className="font-semibold text-slate-600">Nombre material o mano de obra</label>
                         <input
                           value={insumoRapidoForm.nombre}
                           onChange={(e) => setInsumoRapidoForm((p) => ({ ...p, nombre: e.target.value }))}
-                          placeholder="Ej: Placa yeso verde RH 12.5mm"
-                          className="mt-1 w-full rounded border px-2.5 py-1"
+                          placeholder="Nombre material o mano de obra"
+                          className="w-full rounded border px-2 py-1"
                         />
                       </div>
                       <div className="sm:col-span-3">
-                        <label className="font-semibold text-slate-600">Tipo</label>
                         <select
                           value={insumoRapidoForm.familia}
                           onChange={(e) =>
@@ -4263,26 +4253,24 @@ export default function App() {
                               unidad: e.target.value === 'Mano de Obra' ? 'hs' : p.unidad
                             }))
                           }
-                          className="mt-1 w-full rounded border px-2 py-1 bg-white"
+                          className="w-full rounded border px-2 py-1 bg-white"
                         >
                           <option value="Materiales">Material</option>
                           <option value="Mano de Obra">Mano de Obra</option>
                         </select>
                       </div>
                       <div className="sm:col-span-1">
-                        <label className="font-semibold text-slate-600">Unid.</label>
                         <input
                           value={insumoRapidoForm.unidad}
                           onChange={(e) => setInsumoRapidoForm((p) => ({ ...p, unidad: e.target.value }))}
-                          className="mt-1 w-full rounded border px-2 py-1 text-center"
+                          className="w-full rounded border px-1.5 py-1 text-center"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="font-semibold text-slate-600">Costo ({simboloMoneda(config.moneda)})</label>
                         <DecimalTextInput
                           value={insumoRapidoForm.precio}
                           onValueChange={(num) => setInsumoRapidoForm((p) => ({ ...p, precio: num }))}
-                          className="mt-1 w-full rounded border px-2 py-1 text-right"
+                          className="w-full rounded border px-2 py-1 text-right"
                         />
                       </div>
                       <button
@@ -4295,27 +4283,15 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="bg-white rounded-xl border border-slate-200 p-2.5 space-y-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="relative flex-1 min-w-[240px]">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
-                        <input
-                          value={busquedaComponenteInsumo}
-                          onChange={(e) => setBusquedaComponenteInsumo(e.target.value)}
-                          placeholder="Buscar Mano de Obra o Material para agregar con +..."
-                          className="w-full pl-8 pr-3 py-1 rounded-lg border border-slate-300"
-                        />
-                      </div>
-                      {insumosFiltradosParaComponente[0] && busquedaComponenteInsumo.trim() && (
-                        <button
-                          type="button"
-                          onClick={() => agregarComponenteNuevoSub(insumosFiltradosParaComponente[0])}
-                          className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold inline-flex items-center gap-1"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Agregar "{insumosFiltradosParaComponente[0].nombre}"</span>
-                        </button>
-                      )}
+                  <div className="bg-white rounded-lg border border-slate-200 p-2 space-y-1.5 text-xs">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                      <input
+                        value={busquedaComponenteInsumo}
+                        onChange={(e) => setBusquedaComponenteInsumo(e.target.value)}
+                        placeholder="Buscar Mano de Obra o Material para agregar con +..."
+                        className="w-full pl-8 pr-3 py-1 rounded border border-slate-300"
+                      />
                     </div>
 
                     {busquedaComponenteInsumo.trim().length > 0 && (
@@ -4325,7 +4301,7 @@ export default function App() {
                             key={ins.id}
                             type="button"
                             onClick={() => agregarComponenteNuevoSub(ins)}
-                            className="px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-800 font-medium inline-flex items-center gap-1"
+                            className="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-800 font-medium inline-flex items-center gap-1"
                           >
                             <Plus className="w-3 h-3 text-indigo-600" />
                             <span>{ins.nombre}</span>
@@ -4336,86 +4312,58 @@ export default function App() {
                     )}
 
                     {nuevoSubForm.componentes.length > 0 && (
-                      <div className="border rounded-xl overflow-hidden">
-                        <div className="grid grid-cols-12 gap-2 bg-slate-100 px-3 py-1.5 font-bold text-slate-600 text-[10px] uppercase">
-                          <div className="col-span-5">Material / Mano de Obra</div>
-                          <div className="col-span-1 text-center">Unidad</div>
-                          <div className="col-span-2 text-right">
-                            Cant. / 1 {nuevoSubForm.unidad}
-                          </div>
-                          <div className="col-span-3 text-right">
-                            Total ({nuevoSubForm.cantidadRubro} {nuevoSubForm.unidad})
-                          </div>
-                          <div className="col-span-1"></div>
-                        </div>
-                        <div className="divide-y">
-                          {nuevoSubForm.componentes.map((comp) => {
-                            const ins = insumosEfectivos.find((i) => i.id === comp.insumoId);
-                            return (
-                              <div key={comp.id} className="grid grid-cols-12 gap-2 items-center px-3 py-1.5">
-                                <div className="col-span-5 font-medium text-slate-800 truncate">
-                                  {ins?.nombre || 'Insumo'}
-                                </div>
-                                <div className="col-span-1 text-center font-semibold text-indigo-700">{ins?.unidad}</div>
-                                <div className="col-span-2">
-                                  <DecimalTextInput
-                                    value={comp.cantPorUnidad}
-                                    onValueChange={(num) =>
-                                      actualizarComponenteBidireccional(comp.id, 'UNIDAD', num)
-                                    }
-                                    className={`w-full rounded border px-2 py-0.5 text-right ${
-                                      nuevoSubForm.modoCarga === 'UNIDAD'
-                                        ? 'border-indigo-500 bg-indigo-50/40 font-bold'
-                                        : 'border-slate-200 bg-slate-50'
-                                    }`}
-                                  />
-                                </div>
-                                <div className="col-span-3">
-                                  <DecimalTextInput
-                                    value={comp.cantTotal}
-                                    onValueChange={(num) =>
-                                      actualizarComponenteBidireccional(comp.id, 'TOTAL', num)
-                                    }
-                                    className={`w-full rounded border px-2 py-0.5 text-right ${
-                                      nuevoSubForm.modoCarga === 'TOTAL'
-                                        ? 'border-indigo-500 bg-indigo-50/40 font-bold'
-                                        : 'border-slate-200 bg-slate-50'
-                                    }`}
-                                  />
-                                </div>
-                                <div className="col-span-1 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setNuevoSubForm((p) => ({
-                                        ...p,
-                                        componentes: p.componentes.filter((x) => x.id !== comp.id)
-                                      }))
-                                    }
-                                    className="text-rose-500 hover:text-rose-700"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
+                      <div className="border rounded-lg overflow-hidden divide-y">
+                        {nuevoSubForm.componentes.map((comp) => {
+                          const ins = insumosEfectivos.find((i) => i.id === comp.insumoId);
+                          return (
+                            <div key={comp.id} className="grid grid-cols-12 gap-2 items-center px-2.5 py-1">
+                              <div className="col-span-5 font-medium text-slate-800 truncate">
+                                {ins?.nombre || 'Insumo'}
                               </div>
-                            );
-                          })}
-                        </div>
+                              <div className="col-span-1 text-center font-semibold text-indigo-700">{ins?.unidad}</div>
+                              <div className="col-span-2">
+                                <DecimalTextInput
+                                  value={comp.cantPorUnidad}
+                                  onValueChange={(num) =>
+                                    actualizarComponenteBidireccional(comp.id, 'UNIDAD', num)
+                                  }
+                                  className="w-full rounded border border-slate-300 px-1.5 py-0.5 text-right font-bold"
+                                />
+                              </div>
+                              <div className="col-span-3">
+                                <DecimalTextInput
+                                  value={comp.cantTotal}
+                                  onValueChange={(num) =>
+                                    actualizarComponenteBidireccional(comp.id, 'TOTAL', num)
+                                  }
+                                  className="w-full rounded border border-slate-300 px-1.5 py-0.5 text-right"
+                                />
+                              </div>
+                              <div className="col-span-1 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setNuevoSubForm((p) => ({
+                                      ...p,
+                                      componentes: p.componentes.filter((x) => x.id !== comp.id)
+                                    }))
+                                  }
+                                  className="text-rose-500 hover:text-rose-700"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
 
                   <div className="flex justify-end gap-2">
                     <button
-                      type="button"
-                      onClick={() => setNuevoSubOpen(false)}
-                      className="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
-                    >
-                      Cancelar
-                    </button>
-                    <button
                       type="submit"
-                      className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm"
+                      className="px-3.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
                     >
                       Guardar y cargar a la obra
                     </button>
@@ -4423,42 +4371,29 @@ export default function App() {
                 </form>
               )}
 
-              {/* BUSCADOR DE RUBROS COMPACTO + MONEDA / OBRAS EMPRESA / CSV */}
-              <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 space-y-2 shadow-2xs">
+              {/* BUSCADOR DE RUBROS COMPRIMIDO FIJO + MONEDA A LA DERECHA */}
+              <div className="bg-white rounded-xl border border-slate-200 px-3 py-1.5 space-y-1 shadow-2xs shrink-0 relative">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    Buscador de Rubros ({catalogoSubrubros.length})
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <CurrencySwitcher moneda={config.moneda} onChange={cambiarMonedaActiva} />
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                      BUSCADOR DE RUBROS{' '}
+                      <span className="text-blue-600">({catalogoSubrubros.length} disponibles)</span>
+                    </h2>
                     <button
                       type="button"
-                      onClick={() => setModalMisObrasOpen(true)}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1"
-                    >
-                      <FolderOpen className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Obras Empresa ({userWorks.length})</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={exportarCSV}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1"
-                    >
-                      <Download className="w-3.5 h-3.5 text-slate-600" />
-                      <span>CSV</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNuevoSubOpen(true)}
-                      className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-bold inline-flex items-center gap-1"
+                      onClick={() => setNuevoSubOpen((v) => !v)}
+                      className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-bold inline-flex items-center gap-0.5"
                     >
                       <Plus className="w-3 h-3" />
-                      <span>Sub-rubro nuevo</span>
+                      <span>Nuevo</span>
                     </button>
                   </div>
+
+                  {/* ELECCIÓN DEL TIPO DE MONEDA A LA DERECHA */}
+                  <CurrencySwitcher moneda={config.moneda} onChange={cambiarMonedaActiva} />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-1.5 items-end text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-1.5 items-center text-xs">
                   <div className="md:col-span-5 relative">
                     <input
                       value={busquedaSubrubro}
@@ -4468,8 +4403,8 @@ export default function App() {
                           setSubSeleccionadoId('');
                         }
                       }}
-                      placeholder="Buscar sub-rubro (ej: patines, viga, ticholo, revoque, porcelanato)..."
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium"
+                      placeholder="Filtrar rubro o sub-rubro (ej: patines, viga, ticholo, revoque)..."
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium"
                     />
                   </div>
 
@@ -4477,7 +4412,7 @@ export default function App() {
                     <input
                       readOnly
                       value={subSeleccionadoObj?.unidad || 'Unid.'}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-100 px-1.5 py-1.5 text-center font-bold text-slate-600"
+                      className="w-full rounded-lg border border-slate-200 bg-slate-100 px-1 py-1 text-center font-bold text-slate-600"
                     />
                   </div>
 
@@ -4486,7 +4421,7 @@ export default function App() {
                       value={cantidadSeleccionada}
                       onValueChange={(num) => setCantidadSeleccionada(num)}
                       title="Cantidad"
-                      className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-right font-bold"
+                      className="w-full rounded-lg border border-slate-300 px-2 py-1 text-right font-bold"
                     />
                   </div>
 
@@ -4495,12 +4430,12 @@ export default function App() {
                       value={precioSeleccionadoDisplay}
                       onValueChange={(num) => setPrecioSeleccionadoDisplay(num)}
                       title={`Unitario (${simboloMoneda(config.moneda)})`}
-                      className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-right font-semibold"
+                      className="w-full rounded-lg border border-slate-300 px-2 py-1 text-right font-semibold"
                     />
                   </div>
 
                   <div className="md:col-span-1">
-                    <div className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-right font-extrabold text-slate-900 truncate">
+                    <div className="w-full rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1 text-right font-extrabold text-slate-900 truncate">
                       {simboloMoneda(config.moneda)}{' '}
                       {(
                         parseNumeroSeguro(cantidadSeleccionada) *
@@ -4516,8 +4451,7 @@ export default function App() {
                       type="button"
                       disabled={!subSeleccionadoObj}
                       onClick={() => subSeleccionadoObj && abrirCalculadoraParaCatalogo(subSeleccionadoObj)}
-                      className="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold inline-flex items-center justify-center gap-1"
-                      title="Abrir calculadora central"
+                      className="flex-1 py-1 px-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold inline-flex items-center justify-center gap-1"
                     >
                       <Calculator className="w-3.5 h-3.5" />
                       <span>Calc.</span>
@@ -4526,7 +4460,7 @@ export default function App() {
                       type="button"
                       disabled={!subSeleccionadoObj}
                       onClick={agregarSubrubroDirectoAlPresupuesto}
-                      className="flex-1 py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-bold"
+                      className="flex-1 py-1 px-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-bold"
                     >
                       + Cargar
                     </button>
@@ -4534,11 +4468,11 @@ export default function App() {
                 </div>
 
                 {busquedaSubrubro.trim().length > 0 && !subSeleccionadoObj && (
-                  <div className="border border-slate-200 rounded-xl bg-slate-50 p-1.5 space-y-1 max-h-52 overflow-y-auto">
+                  <div className="absolute left-3 right-3 top-full mt-1 z-30 border border-slate-300 rounded-xl bg-white p-1.5 space-y-1 max-h-56 overflow-y-auto shadow-xl">
                     {sugerenciasSubrubrosFiltradas.length === 0 ? (
                       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs">
                         <span className="text-amber-950 font-medium">
-                          <strong>"{busquedaSubrubro}"</strong> no existe. ¿Cargar rubro nuevo?
+                          <strong>"{busquedaSubrubro}"</strong> no existe. ¿Cargar nuevo?
                         </span>
                         <button
                           type="button"
@@ -4546,7 +4480,7 @@ export default function App() {
                             setNuevoSubForm((p) => ({ ...p, nombre: busquedaSubrubro }));
                             setNuevoSubOpen(true);
                           }}
-                          className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                          className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
                         >
                           Cargar sub-rubro nuevo
                         </button>
@@ -4555,7 +4489,7 @@ export default function App() {
                       sugerenciasSubrubrosFiltradas.map((item) => (
                         <div
                           key={item.recetaId}
-                          className="flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-blue-50/70 border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-xs transition"
+                          className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 hover:bg-blue-50 border border-slate-200/80 rounded-lg px-2.5 py-1 text-xs transition"
                         >
                           <button
                             type="button"
@@ -4564,7 +4498,7 @@ export default function App() {
                           >
                             <div className="font-bold text-slate-800">{item.nombre}</div>
                             <div className="text-[10px] text-slate-500">
-                              {item.rubroPadre} · Unidad: <strong>{item.unidad}</strong> ·{' '}
+                              {item.rubroPadre} · <strong>{item.unidad}</strong> ·{' '}
                               <strong>{fmtMoney(item.unitarioConBeneficio, 2)}</strong>
                             </div>
                           </button>
@@ -4572,7 +4506,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => seleccionarSubrubroDelBuscador(item)}
-                              className="px-2 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 font-semibold"
+                              className="px-2 py-0.5 rounded border border-blue-200 bg-white text-blue-700 font-semibold"
                             >
                               Elegir
                             </button>
@@ -4592,221 +4526,217 @@ export default function App() {
                 )}
               </div>
 
-              {/* PLANILLA DE PRESUPUESTO CON TÍTULO COMPACTO Y CABECERA DE TABLA FIJA */}
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                <div className="px-3 py-1.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
-                  <h2 className="font-bold text-slate-700 text-xs">
-                    Presupuesto de Obra por Rubros y Sub-rubros
-                  </h2>
-                  {subrubrosObra.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubrubrosObra([]);
-                        mostrarToast('Listado de sub-rubros vaciado');
-                      }}
-                      className="px-2 py-0.5 rounded border border-slate-300 hover:bg-white text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Vaciar</span>
-                    </button>
-                  )}
+              {/* PLANILLA DE RUBRADO: TÍTULOS FIJOS ARRIBA, SOLO SE MUEVEN LOS RUBROS Y SUB-RUBROS */}
+              <div className="flex-1 min-h-0 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+                {/* TÍTULOS DEL RUBRADO 100% FIJOS */}
+                <div className="grid grid-cols-12 gap-2 px-3 py-1.5 bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-600 items-center shrink-0">
+                  <div className="col-span-6 flex items-center justify-between">
+                    <span>Rubro / Sub-rubros Cargados</span>
+                    {subrubrosObra.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubrubrosObra([]);
+                          mostrarToast('Listado de sub-rubros vaciado');
+                        }}
+                        className="px-1.5 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[9px] font-semibold text-slate-600 inline-flex items-center gap-1 normal-case"
+                      >
+                        <RotateCcw className="w-2.5 h-2.5" />
+                        <span>Vaciar</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="col-span-1 text-center">Unidad</div>
+                  <div className="col-span-1 text-right">Cantidad</div>
+                  <div className="col-span-1 text-right">Unit. ({simboloMoneda(config.moneda)})</div>
+                  <div className="col-span-2 text-right">Subtotal</div>
+                  <div className="col-span-1 text-center">Acciones</div>
                 </div>
 
+                {/* SCROLL EXCLUSIVO PARA RUBROS Y SUB-RUBROS */}
                 {rubrosActivosConSubrubros.length === 0 ? (
-                  <div className="p-8 text-center space-y-1.5">
+                  <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
                     <div className="text-xs font-bold text-slate-700">
                       Aún no hay sub-rubros cargados en esta obra
                     </div>
-                    <p className="text-xs text-slate-500 max-w-md mx-auto">
-                      Usá el <strong>Buscador de Rubros</strong> de arriba para elegir tareas o calcular metrajes.
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Escribí en el <strong>BUSCADOR DE RUBROS</strong> de arriba para agregar tareas.
                     </p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto max-h-[calc(100vh-270px)] overflow-y-auto">
-                    <table className="w-full text-xs">
-                      <thead className="bg-slate-100 text-slate-600 text-[10px] uppercase border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
-                        <tr>
-                          <th className="text-left px-4 py-2 bg-slate-100">Rubro / Sub-rubros Cargados</th>
-                          <th className="text-center px-2 py-2 w-16 bg-slate-100">Unidad</th>
-                          <th className="text-right px-2 py-2 w-24 bg-slate-100">Cantidad</th>
-                          <th className="text-right px-2 py-2 w-28 bg-slate-100">
-                            Precio Unit. ({simboloMoneda(config.moneda)})
-                          </th>
-                          <th className="text-right px-4 py-2 w-32 bg-slate-100">Subtotal</th>
-                          <th className="text-center px-2 py-2 w-20 bg-slate-100">Acciones</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {rubrosActivosConSubrubros.map((grupo) => (
-                          <React.Fragment key={grupo.rubroNombre}>
-                            {/* RÓTULO EN BLANCO Y NÚMEROS EN EL CELESTE DE OBRA (text-blue-300) */}
-                            <tr className="bg-slate-900">
-                              <td colSpan={4} className="px-4 py-1.5 font-bold text-xs tracking-tight text-white">
-                                <span>{grupo.rubroNombre}</span>
-                                <span className="ml-2 text-[10px] font-normal text-blue-300">
-                                  ({grupo.subrubros.length} {grupo.subrubros.length === 1 ? 'sub-rubro' : 'sub-rubros'} · {grupo.jornalesRubro} jorn.)
-                                </span>
-                              </td>
-                              <td className="px-4 py-1.5 text-right font-extrabold text-blue-300">
-                                {fmtMoney(grupo.totalRubro)}
-                              </td>
-                              <td className="bg-slate-900"></td>
-                            </tr>
-
-                            {grupo.subrubros.map((sr) => {
-                              const pUnitUsd = obtenerPrecioUnitarioUsdSubrubro(sr);
-                              const pUnitDisplay = Number((pUnitUsd * factorMoneda).toFixed(2));
-                              const subUsd = parseNumeroSeguro(sr.cantidad) * pUnitUsd;
-                              const tieneRefs = Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0;
-
-                              return (
-                                <tr key={sr.id} className="hover:bg-slate-50">
-                                  <td className="px-4 py-1.5 pl-6">
-                                    <div className="flex items-center gap-2">
-                                      <input
-                                        value={sr.nombre}
-                                        onChange={(e) =>
-                                          setSubrubrosObra((prev) =>
-                                            prev.map((x) => (x.id === sr.id ? { ...x, nombre: e.target.value } : x))
-                                          )
-                                        }
-                                        onBlur={() =>
-                                          setSubrubrosObra((prev) => unificarSubrubrosDuplicados(prev).lista)
-                                        }
-                                        className="w-full bg-transparent border-b border-transparent focus:border-slate-300 focus:bg-white px-1 py-0.5 font-medium text-slate-800"
-                                      />
-                                      {sr.scope === 'PRIVATE' && (
-                                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold shrink-0">
-                                          Privado
-                                        </span>
-                                      )}
-                                    </div>
-                                    {tieneRefs && (
-                                      <button
-                                        type="button"
-                                        onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
-                                        className="text-[10px] text-blue-600 hover:underline pl-1 text-left"
-                                      >
-                                        {sr.referenciasCalc.length} ref. guardadas:{' '}
-                                        {sr.referenciasCalc.map((r) => r.referencia).join(', ')} (editar)
-                                      </button>
-                                    )}
-                                  </td>
-                                  <td className="px-2 py-1.5 text-center text-slate-500 font-medium">{sr.unidad}</td>
-                                  <td className="px-2 py-1.5">
-                                    <DecimalTextInput
-                                      value={sr.cantidad}
-                                      onValueChange={(num) =>
-                                        setSubrubrosObra((prev) =>
-                                          prev.map((x) =>
-                                            x.id === sr.id ? { ...x, cantidad: num } : x
-                                          )
-                                        )
-                                      }
-                                      className="w-full text-right rounded-lg border border-slate-200 px-2 py-1 font-semibold"
-                                    />
-                                  </td>
-                                  <td className="px-2 py-1.5">
-                                    <DecimalTextInput
-                                      value={pUnitDisplay}
-                                      onValueChange={(num) => {
-                                        const nuevoUsd = num / (factorMoneda || 1);
-                                        setSubrubrosObra((prev) =>
-                                          prev.map((x) =>
-                                            x.id === sr.id
-                                              ? { ...x, precioUnitario: nuevoUsd, precioManualUsd: nuevoUsd }
-                                              : x
-                                          )
-                                        );
-                                      }}
-                                      className="w-full text-right rounded-lg border border-slate-200 px-2 py-1"
-                                    />
-                                  </td>
-                                  <td className="px-4 py-1.5 text-right font-bold text-slate-900">
-                                    {fmtMoney(subUsd)}
-                                  </td>
-                                  <td className="px-2 py-1.5 text-center whitespace-nowrap">
-                                    <button
-                                      type="button"
-                                      onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
-                                      className={`p-1 rounded-lg ${
-                                        tieneRefs
-                                          ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                                          : 'text-emerald-600 hover:bg-emerald-50'
-                                      }`}
-                                      title="Abrir calculadora central"
-                                    >
-                                      <Calculator className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setSubrubrosObra((prev) => prev.filter((x) => x.id !== sr.id))
-                                      }
-                                      className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg ml-0.5"
-                                      title="Quitar sub-rubro"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </React.Fragment>
-                        ))}
-                      </tbody>
-
-                      {/* CIERRE EN FONDO NEGRO: TEXTOS DEL RÓTULO EN BLANCO Y DETALLES/NÚMEROS EN CELESTE DE OBRA */}
-                      <tfoot className="bg-slate-900 text-xs">
-                        <tr className="border-t-2 border-slate-800">
-                          <td colSpan={4} className="px-4 py-2 text-right font-semibold text-white">
-                            SUBTOTALES <span className="text-blue-300 font-normal">(Suma de todos los sub-rubros)</span>
-                          </td>
-                          <td className="px-4 py-2 text-right font-bold text-blue-300">
-                            {fmtMoney(totalesObra.sumaSubtotales)}
-                          </td>
-                          <td></td>
-                        </tr>
-                        <tr className="border-t border-slate-800">
-                          <td colSpan={4} className="px-4 py-1.5 text-right font-semibold text-white">
-                            LLSS — Leyes Sociales{' '}
-                            <span className="text-blue-300 font-normal">
-                              ({config.llssPct || 0}% sobre Mano de Obra: {fmtMoney(totalesObra.totalManoObra)})
+                  <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+                    {rubrosActivosConSubrubros.map((grupo) => (
+                      <React.Fragment key={grupo.rubroNombre}>
+                        <div className="grid grid-cols-12 gap-2 px-3 py-1.5 bg-slate-900 items-center text-xs">
+                          <div className="col-span-9 font-bold tracking-tight text-white truncate">
+                            <span>{grupo.rubroNombre}</span>
+                            <span className="ml-2 text-[10px] font-normal text-blue-300">
+                              ({grupo.subrubros.length} {grupo.subrubros.length === 1 ? 'sub-rubro' : 'sub-rubros'} · {grupo.jornalesRubro} jorn.)
                             </span>
-                          </td>
-                          <td className="px-4 py-1.5 text-right font-bold text-blue-300">
-                            {fmtMoney(totalesObra.llssMonto)}
-                          </td>
-                          <td></td>
-                        </tr>
-                        <tr className="border-t border-slate-800">
-                          <td colSpan={4} className="px-4 py-1.5 text-right font-semibold text-white">
-                            IVA{' '}
-                            <span className="text-blue-300 font-normal">
-                              ({config.ivaPct || 0}% —{' '}
-                              {config.tipoObra === 'ADMINISTRACION'
-                                ? 'Por Administración: solo Materiales'
-                                : 'Por Contrato: Materiales + MO + Beneficio'}
-                              )
-                            </span>
-                          </td>
-                          <td className="px-4 py-1.5 text-right font-bold text-blue-300">
-                            {fmtMoney(totalesObra.ivaMonto)}
-                          </td>
-                          <td></td>
-                        </tr>
-                        <tr className="border-t-2 border-blue-400/50 bg-slate-950">
-                          <td colSpan={4} className="px-4 py-2.5 text-right font-extrabold text-sm text-white">
-                            TOTAL DE COSTO DE LA OBRA
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-extrabold text-sm text-blue-300">
-                            {fmtMoney(totalesObra.totalCostoObra)}
-                          </td>
-                          <td></td>
-                        </tr>
-                      </tfoot>
-                    </table>
+                          </div>
+                          <div className="col-span-2 text-right font-extrabold text-blue-300">
+                            {fmtMoney(grupo.totalRubro)}
+                          </div>
+                          <div className="col-span-1"></div>
+                        </div>
+
+                        {grupo.subrubros.map((sr) => {
+                          const pUnitUsd = obtenerPrecioUnitarioUsdSubrubro(sr);
+                          const pUnitDisplay = Number((pUnitUsd * factorMoneda).toFixed(2));
+                          const subUsd = parseNumeroSeguro(sr.cantidad) * pUnitUsd;
+                          const tieneRefs = Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0;
+
+                          return (
+                            <div
+                              key={sr.id}
+                              className="grid grid-cols-12 gap-2 px-3 py-1.5 items-center text-xs hover:bg-slate-50"
+                            >
+                              <div className="col-span-6 pl-3 min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    value={sr.nombre}
+                                    onChange={(e) =>
+                                      setSubrubrosObra((prev) =>
+                                        prev.map((x) => (x.id === sr.id ? { ...x, nombre: e.target.value } : x))
+                                      )
+                                    }
+                                    onBlur={() =>
+                                      setSubrubrosObra((prev) => unificarSubrubrosDuplicados(prev).lista)
+                                    }
+                                    className="w-full bg-transparent border-b border-transparent focus:border-slate-300 focus:bg-white px-1 py-0.5 font-medium text-slate-800 truncate"
+                                  />
+                                  {sr.scope === 'PRIVATE' && (
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold shrink-0">
+                                      Privado
+                                    </span>
+                                  )}
+                                </div>
+                                {tieneRefs && (
+                                  <button
+                                    type="button"
+                                    onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
+                                    className="text-[10px] text-blue-600 hover:underline pl-1 text-left truncate block max-w-full"
+                                  >
+                                    {sr.referenciasCalc.length} ref.:{' '}
+                                    {sr.referenciasCalc.map((r) => r.referencia).join(', ')} (editar)
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="col-span-1 text-center text-slate-500 font-medium">
+                                {sr.unidad}
+                              </div>
+
+                              <div className="col-span-1">
+                                <DecimalTextInput
+                                  value={sr.cantidad}
+                                  onValueChange={(num) =>
+                                    setSubrubrosObra((prev) =>
+                                      prev.map((x) =>
+                                        x.id === sr.id ? { ...x, cantidad: num } : x
+                                      )
+                                    )
+                                  }
+                                  className="w-full text-right rounded border border-slate-200 px-1.5 py-0.5 font-semibold"
+                                />
+                              </div>
+
+                              <div className="col-span-1">
+                                <DecimalTextInput
+                                  value={pUnitDisplay}
+                                  onValueChange={(num) => {
+                                    const nuevoUsd = num / (factorMoneda || 1);
+                                    setSubrubrosObra((prev) =>
+                                      prev.map((x) =>
+                                        x.id === sr.id
+                                          ? { ...x, precioUnitario: nuevoUsd, precioManualUsd: nuevoUsd }
+                                          : x
+                                      )
+                                    );
+                                  }}
+                                  className="w-full text-right rounded border border-slate-200 px-1.5 py-0.5"
+                                />
+                              </div>
+
+                              <div className="col-span-2 text-right font-bold text-slate-900">
+                                {fmtMoney(subUsd)}
+                              </div>
+
+                              <div className="col-span-1 text-center whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
+                                  className={`p-1 rounded ${
+                                    tieneRefs
+                                      ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                      : 'text-emerald-600 hover:bg-emerald-50'
+                                  }`}
+                                  title="Abrir calculadora central"
+                                >
+                                  <Calculator className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSubrubrosObra((prev) => prev.filter((x) => x.id !== sr.id))
+                                  }
+                                  className="p-1 text-rose-500 hover:bg-rose-50 rounded ml-0.5"
+                                  title="Quitar sub-rubro"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </React.Fragment>
+                    ))}
+
+                    {/* CIERRE DEL PRESUPUESTO */}
+                    <div className="bg-slate-900 text-xs divide-y divide-slate-800">
+                      <div className="grid grid-cols-12 gap-2 px-3 py-1.5 items-center">
+                        <div className="col-span-9 text-right font-semibold text-white">
+                          SUBTOTALES <span className="text-blue-300 font-normal">(Suma de sub-rubros)</span>
+                        </div>
+                        <div className="col-span-2 text-right font-bold text-blue-300">
+                          {fmtMoney(totalesObra.sumaSubtotales)}
+                        </div>
+                        <div className="col-span-1"></div>
+                      </div>
+                      <div className="grid grid-cols-12 gap-2 px-3 py-1.5 items-center">
+                        <div className="col-span-9 text-right font-semibold text-white">
+                          LLSS — Leyes Sociales{' '}
+                          <span className="text-blue-300 font-normal">
+                            ({config.llssPct || 0}% s/ MO: {fmtMoney(totalesObra.totalManoObra)})
+                          </span>
+                        </div>
+                        <div className="col-span-2 text-right font-bold text-blue-300">
+                          {fmtMoney(totalesObra.llssMonto)}
+                        </div>
+                        <div className="col-span-1"></div>
+                      </div>
+                      <div className="grid grid-cols-12 gap-2 px-3 py-1.5 items-center">
+                        <div className="col-span-9 text-right font-semibold text-white">
+                          IVA{' '}
+                          <span className="text-blue-300 font-normal">
+                            ({config.ivaPct || 0}% — {config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'})
+                          </span>
+                        </div>
+                        <div className="col-span-2 text-right font-bold text-blue-300">
+                          {fmtMoney(totalesObra.ivaMonto)}
+                        </div>
+                        <div className="col-span-1"></div>
+                      </div>
+                      <div className="grid grid-cols-12 gap-2 px-3 py-2 items-center bg-slate-950 border-t border-blue-400/40">
+                        <div className="col-span-9 text-right font-extrabold text-sm text-white">
+                          TOTAL DE COSTO DE LA OBRA
+                        </div>
+                        <div className="col-span-2 text-right font-extrabold text-sm text-blue-300">
+                          {fmtMoney(totalesObra.totalCostoObra)}
+                        </div>
+                        <div className="col-span-1"></div>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -4814,39 +4744,37 @@ export default function App() {
           )}
 
           {/* ====================================================================
-              PESTAÑA "CRONOGRAMA GANTT":
-              - ARRIBA DE LA BARRA DE SEMANAS (FIJO): FECHA ESTIMADA / JORNALES DIARIOS ALBAÑILERÍA / RECALCULAR AUTOMÁTICO
-              - SCROLL VERTICAL SOLO DEBAJO DE LOS TÍTULOS DE SEMANA
-              - SCROLL HORIZONTAL MUEVE SOLO LA GRILLA DE BARRAS (RUBROS Y FECHAS FIJOS)
+              PESTAÑA "CRONOGRAMA":
+              - UN SOLO RENGLÓN SUPERIOR CON FECHA, JORNALES, ORDENAR E IMPRESORA
+              - SIN TEXTO LARGO "JORNALES REDONDEADOS..."
+              - CON LAS FLECHAS Y EL SCROLL EN HORIZONTAL Y VERTICAL SOLO SE MUEVE
+                LA GRILLA DE BARRAS; LAS FECHAS Y RUBROS QUEDAN A LA IZQUIERDA
+                (FIJOS EN HORIZONTAL, SOLO SUBEN Y BAJAN)
           ==================================================================== */}
           {vistaActiva === 4 && (
-            <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-              {/* PANEL SUPERIOR FIJO ARRIBA DE LA BARRA DE SEMANAS */}
-              <div className="px-4 py-2.5 bg-slate-900 text-white border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <label className="font-bold text-blue-300 uppercase text-[11px]">
-                      Fecha estimada:
-                    </label>
+            <section className="flex-1 min-h-0 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
+              {/* RENGLÓN SUPERIOR COMPACTO CON FECHA, JORNALES, ORDENAR, FLECHAS Y LA IMPRESORA */}
+              <div className="px-3 py-1.5 bg-slate-900 text-white border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <label className="font-bold text-blue-300 uppercase text-[10px]">Fecha:</label>
                     <input
                       type="date"
                       value={config.fechaInicioObra || config.fechaPresupuesto || HOY_ISO}
                       onChange={(e) => setConfig((prev) => ({ ...prev, fechaInicioObra: e.target.value }))}
-                      className="rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-1 text-xs font-semibold"
+                      className="rounded border border-slate-700 bg-slate-800 text-white px-2 py-0.5 text-xs font-semibold"
                     />
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <label className="font-bold text-blue-300 uppercase text-[11px]">
-                      Jornales diarios Albañilería:
-                    </label>
+                  <div className="flex items-center gap-1.5">
+                    <label className="font-bold text-blue-300 uppercase text-[10px]">Jornales Alba./día:</label>
                     <DecimalTextInput
                       value={
                         config.jornalesAlbaDia ??
                         Math.max(1, Math.round((parseNumeroSeguro(config.jornalesAlbaSemana) || 15) / 5))
                       }
                       onValueChange={(num) => aplicarCapacidadJornalesAlbaDiarios(num || 3)}
-                      className="w-16 text-center rounded-lg border border-slate-700 bg-slate-800 text-white px-2 py-1 text-xs font-extrabold"
+                      className="w-12 text-center rounded border border-slate-700 bg-slate-800 text-white px-1.5 py-0.5 text-xs font-extrabold"
                     />
                   </div>
 
@@ -4858,68 +4786,89 @@ export default function App() {
                           Math.max(1, Math.round((parseNumeroSeguro(config.jornalesAlbaSemana) || 15) / 5))
                       )
                     }
-                    className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                    className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]"
                   >
-                    Recalcular automático
+                    Ordenar barras
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => dispararImpresion('GANTT')}
+                    className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-blue-200 font-bold text-[11px] inline-flex items-center gap-1.5"
+                    title="Imprimir Cronograma Gantt"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Imprimir</span>
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">
-                    A: Albañilería
+                {/* FLECHAS PARA MOVER HORIZONTALMENTE SOLO LA GRILLA DE BARRAS */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-blue-300 font-semibold hidden sm:inline">
+                    A: Alba. · S: Sanit. · E: Eléct.
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">
-                    S: Sanitaria
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">
-                    E: Eléctrica
-                  </span>
+                  <div className="inline-flex items-center rounded border border-slate-700 bg-slate-800">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        ganttScrollRef.current?.scrollBy({ left: -240, behavior: 'smooth' })
+                      }
+                      title="Desplazar grilla de barras a la izquierda"
+                      className="p-1 hover:bg-slate-700 text-blue-300"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        ganttScrollRef.current?.scrollBy({ left: 240, behavior: 'smooth' })
+                      }
+                      title="Desplazar grilla de barras a la derecha"
+                      className="p-1 hover:bg-slate-700 text-blue-300 border-l border-slate-700"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
               {datosGanttCalculados.tareas.length === 0 ? (
-                <div className="p-10 text-center text-xs text-slate-500">
-                  Cargá sub-rubros en la pestaña <strong>Presupuesto</strong> para calcular automáticamente sus jornales y planificar las barras por semana.
+                <div className="flex-1 flex items-center justify-center p-8 text-center text-xs text-slate-500">
+                  Cargá sub-rubros en <strong>Presupuesto</strong> para generar el cronograma.
                 </div>
               ) : (
-                <div className="overflow-auto max-h-[calc(100vh-220px)] relative">
+                <div ref={ganttScrollRef} className="flex-1 min-h-0 overflow-auto relative">
                   <table className="w-max min-w-full text-xs border-separate border-spacing-0">
                     <thead className="sticky top-0 z-30">
                       <tr className="bg-slate-900 text-white text-[10px] uppercase">
-                        <th className="w-[32px] min-w-[32px] max-w-[32px] text-center px-1 py-2 sticky left-0 bg-slate-900 z-40 border-b border-slate-800">
+                        <th className="w-[30px] min-w-[30px] max-w-[30px] text-center px-1 py-1.5 sticky left-0 bg-slate-900 z-40 border-b border-slate-800">
                           N°
                         </th>
-                        <th className="w-[190px] min-w-[190px] max-w-[190px] text-left px-2 py-2 sticky left-[32px] bg-slate-900 z-40 border-b border-slate-800">
+                        <th className="w-[180px] min-w-[180px] max-w-[180px] text-left px-2 py-1.5 sticky left-[30px] bg-slate-900 z-40 border-b border-slate-800">
                           Sub-rubro
                         </th>
-                        <th className="w-[46px] min-w-[46px] max-w-[46px] text-right px-1.5 py-2 sticky left-[222px] bg-slate-900 z-40 border-b border-slate-800">
+                        <th className="w-[42px] min-w-[42px] max-w-[42px] text-right px-1 py-1.5 sticky left-[210px] bg-slate-900 z-40 border-b border-slate-800">
                           Jorn.
                         </th>
-                        <th className="w-[38px] min-w-[38px] max-w-[38px] text-center px-1 py-2 sticky left-[268px] bg-slate-900 z-40 border-b border-slate-800">
+                        <th className="w-[36px] min-w-[36px] max-w-[36px] text-center px-1 py-1.5 sticky left-[252px] bg-slate-900 z-40 border-b border-slate-800">
                           Gr.
                         </th>
-                        <th
-                          className="w-[44px] min-w-[44px] max-w-[44px] text-center px-1 py-2 sticky left-[306px] bg-slate-900 z-40 border-b border-slate-800"
-                          title="Cantidad de gente por día"
-                        >
+                        <th className="w-[42px] min-w-[42px] max-w-[42px] text-center px-1 py-1.5 sticky left-[288px] bg-slate-900 z-40 border-b border-slate-800">
                           Cuad.
                         </th>
-                        <th
-                          className="w-[44px] min-w-[44px] max-w-[44px] text-center px-1 py-2 sticky left-[350px] bg-slate-900 z-40 border-b border-slate-800"
-                          title="Semana de comienzo"
-                        >
+                        <th className="w-[42px] min-w-[42px] max-w-[42px] text-center px-1 py-1.5 sticky left-[330px] bg-slate-900 z-40 border-b border-slate-800">
                           Sem.
                         </th>
-                        <th className="w-[74px] min-w-[74px] max-w-[74px] text-center px-1 py-2 sticky left-[394px] bg-slate-900 z-40 border-b border-slate-800">
+                        <th className="w-[72px] min-w-[72px] max-w-[72px] text-center px-1 py-1.5 sticky left-[372px] bg-slate-900 z-40 border-b border-slate-800">
                           Inicio
                         </th>
-                        <th className="w-[74px] min-w-[74px] max-w-[74px] text-center px-1 py-2 sticky left-[468px] bg-slate-900 z-40 border-b border-slate-800 border-r border-r-slate-700">
+                        <th className="w-[72px] min-w-[72px] max-w-[72px] text-center px-1 py-1.5 sticky left-[444px] bg-slate-900 z-40 border-b border-slate-800 border-r border-r-slate-700">
                           Fin
                         </th>
                         {datosGanttCalculados.semanas.map((sem) => (
                           <th
                             key={sem}
-                            className="text-center px-0.5 py-2 min-w-[34px] bg-slate-900 border-b border-l border-slate-800"
+                            className="text-center px-0.5 py-1.5 min-w-[34px] bg-slate-900 border-b border-l border-slate-800"
                           >
                             S{sem}
                           </th>
@@ -4929,7 +4878,7 @@ export default function App() {
                       <tr className="bg-blue-50 text-blue-950 font-bold text-[10px]">
                         <td
                           colSpan={8}
-                          className="w-[542px] min-w-[542px] max-w-[542px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-blue-50 z-40 border-b border-blue-200 border-r border-r-blue-200"
+                          className="w-[516px] min-w-[516px] max-w-[516px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-blue-50 z-40 border-b border-blue-200 border-r border-r-blue-200"
                         >
                           Gente / día — Albañilería (A)
                         </td>
@@ -4948,7 +4897,7 @@ export default function App() {
                       <tr className="bg-emerald-50 text-emerald-950 font-bold text-[10px]">
                         <td
                           colSpan={8}
-                          className="w-[542px] min-w-[542px] max-w-[542px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-emerald-50 z-40 border-b border-emerald-200 border-r border-r-emerald-200"
+                          className="w-[516px] min-w-[516px] max-w-[516px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-emerald-50 z-40 border-b border-emerald-200 border-r border-r-emerald-200"
                         >
                           Gente / día — Sanitaria (S)
                         </td>
@@ -4967,7 +4916,7 @@ export default function App() {
                       <tr className="bg-amber-50 text-amber-950 font-bold text-[10px]">
                         <td
                           colSpan={8}
-                          className="w-[542px] min-w-[542px] max-w-[542px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-amber-50 z-40 border-b-2 border-slate-300 border-r border-r-amber-200"
+                          className="w-[516px] min-w-[516px] max-w-[516px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-amber-50 z-40 border-b-2 border-slate-300 border-r border-r-amber-200"
                         >
                           Gente / día — Eléctrica (E)
                         </td>
@@ -4996,25 +4945,25 @@ export default function App() {
                               <td
                                 key={s}
                                 colSpan={span}
-                                className="px-0.5 py-1.5 border-b border-l border-slate-100"
+                                className="px-0.5 py-1 border-b border-l border-slate-100"
                               >
-                                <div className="h-6 rounded-md bg-blue-600 text-white text-[11px] font-extrabold flex items-center justify-between px-1 shadow-2xs select-none">
+                                <div className="h-5 rounded bg-blue-600 text-white text-[10px] font-extrabold flex items-center justify-between px-0.5 shadow-2xs select-none">
                                   <button
                                     type="button"
                                     onClick={() => moverBarraGantt(tarea, -1)}
-                                    title="Mover barra 1 semana atrás"
-                                    className="hover:bg-blue-700 rounded p-0.5 transition"
+                                    title="Mover 1 semana atrás"
+                                    className="hover:bg-blue-700 rounded p-0.5"
                                   >
-                                    <ChevronLeft className="w-3.5 h-3.5" />
+                                    <ChevronLeft className="w-3 h-3" />
                                   </button>
                                   <span>{tarea.cuadrillaDia}</span>
                                   <button
                                     type="button"
                                     onClick={() => moverBarraGantt(tarea, 1)}
-                                    title="Mover barra 1 semana adelante"
-                                    className="hover:bg-blue-700 rounded p-0.5 transition"
+                                    title="Mover 1 semana adelante"
+                                    className="hover:bg-blue-700 rounded p-0.5"
                                   >
-                                    <ChevronRight className="w-3.5 h-3.5" />
+                                    <ChevronRight className="w-3 h-3" />
                                   </button>
                                 </div>
                               </td>
@@ -5022,7 +4971,7 @@ export default function App() {
                             s += span;
                           } else {
                             celdasSemanas.push(
-                              <td key={s} className="px-0.5 py-1.5 border-b border-l border-slate-100"></td>
+                              <td key={s} className="px-0.5 py-1 border-b border-l border-slate-100"></td>
                             );
                             s += 1;
                           }
@@ -5030,16 +4979,16 @@ export default function App() {
 
                         return (
                           <tr key={tarea.id} className="hover:bg-slate-50">
-                            <td className="w-[32px] min-w-[32px] max-w-[32px] px-1 py-1.5 text-center font-bold text-slate-500 sticky left-0 bg-white z-10 border-b border-slate-100">
+                            <td className="w-[30px] min-w-[30px] max-w-[30px] px-1 py-1 text-center font-bold text-slate-500 sticky left-0 bg-white z-20 border-b border-slate-100">
                               {tarea.numero}
                             </td>
-                            <td className="w-[190px] min-w-[190px] max-w-[190px] px-2 py-1.5 font-semibold text-slate-800 truncate sticky left-[32px] bg-white z-10 border-b border-slate-100">
+                            <td className="w-[180px] min-w-[180px] max-w-[180px] px-2 py-1 font-semibold text-slate-800 truncate sticky left-[30px] bg-white z-20 border-b border-slate-100">
                               {tarea.nombre}
                             </td>
-                            <td className="w-[46px] min-w-[46px] max-w-[46px] px-1.5 py-1.5 text-right font-extrabold text-slate-800 sticky left-[222px] bg-white z-10 border-b border-slate-100">
+                            <td className="w-[42px] min-w-[42px] max-w-[42px] px-1 py-1 text-right font-extrabold text-slate-800 sticky left-[210px] bg-white z-20 border-b border-slate-100">
                               {tarea.jornales}
                             </td>
-                            <td className="w-[38px] min-w-[38px] max-w-[38px] px-0.5 py-1.5 text-center sticky left-[268px] bg-white z-10 border-b border-slate-100">
+                            <td className="w-[36px] min-w-[36px] max-w-[36px] px-0.5 py-1 text-center sticky left-[252px] bg-white z-20 border-b border-slate-100">
                               <input
                                 type="text"
                                 maxLength={1}
@@ -5056,10 +5005,10 @@ export default function App() {
                                     }
                                   }));
                                 }}
-                                className="w-7 text-center font-extrabold uppercase rounded border border-slate-300 py-0.5 bg-white"
+                                className="w-6 text-center font-extrabold uppercase rounded border border-slate-300 py-0.5 bg-white text-[11px]"
                               />
                             </td>
-                            <td className="w-[44px] min-w-[44px] max-w-[44px] px-0.5 py-1.5 text-center sticky left-[306px] bg-white z-10 border-b border-slate-100">
+                            <td className="w-[42px] min-w-[42px] max-w-[42px] px-0.5 py-1 text-center sticky left-[288px] bg-white z-20 border-b border-slate-100">
                               <DecimalTextInput
                                 value={tarea.cuadrillaDia}
                                 onValueChange={(num) =>
@@ -5073,10 +5022,10 @@ export default function App() {
                                     }
                                   }))
                                 }
-                                className="w-9 text-center font-bold rounded border border-slate-300 py-0.5 bg-white"
+                                className="w-8 text-center font-bold rounded border border-slate-300 py-0.5 bg-white text-[11px]"
                               />
                             </td>
-                            <td className="w-[44px] min-w-[44px] max-w-[44px] px-0.5 py-1.5 text-center sticky left-[350px] bg-white z-10 border-b border-slate-100">
+                            <td className="w-[42px] min-w-[42px] max-w-[42px] px-0.5 py-1 text-center sticky left-[330px] bg-white z-20 border-b border-slate-100">
                               <DecimalTextInput
                                 value={tarea.semanaInicio}
                                 onValueChange={(num) =>
@@ -5090,13 +5039,13 @@ export default function App() {
                                     }
                                   }))
                                 }
-                                className="w-9 text-center font-bold rounded border border-slate-300 py-0.5 bg-white"
+                                className="w-8 text-center font-bold rounded border border-slate-300 py-0.5 bg-white text-[11px]"
                               />
                             </td>
-                            <td className="w-[74px] min-w-[74px] max-w-[74px] px-1 py-1.5 text-center text-[11px] text-slate-600 sticky left-[394px] bg-white z-10 border-b border-slate-100">
+                            <td className="w-[72px] min-w-[72px] max-w-[72px] px-1 py-1 text-center text-[10px] font-medium text-slate-600 sticky left-[372px] bg-white z-20 border-b border-slate-100">
                               {formatearFechaCorta(tarea.fechaInicioIso)}
                             </td>
-                            <td className="w-[74px] min-w-[74px] max-w-[74px] px-1 py-1.5 text-center text-[11px] text-slate-600 sticky left-[468px] bg-white z-10 border-b border-slate-100 border-r border-r-slate-300">
+                            <td className="w-[72px] min-w-[72px] max-w-[72px] px-1 py-1 text-center text-[10px] font-medium text-slate-600 sticky left-[444px] bg-white z-20 border-b border-slate-100 border-r border-r-slate-300">
                               {formatearFechaCorta(tarea.fechaFinIso)}
                             </td>
                             {celdasSemanas}
@@ -5114,53 +5063,55 @@ export default function App() {
               PESTAÑA "ADMIN"
           ==================================================================== */}
           {vistaActiva === 5 && isAdminSession && (
-            <PanelAdministradorView
-              systemSettings={systemSettings}
-              registeredUsers={registeredUsers}
-              masterCatalog={masterCatalog}
-              proposals={proposals}
-              onApproveProposal={aprobarPropuestaAdmin}
-              onRenameInsumoGlobal={guardarRenombradoInsumoGlobal}
-              onKeepPrivateProposal={async (prop) => {
-                if (db) {
-                  await setDoc(
-                    doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
-                    { status: 'MANTENIDO_PRIVADO', reviewedAt: new Date().toISOString() },
-                    { merge: true }
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <PanelAdministradorView
+                systemSettings={systemSettings}
+                registeredUsers={registeredUsers}
+                masterCatalog={masterCatalog}
+                proposals={proposals}
+                onApproveProposal={aprobarPropuestaAdmin}
+                onRenameInsumoGlobal={guardarRenombradoInsumoGlobal}
+                onKeepPrivateProposal={async (prop) => {
+                  if (db) {
+                    await setDoc(
+                      doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
+                      { status: 'MANTENIDO_PRIVADO', reviewedAt: new Date().toISOString() },
+                      { merge: true }
+                    );
+                  }
+                  setProposals((prev) =>
+                    prev.map((p) => (p.id === prop.id ? { ...p, status: 'MANTENIDO_PRIVADO' } : p))
                   );
-                }
-                setProposals((prev) =>
-                  prev.map((p) => (p.id === prop.id ? { ...p, status: 'MANTENIDO_PRIVADO' } : p))
-                );
-                mostrarToast('Se mantiene privado para la empresa');
-              }}
-              onUpdateSystemSettings={async (parcial) => {
-                const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
-                setSystemSettings(nuevo);
-                if (db) {
-                  await setDoc(
-                    doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global'),
-                    nuevo,
-                    { merge: true }
-                  );
-                } else {
-                  localStorage.setItem('presu_sys_settings_v4', JSON.stringify(nuevo));
-                }
-                mostrarToast('Configuración global actualizada');
-              }}
-              onSaveMasterCatalog={async (nuevoCatalogo) => {
-                setMasterCatalog(nuevoCatalogo);
-                if (db) {
-                  await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
-                    ...nuevoCatalogo,
-                    updatedAt: new Date().toISOString()
-                  });
-                } else {
-                  localStorage.setItem('presu_master_catalog_v4', JSON.stringify(nuevoCatalogo));
-                }
-                mostrarToast('Catálogo maestro publicado en la nube');
-              }}
-            />
+                  mostrarToast('Se mantiene privado para la empresa');
+                }}
+                onUpdateSystemSettings={async (parcial) => {
+                  const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
+                  setSystemSettings(nuevo);
+                  if (db) {
+                    await setDoc(
+                      doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global'),
+                      nuevo,
+                      { merge: true }
+                    );
+                  } else {
+                    localStorage.setItem('presu_sys_settings_v4', JSON.stringify(nuevo));
+                  }
+                  mostrarToast('Configuración global actualizada');
+                }}
+                onSaveMasterCatalog={async (nuevoCatalogo) => {
+                  setMasterCatalog(nuevoCatalogo);
+                  if (db) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
+                      ...nuevoCatalogo,
+                      updatedAt: new Date().toISOString()
+                    });
+                  } else {
+                    localStorage.setItem('presu_master_catalog_v4', JSON.stringify(nuevoCatalogo));
+                  }
+                  mostrarToast('Catálogo maestro publicado en la nube');
+                }}
+              />
+            </div>
           )}
         </main>
       </div>
@@ -5751,23 +5702,25 @@ function AuthPortalMinimalista({
 function CompactKpiButton({ label, value, sub, highlight = false }) {
   return (
     <div
-      className={`rounded-lg border px-2.5 py-1.5 transition ${
+      className={`rounded-md border px-2 py-1 transition ${
         highlight
           ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
           : 'bg-white text-slate-900 border-slate-200'
       }`}
     >
-      <div
-        className={`text-[9px] font-bold uppercase tracking-wide leading-none ${
-          highlight ? 'text-blue-100' : 'text-slate-500'
-        }`}
-      >
-        {label}
+      <div className="flex items-baseline justify-between gap-1">
+        <span
+          className={`text-[8px] font-bold uppercase tracking-wide leading-none truncate ${
+            highlight ? 'text-blue-100' : 'text-slate-500'
+          }`}
+        >
+          {label}
+        </span>
+        <span className={`text-[8px] leading-none truncate shrink-0 ${highlight ? 'text-blue-100' : 'text-slate-400'}`}>
+          {sub}
+        </span>
       </div>
-      <div className="text-xs sm:text-sm font-extrabold leading-snug mt-0.5 truncate">{value}</div>
-      <div className={`text-[9px] leading-none truncate ${highlight ? 'text-blue-100' : 'text-slate-400'}`}>
-        {sub}
-      </div>
+      <div className="text-[11px] sm:text-xs font-extrabold leading-tight mt-0.5 truncate">{value}</div>
     </div>
   );
 }
