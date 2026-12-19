@@ -2789,801 +2789,314 @@ export default function App() {
         ==================================================================== */}
         {printMode === 'PRESUPUESTO' && (
           <div className="hidden print:block w-full max-w-5xl mx-auto p-6 text-neutral-900 bg-white">
-                <img
-                  src={companyProfile.empresaLogo}
-                  alt="Logo Empresa"
-                  className="max-h-16 max-w-[160px] object-contain shrink-0"
-                />
-              )}
-              <div className="space-y-0.5">
-                <div className="text-lg font-bold tracking-tight text-neutral-950 uppercase">
-                  {nombreEmpresaImpresion}
-                </div>
-                {rutEmpresaImpresion && (
-                  <div className="text-xs text-neutral-600">RUT: {rutEmpresaImpresion}</div>
+            <div className="flex items-start justify-between gap-6 pb-5 border-b-2 border-neutral-900">
+              <div className="flex items-start gap-4">
+                {companyProfile.empresaLogo && (
+                  <img
+                    src={companyProfile.empresaLogo}
+                    alt="Logo Empresa"
+                    className="max-h-16 max-w-[160px] object-contain shrink-0"
+                  />
                 )}
-                {direccionEmpresaImpresion && (
-                  <div className="text-xs text-neutral-600">{direccionEmpresaImpresion}</div>
-                )}
-                <div className="text-xs text-neutral-600 flex flex-wrap gap-x-3">
-                  {telefonoEmpresaImpresion && <span>Tel.: {telefonoEmpresaImpresion}</span>}
-                  {correoEmpresaImpresion && <span>{correoEmpresaImpresion}</span>}
+                <div className="space-y-0.5">
+                  <div className="text-lg font-bold tracking-tight text-neutral-950 uppercase">
+                    {nombreEmpresaImpresion}
+                  </div>
+                  {rutEmpresaImpresion && (
+                    <div className="text-xs text-neutral-600">RUT: {rutEmpresaImpresion}</div>
+                  )}
+                  {direccionEmpresaImpresion && (
+                    <div className="text-xs text-neutral-600">{direccionEmpresaImpresion}</div>
+                  )}
+                  <div className="text-xs text-neutral-600 flex flex-wrap gap-x-3">
+                    {telefonoEmpresaImpresion && <span>Tel.: {telefonoEmpresaImpresion}</span>}
+                    {correoEmpresaImpresion && <span>{correoEmpresaImpresion}</span>}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="text-right space-y-1 shrink-0">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
-                Presupuesto N° {config.codigo || '—'}
-              </div>
-              <div className="text-base font-bold text-neutral-950 uppercase">
-                {config.proyecto || 'Obra'}
-              </div>
-              <div className="text-xs text-neutral-600">
-                Fecha: <strong className="text-neutral-900">{config.fechaPresupuesto || HOY_ISO}</strong>
-              </div>
-              <div className="text-xs text-neutral-600">
-                Moneda: <strong className="text-neutral-900">{etiquetaMonedaCompleta(config.moneda)}</strong>
-              </div>
-            </div>
-          </div>
-
-          {/* Datos del Cliente */}
-          <div className="grid grid-cols-4 gap-4 py-3.5 border-b border-neutral-300 text-xs">
-            <div>
-              <span className="text-[10px] uppercase tracking-wider text-neutral-500 block">Cliente</span>
-              <span className="font-semibold text-neutral-900">{config.comitente || '—'}</span>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase tracking-wider text-neutral-500 block">Ubicación / Domicilio</span>
-              <span className="font-semibold text-neutral-900">{config.domicilio || '—'}</span>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase tracking-wider text-neutral-500 block">Teléfono</span>
-              <span className="font-semibold text-neutral-900">{config.telefono || '—'}</span>
-            </div>
-            <div>
-              <span className="text-[10px] uppercase tracking-wider text-neutral-500 block">Correo</span>
-              <span className="font-semibold text-neutral-900">{config.correo || '—'}</span>
-            </div>
-          </div>
-
-          <table className="w-full text-xs mt-4 border-collapse">
-            <thead>
-              <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
-                <th className="py-2 pr-2 text-left w-9 font-semibold">N°</th>
-                <th className="py-2 px-2 text-left w-48 font-semibold">Rubro</th>
-                <th className="py-2 px-2 text-left font-semibold">Sub-rubro</th>
-                <th className="py-2 px-2 text-center w-14 font-semibold">Unidad</th>
-                <th className="py-2 px-2 text-right w-20 font-semibold">Cantidad</th>
-                <th className="py-2 px-2 text-right w-24 font-semibold">Unitario</th>
-                <th className="py-2 px-2 text-right w-28 font-semibold">Subtotal</th>
-                <th className="py-2 pl-2 text-right w-24 font-semibold">LLSS</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
-              {(() => {
-                const filasOrdenadas = [];
-                rubrosActivosConSubrubros.forEach((g) => {
-                  const nombreRubroLimpio = String(g.rubroNombre || '').replace(/^\d+\s*[.-]\s*/, '');
-                  g.subrubros.forEach((sr) => {
-                    filasOrdenadas.push({ sr, nombreRubroLimpio });
-                  });
-                });
-
-                return filasOrdenadas.map(({ sr, nombreRubroLimpio }, idx) => {
-                  const m = calcularMetricasSubrubro(sr);
-                  const pUnitPrint = (m.pUnitUsd * factorMoneda).toLocaleString('es-UY', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                  });
-                  return (
-                    <tr key={sr.id}>
-                      <td className="py-2 pr-2 text-neutral-500">{idx + 1}</td>
-                      <td className="py-2 px-2 text-neutral-700 truncate max-w-[180px]">{nombreRubroLimpio}</td>
-                      <td className="py-2 px-2 font-medium text-neutral-950">{sr.nombre}</td>
-                      <td className="py-2 px-2 text-center text-neutral-600">{sr.unidad}</td>
-                      <td className="py-2 px-2 text-right text-neutral-900">
-                        {m.cant.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
-                      </td>
-                      <td className="py-2 px-2 text-right text-neutral-900">
-                        {simboloMoneda(config.moneda)} {pUnitPrint}
-                      </td>
-                      <td className="py-2 px-2 text-right font-semibold text-neutral-950">
-                        {fmtMoney(m.subUsd)}
-                      </td>
-                      <td className="py-2 pl-2 text-right text-neutral-700">
-                        {fmtMoney(m.llssUsd)}
-                      </td>
-                    </tr>
-                  );
-                });
-              })()}
-            </tbody>
-            <tfoot>
-              <tr className="border-t-2 border-neutral-900">
-                <td colSpan={6} className="pt-3 pb-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
-                  Subtotales
-                </td>
-                <td className="pt-3 pb-1.5 px-2 text-right font-bold text-neutral-950">
-                  {fmtMoney(totalesObra.sumaSubtotales)}
-                </td>
-                <td className="pt-3 pb-1.5 pl-2 text-right font-semibold text-neutral-700">
-                  {fmtMoney(totalesObra.llssMonto)}
-                </td>
-              </tr>
-              <tr>
-                <td colSpan={6} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
-                  Leyes Sociales — LLSS ({config.llssPct || 0}% s/ Mano de Obra)
-                </td>
-                <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
-                  {fmtMoney(totalesObra.llssMonto)}
-                </td>
-                <td></td>
-              </tr>
-              <tr>
-                <td colSpan={6} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
-                  IVA ({config.ivaPct || 0}% — {config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'})
-                </td>
-                <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
-                  {fmtMoney(totalesObra.ivaMonto)}
-                </td>
-                <td></td>
-              </tr>
-              <tr className="border-t-2 border-neutral-900">
-                <td colSpan={6} className="py-3 px-2 text-right uppercase text-sm font-extrabold text-neutral-950">
-                  Total Presupuesto de Obra
-                </td>
-                <td className="py-3 px-2 text-right text-sm font-extrabold text-neutral-950">
-                  {fmtMoney(totalesObra.totalCostoObra)}
-                </td>
-                <td></td>
-              </tr>
-            </tfoot>
-          </table>
-
-          <div className="mt-16 pt-6 flex items-end justify-between text-xs">
-            <div className="text-[11px] text-neutral-500">
-              Validez del presupuesto: {config.vigenciaDias || 60} días · Modalidad:{' '}
-              {config.tipoObra === 'ADMINISTRACION' ? 'Por Administración' : 'Por Contrato'}
-            </div>
-            <div className="w-72 border-t border-neutral-900 pt-2 text-center space-y-0.5">
-              {representanteEmpresaImpresion && (
-                <div className="font-bold text-neutral-950">{representanteEmpresaImpresion}</div>
-              )}
-              <div className="text-[11px] uppercase tracking-wider text-neutral-600">
-                {nombreEmpresaImpresion}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* IMPRESIÓN PDF DEL CRONOGRAMA GANTT: DATOS DE OBRA, N°, SUB-RUBRO, FECHA INICIO, FECHA FINAL, BARRAS Y ARRIBA SOLO SEMANAS */}
-      {printMode === 'GANTT' && (
-        <div className="hidden print:block w-full max-w-6xl mx-auto p-5 text-neutral-900 bg-white">
-          <div className="flex items-start justify-between gap-6 pb-4 border-b-2 border-neutral-900">
-            <div className="flex items-start gap-4">
-              {companyProfile.empresaLogo && (
-                <img
-                  src={companyProfile.empresaLogo}
-                  alt="Logo Empresa"
-                  className="max-h-14 max-w-[140px] object-contain shrink-0"
-                />
-              )}
-              <div>
-                <div className="text-base font-bold uppercase text-neutral-950">{nombreEmpresaImpresion}</div>
+              <div className="text-right space-y-1 shrink-0">
+                <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
+                  Presupuesto N° {config.codigo || '—'}
+                </div>
+                <div className="text-base font-bold text-neutral-950 uppercase">
+                  {config.proyecto || 'Obra'}
+                </div>
                 <div className="text-xs text-neutral-600">
-                  Cliente: <strong>{config.comitente || '—'}</strong> · Domicilio: {config.domicilio || '—'}
+                  Fecha: <strong className="text-neutral-900">{config.fechaPresupuesto || HOY_ISO}</strong>
+                </div>
+                <div className="text-xs text-neutral-600">
+                  Moneda: <strong className="text-neutral-900">{etiquetaMonedaCompleta(config.moneda)}</strong>
                 </div>
               </div>
             </div>
-            <div className="text-right">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
-                Cronograma Gantt · Presupuesto N° {config.codigo || '—'}
+
+            <div className="grid grid-cols-4 gap-4 py-3.5 border-b border-neutral-300 text-xs">
+              <div>
+                <span className="text-[10px] uppercase tracking-wider text-neutral-500 block">Cliente</span>
+                <span className="font-semibold text-neutral-900">{config.comitente || '—'}</span>
               </div>
-              <div className="text-sm font-bold uppercase text-neutral-950">{config.proyecto || 'Obra'}</div>
-              <div className="text-xs text-neutral-600">
-                Inicio estimado: <strong>{formatearFechaCorta(config.fechaInicioObra || HOY_ISO)}</strong>
+              <div>
+                <span className="text-[10px] uppercase tracking-wider text-neutral-500 block">Ubicación / Domicilio</span>
+                <span className="font-semibold text-neutral-900">{config.domicilio || '—'}</span>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase tracking-wider text-neutral-500 block">Teléfono</span>
+                <span className="font-semibold text-neutral-900">{config.telefono || '—'}</span>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase tracking-wider text-neutral-500 block">Correo</span>
+                <span className="font-semibold text-neutral-900">{config.correo || '—'}</span>
               </div>
             </div>
-          </div>
 
-          <table className="w-full text-[11px] mt-4 border-collapse">
-            <thead>
-              <tr className="border-b-2 border-neutral-900 text-[10px] uppercase text-neutral-700">
-                <th className="py-2 pr-1 text-left w-7 font-bold">N°</th>
-                <th className="py-2 px-2 text-left min-w-[180px] font-bold">Sub-rubro</th>
-                <th className="py-2 px-1.5 text-center w-20 font-bold">Fecha Inicio</th>
-                <th className="py-2 px-1.5 text-center w-20 font-bold">Fecha Final</th>
-                {datosGanttCalculados.semanas.map((sem) => (
-                  <th key={sem} className="py-2 px-0.5 text-center min-w-[22px] border-l border-neutral-300 font-bold">
-                    S{sem}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
-              {datosGanttCalculados.tareas.map((tarea) => {
-                const maxSem = datosGanttCalculados.semanas.length;
-                const celdas = [];
-                let s = 1;
-                while (s <= maxSem) {
-                  if (s === tarea.semanaInicio) {
-                    const span = Math.min(tarea.semanasDuracion, maxSem - s + 1);
-                    celdas.push(
-                      <td key={s} colSpan={span} className="px-0.5 py-1.5 border-l border-neutral-200">
-                        <div className="h-5 rounded bg-neutral-800 text-white text-[10px] font-bold flex items-center justify-center">
-                          {tarea.cuadrillaDia}
-                        </div>
-                      </td>
+            <table className="w-full text-xs mt-4 border-collapse">
+              <thead>
+                <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
+                  <th className="py-2 pr-2 text-left w-9 font-semibold">N°</th>
+                  <th className="py-2 px-2 text-left w-48 font-semibold">Rubro</th>
+                  <th className="py-2 px-2 text-left font-semibold">Sub-rubro</th>
+                  <th className="py-2 px-2 text-center w-14 font-semibold">Unidad</th>
+                  <th className="py-2 px-2 text-right w-20 font-semibold">Cantidad</th>
+                  <th className="py-2 px-2 text-right w-24 font-semibold">Unitario</th>
+                  <th className="py-2 px-2 text-right w-28 font-semibold">Subtotal</th>
+                  <th className="py-2 pl-2 text-right w-24 font-semibold">LLSS</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200">
+                {(() => {
+                  const filasOrdenadas = [];
+                  rubrosActivosConSubrubros.forEach((g) => {
+                    const nombreRubroLimpio = String(g.rubroNombre || '').replace(/^\d+\s*[.-]\s*/, '');
+                    g.subrubros.forEach((sr) => {
+                      filasOrdenadas.push({ sr, nombreRubroLimpio });
+                    });
+                  });
+
+                  return filasOrdenadas.map(({ sr, nombreRubroLimpio }, idx) => {
+                    const m = calcularMetricasSubrubro(sr);
+                    const pUnitPrint = (m.pUnitUsd * factorMoneda).toLocaleString('es-UY', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                    });
+                    return (
+                      <tr key={sr.id}>
+                        <td className="py-2 pr-2 text-neutral-500">{idx + 1}</td>
+                        <td className="py-2 px-2 text-neutral-700 truncate max-w-[180px]">{nombreRubroLimpio}</td>
+                        <td className="py-2 px-2 font-medium text-neutral-950">{sr.nombre}</td>
+                        <td className="py-2 px-2 text-center text-neutral-600">{sr.unidad}</td>
+                        <td className="py-2 px-2 text-right text-neutral-900">
+                          {m.cant.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="py-2 px-2 text-right text-neutral-900">
+                          {simboloMoneda(config.moneda)} {pUnitPrint}
+                        </td>
+                        <td className="py-2 px-2 text-right font-semibold text-neutral-950">
+                          {fmtMoney(m.subUsd)}
+                        </td>
+                        <td className="py-2 pl-2 text-right text-neutral-700">
+                          {fmtMoney(m.llssUsd)}
+                        </td>
+                      </tr>
                     );
-                    s += span;
-                  } else {
-                    celdas.push(<td key={s} className="py-1.5 border-l border-neutral-200"></td>);
-                    s += 1;
-                  }
-                }
-
-                return (
-                  <tr key={tarea.id}>
-                    <td className="py-1.5 pr-1 text-neutral-500 font-semibold">{tarea.numero}</td>
-                    <td className="py-1.5 px-2 font-medium text-neutral-950 truncate max-w-[220px]">
-                      {tarea.nombre}
-                    </td>
-                    <td className="py-1.5 px-1.5 text-center text-neutral-700">
-                      {formatearFechaCorta(tarea.fechaInicioIso)}
-                    </td>
-                    <td className="py-1.5 px-1.5 text-center text-neutral-700">
-                      {formatearFechaCorta(tarea.fechaFinIso)}
-                    </td>
-                    {celdas}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* IMPRESIÓN PDF DE LISTA DE MATERIALES (SIN MANO DE OBRA, ORDENADA POR FAMILIAS SIN TÍTULOS) */}
-      {printMode === 'MATERIALES' && (
-        <div className="hidden print:block w-full max-w-4xl mx-auto p-6 text-neutral-900 bg-white">
-          <div className="flex items-start justify-between gap-6 pb-4 border-b-2 border-neutral-900">
-            <div className="flex items-start gap-4">
-              {companyProfile.empresaLogo && (
-                <img
-                  src={companyProfile.empresaLogo}
-                  alt="Logo Empresa"
-                  className="max-h-14 max-w-[140px] object-contain shrink-0"
-                />
-              )}
-              <div>
-                <div className="text-base font-bold uppercase text-neutral-950">{nombreEmpresaImpresion}</div>
-                <div className="text-xs text-neutral-600">
-                  Obra: <strong>{config.proyecto || '—'}</strong> · Cliente: {config.comitente || '—'}
-                </div>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
-                Listado de Materiales · Presupuesto N° {config.codigo || '—'}
-              </div>
-              <div className="text-xs text-neutral-600">
-                Fecha: <strong>{config.fechaPresupuesto || HOY_ISO}</strong> (incl. +{config.desperdicioMatPct ?? 5}% desperdicio)
-              </div>
-            </div>
-          </div>
-
-          <table className="w-full text-xs mt-4 border-collapse">
-            <thead>
-              <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
-                <th className="py-2 pr-2 text-left w-10 font-semibold">N°</th>
-                <th className="py-2 px-2 text-left font-semibold">Material</th>
-                <th className="py-2 px-2 text-center w-24 font-semibold">Unidad</th>
-                <th className="py-2 pl-2 text-right w-32 font-semibold">Cantidad</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
-              {listaMaterialesImpresion.map((mat, idx) => (
-                <tr key={mat.id}>
-                  <td className="py-2 pr-2 text-neutral-500">{idx + 1}</td>
-                  <td className="py-2 px-2 font-medium text-neutral-950">{mat.nombre}</td>
-                  <td className="py-2 px-2 text-center text-neutral-600">{mat.unidad}</td>
-                  <td className="py-2 pl-2 text-right font-semibold text-neutral-950">
-                    {mat.cantidadObra.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
+                  });
+                })()}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-neutral-900">
+                  <td colSpan={6} className="pt-3 pb-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
+                    Subtotales
+                  </td>
+                  <td className="pt-3 pb-1.5 px-2 text-right font-bold text-neutral-950">
+                    {fmtMoney(totalesObra.sumaSubtotales)}
+                  </td>
+                  <td className="pt-3 pb-1.5 pl-2 text-right font-semibold text-neutral-700">
+                    {fmtMoney(totalesObra.llssMonto)}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                <tr>
+                  <td colSpan={6} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
+                    Leyes Sociales — LLSS ({config.llssPct || 0}% s/ Mano de Obra)
+                  </td>
+                  <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
+                    {fmtMoney(totalesObra.llssMonto)}
+                  </td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td colSpan={6} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
+                    IVA ({config.ivaPct || 0}% — {config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'})
+                  </td>
+                  <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
+                    {fmtMoney(totalesObra.ivaMonto)}
+                  </td>
+                  <td></td>
+                </tr>
+                <tr className="border-t-2 border-neutral-900">
+                  <td colSpan={6} className="py-3 px-2 text-right uppercase text-sm font-extrabold text-neutral-950">
+                    Total Presupuesto de Obra
+                  </td>
+                  <td className="py-3 px-2 text-right text-sm font-extrabold text-neutral-950">
+                    {fmtMoney(totalesObra.totalCostoObra)}
+                  </td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
 
-      {/* ====================================================================
-          CONTENIDO INTERACTIVO EN PANTALLA
-      ==================================================================== */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-4 space-y-4 print:hidden">
-        {/* ====================================================================
-            INDICADORES COMPACTOS (30% DEL TAMAÑO ORIGINAL)
-        ==================================================================== */}
-        {!isAdminSession && vistaActiva !== 5 && (
-          <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            <CompactKpiButton
-              label="Costo Directo"
-              value={fmtMoney(totalesObra.costoDirecto)}
-              sub={`${rubrosActivosConSubrubros.length} rubros activos`}
-            />
-            <CompactKpiButton
-              label="Neto"
-              value={fmtMoney(totalesObra.neto)}
-              sub="Subtotales s/ imp."
-            />
-            <CompactKpiButton
-              label="Materiales"
-              value={fmtMoney(totalesObra.totalMateriales)}
-              sub={`Desp. +${config.desperdicioMatPct ?? 5}%`}
-            />
-            <CompactKpiButton
-              label="Mano de Obra"
-              value={fmtMoney(totalesObra.totalManoObra)}
-              sub={`${totalesObra.totalJornalesMO} jornales · LLSS ${config.llssPct ?? 71.8}%`}
-            />
-            <CompactKpiButton
-              label="Beneficio"
-              value={fmtMoney(totalesObra.beneficio)}
-              sub={`Margen ${config.beneficioPct ?? 20}%`}
-            />
-            <CompactKpiButton
-              label="Total Final"
-              value={fmtMoney(totalesObra.totalCostoObra)}
-              sub={`c/ LLSS + IVA ${config.ivaPct ?? 22}%`}
-              highlight
-            />
-          </section>
-        )}
-
-        {/* ====================================================================
-            PESTAÑA "OBRA": DATOS DE EMPRESA GUARDADOS POR DEFECTO + OBRA Y CLIENTE
-        ==================================================================== */}
-        {vistaActiva === 6 && (
-          <section className="space-y-4">
-            <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-5 space-y-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <div>
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-blue-300">
-                    Datos de Empresa (quedan guardados por defecto), Obra, Cliente e Indicadores Globales
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Desplegables solo en Moneda y Tipo de Obra; el resto son casilleros simples (por defecto: LLSS 71.8 · IVA 22 · Beneficio 20 · Desperdicio 5 · Rendimiento 90).
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setVistaActiva(0)}
-                  className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold"
-                >
-                  Ir a Presupuesto →
-                </button>
+            <div className="mt-16 pt-6 flex items-end justify-between text-xs">
+              <div className="text-[11px] text-neutral-500">
+                Validez del presupuesto: {config.vigenciaDias || 60} días · Modalidad:{' '}
+                {config.tipoObra === 'ADMINISTRACION' ? 'Por Administración' : 'Por Contrato'}
               </div>
-
-              {/* DATOS DE EMPRESA PERSISTENTES */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-                <div>
-                  <label className="text-[11px] font-semibold text-emerald-300 uppercase">Nombre de Empresa</label>
-                  <input
-                    type="text"
-                    value={config.empresaNombre ?? ''}
-                    onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaNombre', e.target.value)}
-                    placeholder="Empresa o Estudio"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-emerald-300 uppercase">Representante (Firma)</label>
-                  <input
-                    type="text"
-                    value={config.empresaRepresentante ?? ''}
-                    onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaRepresentante', e.target.value)}
-                    placeholder="Nombre de quien firma"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-emerald-300 uppercase">RUT de la Empresa</label>
-                  <input
-                    type="text"
-                    value={config.empresaRut ?? ''}
-                    onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaRut', e.target.value)}
-                    placeholder="N° de RUT"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-emerald-300 uppercase">Dirección Empresa</label>
-                  <input
-                    type="text"
-                    value={config.empresaDireccion ?? ''}
-                    onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaDireccion', e.target.value)}
-                    placeholder="Dirección comercial"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-emerald-300 uppercase">Correo Empresa</label>
-                  <input
-                    type="text"
-                    value={config.empresaCorreo ?? ''}
-                    onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaCorreo', e.target.value)}
-                    placeholder="correo@empresa.com"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-emerald-300 uppercase">Teléfono Empresa</label>
-                  <input
-                    type="text"
-                    value={config.empresaTelefono ?? ''}
-                    onChange={(e) => actualizarCampoEmpresaEnObraYPerfil('empresaTelefono', e.target.value)}
-                    placeholder="Teléfono"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              {/* DATOS DE OBRA Y CLIENTE */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Nombre Obra / Proyecto</label>
-                  <input
-                    type="text"
-                    value={config.proyecto || ''}
-                    onChange={(e) => setConfig({ ...config, proyecto: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Cliente</label>
-                  <input
-                    type="text"
-                    value={config.comitente || ''}
-                    onChange={(e) => setConfig({ ...config, comitente: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Domicilio de Obra</label>
-                  <input
-                    type="text"
-                    value={config.domicilio || ''}
-                    onChange={(e) => setConfig({ ...config, domicilio: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Teléfono Cliente</label>
-                  <input
-                    type="text"
-                    value={config.telefono || ''}
-                    onChange={(e) => setConfig({ ...config, telefono: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Correo Cliente</label>
-                  <input
-                    type="text"
-                    value={config.correo || ''}
-                    onChange={(e) => setConfig({ ...config, correo: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Fecha Fija Presup.</label>
-                  <input
-                    type="date"
-                    value={config.fechaPresupuesto || HOY_ISO}
-                    onChange={(e) => setConfig({ ...config, fechaPresupuesto: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              {/* INDICADORES GLOBALES */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-3 pt-1">
-                <div>
-                  <label className="text-[11px] font-semibold text-blue-300 uppercase">Moneda</label>
-                  <select
-                    value={config.moneda || 'USD'}
-                    onChange={(e) => cambiarMonedaActiva(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
-                  >
-                    <option value="USD">USD</option>
-                    <option value="URU">$ URU</option>
-                    <option value="UI">UI (BROU)</option>
-                    <option value="ARS">$ ARG</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-blue-300 uppercase">Tipo de Obra</label>
-                  <select
-                    value={config.tipoObra || 'CONTRATO'}
-                    onChange={(e) => setConfig({ ...config, tipoObra: e.target.value })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
-                  >
-                    <option value="CONTRATO">Contrato</option>
-                    <option value="ADMINISTRACION">Administración</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-amber-300 uppercase">LLSS % (MO)</label>
-                  <DecimalTextInput
-                    value={config.llssPct ?? 71.8}
-                    onValueChange={(num) => setConfig({ ...config, llssPct: num })}
-                    className="mt-1 w-full rounded-lg border border-amber-500/60 bg-slate-800 text-white px-3 py-2 text-sm font-semibold"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">IVA %</label>
-                  <DecimalTextInput
-                    value={config.ivaPct ?? 22}
-                    onValueChange={(num) => setConfig({ ...config, ivaPct: num })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Beneficio %</label>
-                  <DecimalTextInput
-                    value={config.beneficioPct ?? 20}
-                    onValueChange={(num) => setConfig({ ...config, beneficioPct: num })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Desperdicio %</label>
-                  <DecimalTextInput
-                    value={config.desperdicioMatPct ?? 5}
-                    onValueChange={(num) => setConfig({ ...config, desperdicioMatPct: num })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Rendimiento %</label>
-                  <DecimalTextInput
-                    value={config.rendimientoMoPct ?? 90}
-                    onValueChange={(num) => setConfig({ ...config, rendimientoMoPct: num || 90 })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">TC $ UYU/USD</label>
-                  <DecimalTextInput
-                    value={config.tcUyu ?? 42.5}
-                    onValueChange={(num) => setConfig({ ...config, tcUyu: num || 42.5 })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">UI BROU ($)</label>
-                  <DecimalTextInput
-                    value={config.valorUiBrou ?? 6.18}
-                    onValueChange={(num) => setConfig({ ...config, valorUiBrou: num || 6.18 })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 uppercase">Superficie m²</label>
-                  <DecimalTextInput
-                    value={config.superficie ?? 120}
-                    onValueChange={(num) => setConfig({ ...config, superficie: num })}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
-                  />
+              <div className="w-72 border-t border-neutral-900 pt-2 text-center space-y-0.5">
+                {representanteEmpresaImpresion && (
+                  <div className="font-bold text-neutral-950">{representanteEmpresaImpresion}</div>
+                )}
+                <div className="text-[11px] uppercase tracking-wider text-neutral-600">
+                  {nombreEmpresaImpresion}
                 </div>
               </div>
             </div>
-          </section>
+          </div>
         )}
 
-        {/* ====================================================================
-            PESTAÑA "INSUMOS":
-            - VALIDACIÓN DE CAMBIOS DE PRECIOS DE INSUMOS
-            - DOBLE CLIC SOBRE EL INSUMO PARA CAMBIAR EL NOMBRE (VALIDA OTROS PRESUPUESTOS)
-            - DOS PLANILLAS: UNA EN USD Y OTRA PARA $ URUGUAYOS
-        ==================================================================== */}
-        {vistaActiva === 2 && (
-          <section className="space-y-4">
-            {/* BANDEJA DE VALIDACIÓN DE CAMBIOS DE PRECIOS EN INSUMOS */}
-            {isAdminSession &&
-              proposals.filter((p) => p.tipoPropuesta === 'PRECIO_INSUMO' && p.status === 'PENDIENTE').length > 0 && (
-                <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 space-y-2.5 shadow-sm">
-                  <div className="text-xs font-extrabold uppercase text-amber-900">
-                    Cambios de precios de insumos pendientes de validar
-                  </div>
-                  <div className="divide-y divide-amber-200 bg-white rounded-xl border border-amber-200">
-                    {proposals
-                      .filter((p) => p.tipoPropuesta === 'PRECIO_INSUMO' && p.status === 'PENDIENTE')
-                      .map((prop) => (
-                        <div key={prop.id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div>
-                            <span className="font-bold text-slate-900">{prop.insumoNombre}</span>{' '}
-                            <span className="text-slate-500">({prop.insumoUnidad})</span> · Empresa:{' '}
-                            <strong>{prop.ownerNombre}</strong>
-                            <div className="text-[11px] text-slate-600 mt-0.5">
-                              Anterior: <strong>US$ {Number(prop.precioAnteriorUsd || 0).toFixed(2)}</strong> → Nuevo propuesto:{' '}
-                              <strong className="text-emerald-700">
-                                US$ {Number(prop.precioNuevoUsd || 0).toFixed(2)} ($ {((Number(prop.precioNuevoUsd) || 0) * (parseNumeroSeguro(config.tcUyu) || 42.5)).toFixed(2)} UYU)
-                              </strong>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => validarCambioPrecioInsumoAdmin(prop)}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                            >
-                              Validar cambio de precio
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (db) {
-                                  await setDoc(
-                                    doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
-                                    { status: 'DESCARTADO', reviewedAt: new Date().toISOString() },
-                                    { merge: true }
-                                  );
-                                }
-                                setProposals((prev) =>
-                                  prev.map((x) => (x.id === prop.id ? { ...x, status: 'DESCARTADO' } : x))
-                                );
-                              }}
-                              className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-600 font-semibold"
-                            >
-                              Descartar
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              )}
-
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-              <div className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+        {printMode === 'GANTT' && (
+          <div className="hidden print:block w-full max-w-6xl mx-auto p-5 text-neutral-900 bg-white">
+            <div className="flex items-start justify-between gap-6 pb-4 border-b-2 border-neutral-900">
+              <div className="flex items-start gap-4">
+                {companyProfile.empresaLogo && (
+                  <img
+                    src={companyProfile.empresaLogo}
+                    alt="Logo Empresa"
+                    className="max-h-14 max-w-[140px] object-contain shrink-0"
+                  />
+                )}
                 <div>
-                  <h2 className="font-bold text-slate-800 text-sm">
-                    Insumos y Materiales — Doble Planilla (Dólares US$ y Pesos Uruguayos $)
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    <strong>Doble clic sobre cualquier nombre</strong> para corregirlo: al abrir otros presupuestos con el nombre anterior lo valida automáticamente al nuevo nombre.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs">
-                    <span className="text-slate-500 font-semibold">TC $ UYU:</span>
-                    <DecimalTextInput
-                      value={config.tcUyu ?? 42.5}
-                      onValueChange={(num) => setConfig((prev) => ({ ...prev, tcUyu: num || 42.5 }))}
-                      className="w-14 text-right font-bold text-slate-800 focus:outline-none"
-                    />
+                  <div className="text-base font-bold uppercase text-neutral-950">{nombreEmpresaImpresion}</div>
+                  <div className="text-xs text-neutral-600">
+                    Cliente: <strong>{config.comitente || '—'}</strong> · Domicilio: {config.domicilio || '—'}
                   </div>
-
-                  {!isAdminSession && (
-                    <button
-                      type="button"
-                      onClick={() => setMostrarTodosInsumos((v) => !v)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold"
-                    >
-                      {mostrarTodosInsumos ? 'Ver solo vinculados al presupuesto' : 'Ver todo el catálogo'}
-                    </button>
-                  )}
-
-                  {!isAdminSession && (
-                    <button
-                      type="button"
-                      onClick={() => dispararImpresion('MATERIALES')}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Imprimir Lista de Materiales</span>
-                    </button>
-                  )}
                 </div>
               </div>
+              <div className="text-right">
+                <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
+                  Cronograma Gantt · Presupuesto N° {config.codigo || '—'}
+                </div>
+                <div className="text-sm font-bold uppercase text-neutral-950">{config.proyecto || 'Obra'}</div>
+                <div className="text-xs text-neutral-600">
+                  Inicio estimado: <strong>{formatearFechaCorta(config.fechaInicioObra || HOY_ISO)}</strong>
+                </div>
+              </div>
+            </div>
 
-              {(() => {
-                const tcUyuActual = parseNumeroSeguro(config.tcUyu) || 42.5;
-                const listaTabla = isAdminSession || mostrarTodosInsumos ? insumosEfectivos : insumosParaMostrar;
+            <table className="w-full text-[11px] mt-4 border-collapse">
+              <thead>
+                <tr className="border-b-2 border-neutral-900 text-[10px] uppercase text-neutral-700">
+                  <th className="py-2 pr-1 text-left w-7 font-bold">N°</th>
+                  <th className="py-2 px-2 text-left min-w-[180px] font-bold">Sub-rubro</th>
+                  <th className="py-2 px-1.5 text-center w-20 font-bold">Fecha Inicio</th>
+                  <th className="py-2 px-1.5 text-center w-20 font-bold">Fecha Final</th>
+                  {datosGanttCalculados.semanas.map((sem) => (
+                    <th key={sem} className="py-2 px-0.5 text-center min-w-[22px] border-l border-neutral-300 font-bold">
+                      S{sem}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200">
+                {datosGanttCalculados.tareas.map((tarea) => {
+                  const maxSem = datosGanttCalculados.semanas.length;
+                  const celdas = [];
+                  let s = 1;
+                  while (s <= maxSem) {
+                    if (s === tarea.semanaInicio) {
+                      const span = Math.min(tarea.semanasDuracion, maxSem - s + 1);
+                      celdas.push(
+                        <td key={s} colSpan={span} className="px-0.5 py-1.5 border-l border-neutral-200">
+                          <div className="h-5 rounded bg-neutral-800 text-white text-[10px] font-bold flex items-center justify-center">
+                            {tarea.cuadrillaDia}
+                          </div>
+                        </td>
+                      );
+                      s += span;
+                    } else {
+                      celdas.push(<td key={s} className="py-1.5 border-l border-neutral-200"></td>);
+                      s += 1;
+                    }
+                  }
 
-                if (listaTabla.length === 0) {
                   return (
-                    <div className="p-8 text-center space-y-2 text-xs text-slate-500">
-                      <div className="font-bold text-slate-700">
-                        No hay insumos vinculados al presupuesto todavía
-                      </div>
-                      <p>
-                        Cargá sub-rubros en <strong>Presupuesto</strong> o tocá{' '}
-                        <button
-                          type="button"
-                          onClick={() => setMostrarTodosInsumos(true)}
-                          className="text-blue-600 font-bold hover:underline"
-                        >
-                          Ver todo el catálogo
-                        </button>{' '}
-                        para editar precios en USD y $ Uruguayos.
-                      </p>
-                    </div>
+                    <tr key={tarea.id}>
+                      <td className="py-1.5 pr-1 text-neutral-500 font-semibold">{tarea.numero}</td>
+                      <td className="py-1.5 px-2 font-medium text-neutral-950 truncate max-w-[220px]">
+                        {tarea.nombre}
+                      </td>
+                      <td className="py-1.5 px-1.5 text-center text-neutral-700">
+                        {formatearFechaCorta(tarea.fechaInicioIso)}
+                      </td>
+                      <td className="py-1.5 px-1.5 text-center text-neutral-700">
+                        {formatearFechaCorta(tarea.fechaFinIso)}
+                      </td>
+                      {celdas}
+                    </tr>
                   );
-                }
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-                return (
-                  <div className="p-4 grid grid-cols-1 xl:grid-cols-2 gap-4">
-                    {/* PLANILLA 1: DÓLARES (USD) */}
-                    <div className="border border-slate-200 rounded-xl overflow-hidden">
-                      <div className="bg-slate-900 text-white px-3.5 py-2 text-xs font-bold flex items-center justify-between">
-                        <span>Planilla 1 — Precios en Dólares (US$)</span>
-                        <span className="text-[11px] text-slate-300">{listaTabla.length} ítems</span>
-                      </div>
-                      <div className="overflow-x-auto max-h-[520px] overflow-y-auto">
-                        <table className="w-full text-xs">
-                          <thead className="bg-slate-100 text-[10px] uppercase text-slate-600 border-b sticky top-0">
-                            <tr>
-                              <th className="text-left px-3 py-2">Insumo (doble clic renombra)</th>
-                              <th className="text-center px-2 py-2 w-16">Unidad</th>
-                              <th className="text-right px-3 py-2 w-28">Precio (US$)</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {listaTabla.map((ins) => (
-                              <tr key={`usd-${ins.id}`} className="hover:bg-slate-50">
-                                <td className="px-3 py-1.5">
-                                  {editingInsumoId === ins.id ? (
-                                    <input
-                                      autoFocus
-                                      type="text"
-                                      value={editingInsumoNombre}
-                                      onChange={(e) => setEditingInsumoNombre(e.target.value)}
-                                      onBlur={() => guardarRenombradoInsumoGlobal(ins, editingInsumoNombre)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') guardarRenombradoInsumoGlobal(ins, editingInsumoNombre);
-                                        if (e.key === 'Escape') setEditingInsumoId(null);
-                                      }}
-                                      className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-1 font-bold text-slate-900"
-                                    />
-                                  ) : (
-                                    <div
-                                      onDoubleClick={() => {
-                                        setEditingInsumoId(ins.id);
-                                        setEditingInsumoNombre(ins.nombre);
-                                      }}
-                                      title="Doble clic para cambiar el nombre"
-                                      className="font-medium text-slate-800 cursor-pointer hover:text-blue-700 select-none"
-                                    >
-                                      {ins.nombre}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="px-2 py-1.5 text-center text-slate-500 font-semibold">{ins.unidad}</td>
-                                <td className="px-3 py-1.5">
-                                  <DecimalTextInput
-                                    value={Number((ins.precioEfectivo || 0).toFixed(2))}
-                                    onValueChange={(num) => actualizarPrecioInsumoConValidacion(ins, num)}
-                                    className="w-full text-right rounded-lg border border-slate-200 px-2 py-1 font-bold text-slate-900"
-                                  />
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+        {printMode === 'MATERIALES' && (
+          <div className="hidden print:block w-full max-w-4xl mx-auto p-6 text-neutral-900 bg-white">
+            <div className="flex items-start justify-between gap-6 pb-4 border-b-2 border-neutral-900">
+              <div className="flex items-start gap-4">
+                {companyProfile.empresaLogo && (
+                  <img
+                    src={companyProfile.empresaLogo}
+                    alt="Logo Empresa"
+                    className="max-h-14 max-w-[140px] object-contain shrink-0"
+                  />
+                )}
+                <div>
+                  <div className="text-base font-bold uppercase text-neutral-950">{nombreEmpresaImpresion}</div>
+                  <div className="text-xs text-neutral-600">
+                    Obra: <strong>{config.proyecto || '—'}</strong> · Cliente: {config.comitente || '—'}
+                  </div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
+                  Listado de Materiales · Presupuesto N° {config.codigo || '—'}
+                </div>
+                <div className="text-xs text-neutral-600">
+                  Fecha: <strong>{config.fechaPresupuesto || HOY_ISO}</strong> (incl. +{config.desperdicioMatPct ?? 5}% desperdicio)
+                </div>
+              </div>
+            </div>
+
+            <table className="w-full text-xs mt-4 border-collapse">
+              <thead>
+                <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
+                  <th className="py-2 pr-2 text-left w-10 font-semibold">N°</th>
+                  <th className="py-2 px-2 text-left font-semibold">Material</th>
+                  <th className="py-2 px-2 text-center w-24 font-semibold">Unidad</th>
+                  <th className="py-2 pl-2 text-right w-32 font-semibold">Cantidad</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200">
+                {listaMaterialesImpresion.map((mat, idx) => (
+                  <tr key={mat.id}>
+                    <td className="py-2 pr-2 text-neutral-500">{idx + 1}</td>
+                    <td className="py-2 px-2 font-medium text-neutral-950">{mat.nombre}</td>
+                    <td className="py-2 px-2 text-center text-neutral-600">{mat.unidad}</td>
+                    <td className="py-2 pl-2 text-right font-semibold text-neutral-950">
+                      {mat.cantidadObra.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 
@@ -5601,6 +5114,471 @@ export default function App() {
               PESTAÑA "ADMIN"
           ==================================================================== */}
           {vistaActiva === 5 && isAdminSession && (
+            <PanelAdministradorView
+              systemSettings={systemSettings}
+              registeredUsers={registeredUsers}
+              masterCatalog={masterCatalog}
+              proposals={proposals}
+              onApproveProposal={aprobarPropuestaAdmin}
+              onRenameInsumoGlobal={guardarRenombradoInsumoGlobal}
+              onKeepPrivateProposal={async (prop) => {
+                if (db) {
+                  await setDoc(
+                    doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
+                    { status: 'MANTENIDO_PRIVADO', reviewedAt: new Date().toISOString() },
+                    { merge: true }
+                  );
+                }
+                setProposals((prev) =>
+                  prev.map((p) => (p.id === prop.id ? { ...p, status: 'MANTENIDO_PRIVADO' } : p))
+                );
+                mostrarToast('Se mantiene privado para la empresa');
+              }}
+              onUpdateSystemSettings={async (parcial) => {
+                const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
+                setSystemSettings(nuevo);
+                if (db) {
+                  await setDoc(
+                    doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global'),
+                    nuevo,
+                    { merge: true }
+                  );
+                } else {
+                  localStorage.setItem('presu_sys_settings_v4', JSON.stringify(nuevo));
+                }
+                mostrarToast('Configuración global actualizada');
+              }}
+              onSaveMasterCatalog={async (nuevoCatalogo) => {
+                setMasterCatalog(nuevoCatalogo);
+                if (db) {
+                  await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1'), {
+                    ...nuevoCatalogo,
+                    updatedAt: new Date().toISOString()
+                  });
+                } else {
+                  localStorage.setItem('presu_master_catalog_v4', JSON.stringify(nuevoCatalogo));
+                }
+                mostrarToast('Catálogo maestro publicado en la nube');
+              }}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* ====================================================================
+          MODAL CENTRAL DE CALCULADORA (+ref / Guardar)
+      ==================================================================== */}
+      {calcOpen && calcContext && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 print:hidden">
+          <div className="bg-white rounded-2xl max-w-3xl w-full p-5 space-y-4 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  Calculadora de Metrajes ({calcContext.unidad})
+                </span>
+                <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
+                  {calcContext.nombre}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {guiaMedidaPorUnidad(calcContext.unidad).instruccion}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCalcOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {(() => {
+              const tipoDim = tipoDimensionUnidad(calcContext.unidad);
+              const guia = guiaMedidaPorUnidad(calcContext.unidad);
+              const sumaTotal = calcRefs.reduce(
+                (s, r) => s + calcularMetrajeReferencia(r, calcContext.unidad),
+                0
+              );
+
+              return (
+                <>
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-500 px-1">
+                      <div className="col-span-4">Referencia</div>
+                      <div className="col-span-2 text-right">
+                        {tipoDim === 'U' ? `Cant. (${guia.medidaLabel})` : 'Veces'}
+                      </div>
+                      {tipoDim !== 'U' && (
+                        <div className="col-span-2 text-right">Largo ({guia.medidaLabel})</div>
+                      )}
+                      {(tipoDim === 'M2' || tipoDim === 'M3') && (
+                        <div className="col-span-2 text-right">Ancho ({guia.medidaLabel})</div>
+                      )}
+                      {tipoDim === 'M3' && (
+                        <div className="col-span-1 text-right">Alto ({guia.medidaLabel})</div>
+                      )}
+                      <div className={`${tipoDim === 'M3' ? 'col-span-1' : 'col-span-2'} text-right`}>
+                        Parcial
+                      </div>
+                    </div>
+
+                    {calcRefs.map((fila, idx) => {
+                      const parcial = calcularMetrajeReferencia(fila, calcContext.unidad);
+                      return (
+                        <div key={fila.id} className="grid grid-cols-12 gap-2 items-center text-xs">
+                          <input
+                            type="text"
+                            value={fila.referencia}
+                            onChange={(e) =>
+                              setCalcRefs((p) =>
+                                p.map((r, i) => (i === idx ? { ...r, referencia: e.target.value } : r))
+                              )
+                            }
+                            placeholder="Ej: Muro Norte / Viga V1"
+                            className="col-span-4 rounded-lg border border-slate-300 px-2.5 py-1.5"
+                          />
+
+                          <DecimalTextInput
+                            value={fila.veces ?? '1'}
+                            onValueChange={(_num, txt) =>
+                              setCalcRefs((p) =>
+                                p.map((r, i) => (i === idx ? { ...r, veces: txt } : r))
+                              )
+                            }
+                            className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5 text-right font-semibold"
+                          />
+
+                          {tipoDim !== 'U' && (
+                            <DecimalTextInput
+                              value={fila.largo}
+                              onValueChange={(_num, txt) =>
+                                setCalcRefs((p) =>
+                                  p.map((r, i) => (i === idx ? { ...r, largo: txt } : r))
+                                )
+                              }
+                              className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
+                            />
+                          )}
+
+                          {(tipoDim === 'M2' || tipoDim === 'M3') && (
+                            <DecimalTextInput
+                              value={fila.ancho}
+                              onValueChange={(_num, txt) =>
+                                setCalcRefs((p) =>
+                                  p.map((r, i) => (i === idx ? { ...r, ancho: txt } : r))
+                                )
+                              }
+                              className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
+                            />
+                          )}
+
+                          {tipoDim === 'M3' && (
+                            <DecimalTextInput
+                              value={fila.alto}
+                              onValueChange={(_num, txt) =>
+                                setCalcRefs((p) =>
+                                  p.map((r, i) => (i === idx ? { ...r, alto: txt } : r))
+                                )
+                              }
+                              className="col-span-1 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
+                            />
+                          )}
+
+                          <div
+                            className={`${
+                              tipoDim === 'M3' ? 'col-span-1' : 'col-span-2'
+                            } flex items-center justify-end gap-1`}
+                          >
+                            <span className="font-bold text-slate-900 truncate">
+                              {parcial.toFixed(2)}
+                            </span>
+                            {calcRefs.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCalcRefs((p) => p.filter((_, i) => i !== idx))
+                                }
+                                className="text-rose-500 hover:text-rose-700 p-0.5"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 text-xs">
+                    <div className="font-extrabold text-slate-900 text-sm">
+                      Total: {sumaTotal.toFixed(2)} {calcContext.unidad}{' '}
+                      <span className="text-emerald-700 ml-2">
+                        ({fmtMoney(sumaTotal * (Number(calcContext.precioUnitario) || 0))})
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalcRefs((p) => [
+                            ...p,
+                            {
+                              id: 'ref-' + Date.now(),
+                              referencia: `Ref ${p.length + 1}`,
+                              veces: '1',
+                              largo: '1',
+                              ancho: '1',
+                              alto: '0.2'
+                            }
+                          ])
+                        }
+                        className="px-3.5 py-1.5 rounded-xl border border-emerald-600 text-emerald-800 hover:bg-emerald-50 font-bold"
+                      >
+                        +ref
+                      </button>
+                      <button
+                        type="button"
+                        onClick={guardarCalculadoraEnPresupuesto}
+                        className="px-5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+                      >
+                        Guardar
+                      </button>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL OBRAS EMPRESA */}
+      {modalMisObrasOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 print:hidden">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                Obras Empresa ({config.empresaNombre || currentAccount?.nombre || 'Profesional'})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalMisObrasOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={crearNuevaObraCloud}
+              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nuevo Presupuesto en Blanco</span>
+            </button>
+
+            <div className="divide-y max-h-80 overflow-y-auto border rounded-xl">
+              {userWorks.map((w) => (
+                <div key={w.id} className="p-3 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-sm text-slate-900">
+                      {w.config?.proyecto || 'Obra'}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      N° <strong>#{w.config?.codigo}</strong> · Cliente:{' '}
+                      <strong>{w.config?.comitente || 'Particular'}</strong> · Monto:{' '}
+                      <strong className="text-emerald-700">{estimarMontoObraGuardada(w)}</strong>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        cargarObraEnMemoria(w);
+                        setModalMisObrasOpen(false);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-semibold"
+                    >
+                      Abrir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => duplicarObraCloud(w)}
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+                      title="Duplicar presupuesto"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => eliminarObraCloud(w.id)}
+                      className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
+                      title="Eliminar presupuesto"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modalManualOpen && (
+        <ModalVisorManual
+          placaIdx={placaManualIdx}
+          setPlacaIdx={setPlacaManualIdx}
+          onClose={() => setModalManualOpen(false)}
+        />
+      )}
+
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-xs font-semibold shadow-lg print:hidden ${
+            toast.tipo === 'warn' ? 'bg-amber-600' : 'bg-slate-900'
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// SUBCOMPONENTES AUXILIARES
+// ============================================================================
+function CurrencySwitcher({ moneda, onChange }) {
+  const opciones = [
+    { id: 'USD', label: 'USD' },
+    { id: 'URU', label: '$' },
+    { id: 'UI', label: 'UI' },
+    { id: 'ARS', label: '$ ARG' }
+  ];
+  return (
+    <div className="inline-flex items-center p-0.5 rounded-lg border border-slate-200 bg-slate-100 text-[11px] font-bold">
+      {opciones.map((op) => {
+        const activa = (moneda || 'USD') === op.id;
+        return (
+          <button
+            key={op.id}
+            type="button"
+            onClick={() => onChange(op.id)}
+            className={`px-2 py-0.5 rounded-md transition ${
+              activa
+                ? 'bg-blue-600 text-white shadow-2xs'
+                : op.id === 'ARS'
+                ? 'text-slate-400 hover:text-slate-600'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {op.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ModalVisorManual({ placaIdx, setPlacaIdx, onClose }) {
+  const actual = MANUAL_PLACAS[placaIdx] || MANUAL_PLACAS[0];
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 print:hidden">
+      <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase text-blue-600">
+            Guía Rápida ({placaIdx + 1}/{MANUAL_PLACAS.length})
+          </span>
+          <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <h3 className="text-lg font-bold text-slate-900">{actual.titulo}</h3>
+        <p className="text-sm text-slate-600 leading-relaxed">{actual.texto}</p>
+        <div className="flex items-center justify-between pt-2">
+          <button
+            type="button"
+            disabled={placaIdx === 0}
+            onClick={() => setPlacaIdx((i) => Math.max(0, i - 1))}
+            className="px-3 py-1.5 rounded-lg border text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>Anterior</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (placaIdx < MANUAL_PLACAS.length - 1) setPlacaIdx((i) => i + 1);
+              else onClose();
+            }}
+            className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold inline-flex items-center gap-1"
+          >
+            <span>{placaIdx < MANUAL_PLACAS.length - 1 ? 'Siguiente' : 'Entendido'}</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AuthPortalMinimalista({
+  fbUser,
+  registeredUsers,
+  systemSettings,
+  onRegisterLocalUser,
+  onAbrirManual,
+  onLoginSuccess
+}) {
+  const [pestanaAcceso, setPestanaAcceso] = useState('USUARIO');
+  const [modoRegistro, setModoRegistro] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [claveAdmin, setClaveAdmin] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [procesando, setProcesando] = useState(false);
+
+  const claveMaestraActual = systemSettings?.claveMaestra || 'admin123';
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setProcesando(true);
+
+    try {
+      if (pestanaAcceso === 'ADMIN') {
+        if (claveAdmin.trim() !== claveMaestraActual) {
+          setErrorMsg('Clave de administrador incorrecta.');
+          setProcesando(false);
+          return;
+        }
+        const mailAdm = (email || 'admin@estudio.com').trim().toLowerCase();
+        const accId = 'acc_' + mailAdm.replace(/[^a-z0-9]/g, '_');
+        const cuentaAdmin = {
+          id: accId,
+          nombre: nombre.trim() || 'Dirección / Administrador',
+          email: mailAdm,
+          isAdmin: true
+        };
+        if (db) {
+          try {
+            await setDoc(
+              doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
+              { ...cuentaAdmin, lastLoginAt: new Date().toISOString() },
+              { merge: true }
+            );
+          } catch {}
+        }
+        onRegisterLocalUser?.(cuentaAdmin);
+        onLoginSuccess(cuentaAdmin, true);
+        return;
+      }
+
+      const mailLimpio = email.trim().toLowerCase();
       if (!mailLimpio || !password.trim()) {
         setErrorMsg('Completá email y contraseña.');
         return;
@@ -5706,12 +5684,12 @@ export default function App() {
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
             />
           )}
-        </main>
-      </div>
-
-      {/* ====================================================================
-          MODAL CENTRAL DE CALCULADORA (+ref / Guardar)
-          - SIN FLECHAS EN LOS NÚMEROS
+          <input
+            type="email"
+            placeholder="correo@empresa.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
           />
           {pestanaAcceso === 'USUARIO' ? (
             <input
@@ -5746,6 +5724,30 @@ export default function App() {
               ? 'Ingresando...'
               : pestanaAcceso === 'ADMIN'
               ? 'Entrar como Admin'
+              : modoRegistro
+              ? 'Crear cuenta'
+              : 'Ingresar'}
+          </button>
+        </form>
+
+        {pestanaAcceso === 'USUARIO' && (
+          <button
+            type="button"
+            onClick={() => setModoRegistro((v) => !v)}
+            className="w-full text-center text-xs text-slate-600 hover:text-slate-900"
+          >
+            {modoRegistro ? 'Ya tengo cuenta — Iniciar sesión' : '¿Primera vez? Crear cuenta nueva'}
+          </button>
+        )}
+
+        <div className="text-[11px] text-slate-400 text-center">
+          Sincronización: {fbUser?.uid ? 'Nube activa' : 'Local'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CompactKpiButton({ label, value, sub, highlight = false }) {
   return (
     <div
