@@ -939,8 +939,8 @@ function parsearMatrizExcelRendimientosMateriales(filas2D, factorADolar = 1) {
   const claveMatToInsumo = new Map();
   let materialesUnificados = 0;
 
-  // Columna E (índice 4): Jornal Peón
-  const nombrePeon = String(filaHeaders[4] || '').trim() || 'Jornal Peón';
+  // Columna E (índice 4): Mano de Obra Peón (cargado en horas; el sistema calcula jornales de 8 hs para Gantt/Capataz)
+  const nombrePeon = String(filaHeaders[4] || '').trim() || 'Hora Mano de Obra - Peón';
   const precioPeonUsd = Number((parseNumeroSeguro(filaPrecios[4]) / divisor).toFixed(4));
   const idPeon = 'ins-mo-peon';
   insumosMatriz.push({
@@ -948,8 +948,8 @@ function parsearMatrizExcelRendimientosMateriales(filas2D, factorADolar = 1) {
     codigo: 'MO-PEON',
     familia: 'Mano de Obra',
     nombre: nombrePeon,
-    unidad: 'jornal',
-    precio: precioPeonUsd > 0 ? precioPeonUsd : 78.4,
+    unidad: 'hs',
+    precio: precioPeonUsd > 0 ? precioPeonUsd : 9.8,
     esPeonMatriz: true,
     ordenMatriz: 0,
     actualizado: HOY_ISO,
@@ -957,8 +957,8 @@ function parsearMatrizExcelRendimientosMateriales(filas2D, factorADolar = 1) {
   });
   colToInsumoId.set(4, idPeon);
 
-  // Columna F (índice 5): Jornal Oficial
-  const nombreOficial = String(filaHeaders[5] || '').trim() || 'Jornal Oficial';
+  // Columna F (índice 5): Mano de Obra Oficial (cargado en horas; el sistema calcula jornales de 8 hs para Gantt/Capataz)
+  const nombreOficial = String(filaHeaders[5] || '').trim() || 'Hora Mano de Obra - Oficial';
   const precioOficialUsd = Number((parseNumeroSeguro(filaPrecios[5]) / divisor).toFixed(4));
   const idOficial = 'ins-mo-oficial';
   insumosMatriz.push({
@@ -966,8 +966,8 @@ function parsearMatrizExcelRendimientosMateriales(filas2D, factorADolar = 1) {
     codigo: 'MO-OFIC',
     familia: 'Mano de Obra',
     nombre: nombreOficial,
-    unidad: 'jornal',
-    precio: precioOficialUsd > 0 ? precioOficialUsd : 112.0,
+    unidad: 'hs',
+    precio: precioOficialUsd > 0 ? precioOficialUsd : 14.0,
     esOficialMatriz: true,
     ordenMatriz: 1,
     actualizado: HOY_ISO,
@@ -1059,7 +1059,7 @@ function parsearMatrizExcelRendimientosMateriales(filas2D, factorADolar = 1) {
         const prev = acumInsumosFila.get(insId) || 0;
         acumInsumosFila.set(insId, Number((prev + cant).toFixed(5)));
         if (colIdx === 4 || colIdx === 5) {
-          horasTotales += cant * 8;
+          horasTotales += cant;
         }
       }
     });
@@ -1148,12 +1148,12 @@ async function exportarMatrizExcelRendimientosMateriales(
   const peon =
     insumos.find((i) => i.esPeonMatriz || i.id === 'ins-mo-peon') ||
     insumos.find((i) => normalizarTexto(i.nombre).includes('peon')) ||
-    { id: 'ins-mo-peon', nombre: 'Jornal Peón', precio: 78.4 };
+    { id: 'ins-mo-peon', nombre: 'Hora Mano de Obra - Peón', precio: 9.8 };
 
   const oficial =
     insumos.find((i) => i.esOficialMatriz || i.id === 'ins-mo-oficial') ||
     insumos.find((i) => normalizarTexto(i.nombre).includes('oficial')) ||
-    { id: 'ins-mo-oficial', nombre: 'Jornal Oficial', precio: 112.0 };
+    { id: 'ins-mo-oficial', nombre: 'Hora Mano de Obra - Oficial', precio: 14.0 };
 
   const materialesCols = [...insumos]
     .filter((i) => i.id !== peon.id && i.id !== oficial.id)
@@ -2185,19 +2185,19 @@ export default function App() {
         nombre: 'Jornal Capataz de Obra',
         unidad: 'jornal',
         precio: 155.0,
-        esCapatazMatriz: true,
-        ordenMatriz: 3,
-        vigenciaDias: 60,
-        actualizado: HOY_ISO,
-        scope: 'GLOBAL'
-      });
-    }
-
-    return Array.from(mapa.values()).map((ins) => ({
-      ...ins,
-      precioEfectivo:
-        customInsumoPrices[ins.id] !== undefined ? Number(customInsumoPrices[ins.id]) : Number(ins.precio) || 0
-    }));
+    return Array.from(mapa.values()).map((ins) => {
+      const esMatrizHoras =
+        Boolean(ins.esPeonMatriz) ||
+        Boolean(ins.esOficialMatriz) ||
+        ins.id === 'ins-mo-peon' ||
+        ins.id === 'ins-mo-oficial';
+      return {
+        ...ins,
+        unidad: esMatrizHoras ? 'hs' : ins.unidad,
+        precioEfectivo:
+          customInsumoPrices[ins.id] !== undefined ? Number(customInsumoPrices[ins.id]) : Number(ins.precio) || 0
+      };
+    });
   }, [masterCatalog.insumos, customInsumosExtra, customInsumoPrices, currentAccount, isAdminSession]);
 
   const recetasEfectivas = useMemo(() => {
@@ -3094,15 +3094,15 @@ export default function App() {
   };
 
   const actualizarCantidadRubroEnEditor = (nuevaCant) => {
-    const divisor = Math.max(0.0001, nuevaCant);
     setEditorSubForm((prev) => ({
       ...prev,
       cantidadRubro: nuevaCant,
-      componentes: prev.componentes.map((c) =>
-        prev.modoCarga === 'UNIDAD'
-          ? { ...c, cantTotal: Number((parseNumeroSeguro(c.cantPorUnidad) * nuevaCant).toFixed(3)) }
-          : { ...c, cantPorUnidad: Number((parseNumeroSeguro(c.cantTotal) / divisor).toFixed(4)) }
-      )
+      // Cambiar la cantidad de verificación NUNCA altera el rendimiento por unidad (cantPorUnidad);
+      // siempre conserva el rendimiento unitario y recalcula el total para esa cantidad.
+      componentes: prev.componentes.map((c) => ({
+        ...c,
+        cantTotal: Number((parseNumeroSeguro(c.cantPorUnidad) * nuevaCant).toFixed(3))
+      }))
     }));
   };
 
