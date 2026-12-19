@@ -2684,6 +2684,32 @@ export default function App() {
     };
 
     tareas.forEach((t) => {
+      for (let s = t.semanaInicio; s < t.semanaInicio + t.semanasDuracion; s++) {
+        if (s >= 1 && s <= maxSemana) {
+          personalPorSemana[t.gremio][s - 1] = Number(
+            (personalPorSemana[t.gremio][s - 1] + t.cuadrillaDia).toFixed(1)
+          );
+        }
+      }
+    });
+
+    return {
+      tareas,
+      semanas,
+      personalPorSemana
+    };
+  }, [
+    subrubrosObra,
+    ganttPlan,
+    config.fechaInicioObra,
+    config.fechaPresupuesto,
+    config.jornalesAlbaDia,
+    config.jornalesAlbaSemana,
+    recMapGlobal,
+    calcularDesgloseUnitarioReceta,
+    factorLLSS
+  ]);
+
   // Cálculo de días de trabajo de la obra (duración de la obra = total jornales / gente por día)
   const diasTrabajoParaCapataz = useMemo(() => {
     const subrubrosSinCapataz = subrubrosObra.filter(
