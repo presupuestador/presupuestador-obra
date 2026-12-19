@@ -121,7 +121,7 @@ function cargarSheetJs() {
 // RUBROS PRINCIPALES Y CATÁLOGO BASE AMPLIADO
 // ============================================================================
 const RUBROS_PRINCIPALES_BASE = [
-  { codigo: '01', nombre: '01. Implantación, Administración y Trabajos Preliminares' },
+  { codigo: '01', nombre: '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES' },
   { codigo: '02', nombre: '02. Cimentaciones y Estructura HºAº' },
   { codigo: '03', nombre: '03. Mampostería y Cerramientos' },
   { codigo: '04', nombre: '04. Impermeabilizaciones y Aislaciones' },
@@ -235,11 +235,11 @@ const INITIAL_INSUMOS = [
 ];
 
 const INITIAL_RECETAS = [
-  // 01. Implantación, Administración y Trabajos Preliminares
-  { id: 'rec-capataz', codigo: 'ADM-01', rubroPadre: '01. Implantación, Administración y Trabajos Preliminares', rubro: 'Capataz de Obra (1 jornal por día de trabajo)', unidad: 'jornal', rendimientoHs: 8, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }] },
-  { id: 'rec-101', codigo: 'IMP-01', rubroPadre: '01. Implantación, Administración y Trabajos Preliminares', rubro: 'Limpieza de terreno, replanteo y obrador inicial', unidad: 'm²', rendimientoHs: 0.35, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-27', cantidad: 0.15 }, { insumoId: 'ins-6', cantidad: 0.15 }, { insumoId: 'ins-7', cantidad: 0.2 }] },
-  { id: 'rec-102', codigo: 'IMP-02', rubroPadre: '01. Implantación, Administración y Trabajos Preliminares', rubro: 'Excavación manual de zanjas y pozos de fundación', unidad: 'm³', rendimientoHs: 3.2, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-7', cantidad: 3.2 }] },
-  { id: 'rec-103', codigo: 'IMP-03', rubroPadre: '01. Implantación, Administración y Trabajos Preliminares', rubro: 'Relleno y compactación con balasto / tosca en capas', unidad: 'm³', rendimientoHs: 1.4, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-22', cantidad: 1.25 }, { insumoId: 'ins-7', cantidad: 1.4 }] },
+  // 01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES
+  { id: 'rec-capataz', codigo: 'ADM-01', rubroPadre: '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES', rubro: 'Capataz de Obra (1 jornal por día de trabajo)', unidad: 'jornal', rendimientoHs: 8, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }] },
+  { id: 'rec-101', codigo: 'IMP-01', rubroPadre: '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES', rubro: 'Limpieza de terreno, replanteo y obrador inicial', unidad: 'm²', rendimientoHs: 0.35, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-27', cantidad: 0.15 }, { insumoId: 'ins-6', cantidad: 0.15 }, { insumoId: 'ins-7', cantidad: 0.2 }] },
+  { id: 'rec-102', codigo: 'IMP-02', rubroPadre: '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES', rubro: 'Excavación manual de zanjas y pozos de fundación', unidad: 'm³', rendimientoHs: 3.2, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-7', cantidad: 3.2 }] },
+  { id: 'rec-103', codigo: 'IMP-03', rubroPadre: '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES', rubro: 'Relleno y compactación con balasto / tosca en capas', unidad: 'm³', rendimientoHs: 1.4, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-22', cantidad: 1.25 }, { insumoId: 'ins-7', cantidad: 1.4 }] },
   // 02. Cimentaciones y Estructura HºAº
   { id: 'rec-1', codigo: 'EST-01', rubroPadre: '02. Cimentaciones y Estructura HºAº', rubro: 'Platea de fundación HºAº esp. 15 cm c/ malla y film', unidad: 'm²', rendimientoHs: 1.25, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-32', cantidad: 1.1 }, { insumoId: 'ins-2', cantidad: 0.16 }, { insumoId: 'ins-26', cantidad: 0.16 }, { insumoId: 'ins-25', cantidad: 0.35 }, { insumoId: 'ins-6', cantidad: 0.7 }, { insumoId: 'ins-7', cantidad: 0.55 }] },
   { id: 'rec-2', codigo: 'EST-02', rubroPadre: '02. Cimentaciones y Estructura HºAº', rubro: 'Patines y zapatas de fundación en HºAº H21', unidad: 'm³', rendimientoHs: 6.2, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-2', cantidad: 1.05 }, { insumoId: 'ins-3', cantidad: 5.5 }, { insumoId: 'ins-23', cantidad: 3.0 }, { insumoId: 'ins-28', cantidad: 0.8 }, { insumoId: 'ins-6', cantidad: 3.2 }, { insumoId: 'ins-7', cantidad: 3.0 }] },
@@ -597,13 +597,30 @@ function unificarSubrubrosDuplicados(lista = []) {
   return { lista: resultado, unificados };
 }
 
+function normalizarRubroPadre(nombre) {
+  const limpio = String(nombre || '').trim();
+  if (!limpio) return '';
+  const norm = normalizarTexto(limpio);
+  // Unifica todas las variantes del Rubro 01 (1. / 01., Implantación, Administración, Preliminares, Suelos)
+  if (
+    /^0?1\s*[.-]/.test(norm) &&
+    (norm.includes('implant') ||
+      norm.includes('prelimin') ||
+      norm.includes('admin') ||
+      norm.includes('movimiento de suelos'))
+  ) {
+    return '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES';
+  }
+  return limpio.replace(/^(\d)\s*[.-]\s*/, '0$1. ');
+}
+
 function inferirRubroPadre(receta) {
   if (receta?.rubroPadre && String(receta.rubroPadre).trim()) {
-    return String(receta.rubroPadre).trim();
+    return normalizarRubroPadre(receta.rubroPadre);
   }
   const txt = normalizarTexto(`${receta?.codigo || ''} ${receta?.rubro || ''}`);
   if (txt.includes('capataz') || txt.includes('admin') || txt.includes('prelimin') || txt.includes('excav') || txt.includes('suelo') || txt.includes('implant') || txt.includes('limpieza') || txt.includes('balasto'))
-    return '01. Implantación, Administración y Trabajos Preliminares';
+    return '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES';
   if (txt.includes('platea') || txt.includes('patin') || txt.includes('viga') || txt.includes('pilar') || txt.includes('losa') || txt.includes('hormigon') || txt.includes('est-'))
     return '02. Cimentaciones y Estructura HºAº';
   if (txt.includes('muro') || txt.includes('tabique') || txt.includes('ladrillo') || txt.includes('ticholo') || txt.includes('bloque') || txt.includes('mamp'))
@@ -1041,7 +1058,7 @@ function parsearMatrizExcelRendimientosMateriales(filas2D, factorADolar = 1) {
     const colD = String(fila[3] ?? '').trim();
 
     if (colA) {
-      ultimoRubroA = colA;
+      ultimoRubroA = normalizarRubroPadre(colA);
       if (!colB) ultimoDetalleB = '';
     }
     if (colB) {
@@ -2230,7 +2247,7 @@ export default function App() {
       mapa.set('rec-capataz', {
         id: 'rec-capataz',
         codigo: 'ADM-01',
-        rubroPadre: '01. Implantación, Administración y Trabajos Preliminares',
+        rubroPadre: '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES',
         rubro: 'Capataz de Obra (1 jornal por día de trabajo)',
         unidad: 'jornal',
         rendimientoHs: 8,
@@ -2456,7 +2473,7 @@ export default function App() {
   const rubrosActivosConSubrubros = useMemo(() => {
     const mapa = new Map();
     subrubrosObra.forEach((sr) => {
-      const padre = sr.rubroPadre || '13. Equipamiento y Exteriores';
+      const padre = normalizarRubroPadre(sr.rubroPadre) || '13. Equipamiento y Exteriores';
       if (!mapa.has(padre)) {
         mapa.set(padre, []);
       }
@@ -2758,7 +2775,7 @@ export default function App() {
   useEffect(() => {
     if (hidratandoObraRef.current) return;
     if (!capatazCargadoEnObra || diasTrabajoParaCapataz <= 0) return;
-    const rubroObjetivoCapataz = '01. Implantación, Administración y Trabajos Preliminares';
+    const rubroObjetivoCapataz = '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES';
     if (
       capatazCargadoEnObra.cantidad !== diasTrabajoParaCapataz ||
       capatazCargadoEnObra.rubroPadre !== rubroObjetivoCapataz
@@ -2775,7 +2792,7 @@ export default function App() {
 
   const cargarOActualizarCapatazEnRubro01 = () => {
     const dias = Math.max(1, diasTrabajoParaCapataz || 1);
-    const rubroObjetivoCapataz = '01. Implantación, Administración y Trabajos Preliminares';
+    const rubroObjetivoCapataz = '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES';
     const recCap = recMapGlobal.get('rec-capataz');
     const unitUsd = recCap ? calcularDesgloseUnitarioReceta(recCap).unitarioConBeneficio : 186;
 
@@ -2787,7 +2804,7 @@ export default function App() {
             : x
         )
       );
-      mostrarToast(`Capataz actualizado en 01. Implantación, Administración y Trabajos Preliminares: ${dias} días (jornales ÷ gente/día, con LLSS)`);
+      mostrarToast(`Capataz actualizado en 01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES: ${dias} días (jornales ÷ gente/día, con LLSS)`);
     } else {
       setSubrubrosObra((prev) => [
         {
@@ -2805,7 +2822,7 @@ export default function App() {
         },
         ...prev
       ]);
-      mostrarToast(`Capataz agregado en 01. Implantación, Administración y Trabajos Preliminares: ${dias} días (jornales ÷ gente/día, con LLSS)`);
+      mostrarToast(`Capataz agregado en 01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES: ${dias} días (jornales ÷ gente/día, con LLSS)`);
     }
   };
 
@@ -3818,79 +3835,78 @@ export default function App() {
       />
 
       {/* ====================================================================
-          BARRA VERTICAL FINA IZQUIERDA (SOLO ÍCONOS, AL PARARSE ARRIBA SE ABRE)
+          BARRA VERTICAL FLOTANTE CENTRADA A LA IZQUIERDA
+          (SOLO SE DESPLIEGA EL BOTÓN SOBRE EL QUE SE APOYA EL MOUSE, POR ENCIMA DEL FORMULARIO)
       ==================================================================== */}
-      <aside className="group/sidebar w-14 hover:w-52 bg-slate-950 text-slate-300 border-r border-slate-800/80 flex flex-col justify-between py-3 px-2 transition-all duration-200 sticky top-0 h-screen z-40 shrink-0 overflow-hidden print:hidden">
-        <div className="space-y-4">
-          <div className="space-y-1.5 pb-3 border-b border-slate-800">
+      <aside className="fixed left-2 top-1/2 -translate-y-1/2 z-50 w-12 bg-slate-950/95 backdrop-blur-md text-slate-300 border border-slate-800/90 rounded-2xl shadow-2xl flex flex-col items-center py-2.5 px-1.5 gap-2 print:hidden">
+        <div className="flex flex-col items-center gap-1.5 pb-2 border-b border-slate-800 w-full">
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentAccount(null);
+              setIsAdminSession(false);
+            }}
+            aria-label="Salir"
+            className="relative group/btn w-9 h-9 rounded-xl bg-rose-600/15 hover:bg-rose-600 text-rose-300 hover:text-white flex items-center justify-center transition"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-semibold whitespace-nowrap shadow-xl opacity-0 -translate-x-1 group-hover/btn:opacity-100 group-hover/btn:translate-x-0 transition-all duration-150 z-50">
+              Salir
+            </span>
+          </button>
+
+          {!isAdminSession && (
             <button
               type="button"
-              onClick={() => {
-                setCurrentAccount(null);
-                setIsAdminSession(false);
-              }}
-              title="Salir"
-              className="w-full h-9 px-2.5 rounded-xl bg-rose-600/15 hover:bg-rose-600 text-rose-300 hover:text-white flex items-center gap-3 transition"
+              onClick={imprimirVistaActiva}
+              aria-label={etiquetaImprimirActual}
+              className="relative group/btn w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-blue-600 text-slate-200 hover:text-white flex items-center justify-center transition"
             >
-              <LogOut className="w-4 h-4 shrink-0" />
-              <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
-                Salir
+              <Printer className="w-4 h-4 shrink-0" />
+              <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-semibold whitespace-nowrap shadow-xl opacity-0 -translate-x-1 group-hover/btn:opacity-100 group-hover/btn:translate-x-0 transition-all duration-150 z-50">
+                {etiquetaImprimirActual}
               </span>
             </button>
-
-            {!isAdminSession && (
-              <button
-                type="button"
-                onClick={imprimirVistaActiva}
-                title={etiquetaImprimirActual}
-                className="w-full h-9 px-2.5 rounded-xl bg-slate-800/90 hover:bg-blue-600 text-slate-200 hover:text-white flex items-center gap-3 transition"
-              >
-                <Printer className="w-4 h-4 shrink-0" />
-                <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
-                  {etiquetaImprimirActual}
-                </span>
-              </button>
-            )}
-          </div>
-
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = vistaActiva === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setVistaActiva(item.id)}
-                  title={item.label}
-                  className={`w-full h-10 px-2.5 rounded-xl flex items-center gap-3 transition ${
-                    active
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:bg-slate-900 hover:text-white'
-                  }`}
-                >
-                  {Icon && <Icon className="w-4 h-4 shrink-0" />}
-                  <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
+          )}
         </div>
 
-        <div className="pt-2 border-t border-slate-800">
+        <nav className="flex flex-col items-center gap-1.5 w-full">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = vistaActiva === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setVistaActiva(item.id)}
+                aria-label={item.label}
+                className={`relative group/btn w-9 h-9 rounded-xl flex items-center justify-center transition ${
+                  active
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                {Icon && <Icon className="w-4 h-4 shrink-0" />}
+                <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-semibold whitespace-nowrap shadow-xl opacity-0 -translate-x-1 group-hover/btn:opacity-100 group-hover/btn:translate-x-0 transition-all duration-150 z-50">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="pt-2 border-t border-slate-800 flex flex-col items-center w-full">
           <button
             type="button"
             onClick={() => {
               setPlacaManualIdx(0);
               setModalManualOpen(true);
             }}
-            title="Guía rápida"
-            className="w-full h-9 px-2.5 rounded-xl text-slate-400 hover:bg-slate-900 hover:text-white flex items-center gap-3 transition"
+            aria-label="Guía rápida"
+            className="relative group/btn w-9 h-9 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white flex items-center justify-center transition"
           >
             <BookOpen className="w-4 h-4 shrink-0 text-blue-400" />
-            <span className="text-xs font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150">
+            <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-semibold whitespace-nowrap shadow-xl opacity-0 -translate-x-1 group-hover/btn:opacity-100 group-hover/btn:translate-x-0 transition-all duration-150 z-50">
               Guía
             </span>
           </button>
@@ -3898,6 +3914,7 @@ export default function App() {
       </aside>
 
       {/* CONTENEDOR DERECHO PRINCIPAL */}
+      <div className="flex-1 min-w-0 flex flex-col pl-16 print:pl-0">
       <div className="flex-1 min-w-0 flex flex-col">
         {/* CABECERA SUPERIOR EN NEGRO A JUEGO CON LA FAJA LATERAL */}
         <header className="bg-slate-950 text-white border-b border-slate-800/80 sticky top-0 z-30 print:hidden">
