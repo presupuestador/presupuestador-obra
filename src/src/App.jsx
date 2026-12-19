@@ -1372,6 +1372,7 @@ export default function App() {
   // Insumos y Recetas
   const [monedaInsumos, setMonedaInsumos] = useState('USD'); // 'USD' | 'URU'
   const [mostrarTodosInsumos, setMostrarTodosInsumos] = useState(false);
+  const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
   // Doble clic para renombrar insumos/sub-rubros + edición con botón Editar/Guardar + modos de impresión
   const [printMode, setPrintMode] = useState('PRESUPUESTO'); // 'PRESUPUESTO' | 'GANTT' | 'MATERIALES' | 'RECETAS'
   const [editingInsumoId, setEditingInsumoId] = useState(null);
@@ -2055,6 +2056,38 @@ export default function App() {
     setPropuestaRecetaDraft(null);
     mostrarToast('Cambios guardados en el rubro pendiente');
   };
+
+  // Renombrar sub-rubro con doble clic: si coincide con otro sub-rubro existente de igual unidad,
+  // los fusiona en uno solo protegiendo todos los presupuestos de constructores.
+  const guardarRenombradoRecetaGlobal = async (recObj, nuevoNombreRaw) => {
+    const nuevoNombre = String(nuevoNombreRaw || '').trim();
+    setEditingRecetaId(null);
+    if (!recObj || !nuevoNombre || nuevoNombre === recObj.rubro) return;
+
+    const coincidenteExistente = (masterCatalog.recetas || []).find(
+      (r) =>
+        r.id !== recObj.id &&
+        normalizarTexto(r.unidad || '') === normalizarTexto(recObj.unidad || '') &&
+        (normalizarTexto(r.rubro) === normalizarTexto(nuevoNombre) ||
+          claveCanonicaComparacion(r.rubro) === claveCanonicaComparacion(nuevoNombre))
+    );
+
+    if (coincidenteExistente) {
+      await fusionarRecetasGlobalmente(coincidenteExistente.id, recObj.id, nuevoNombre);
+      return;
+    }
+
+    const actualizarListaRecetas = (lista = []) =>
+      lista.map((item) => {
+        if (item.id !== recObj.id) return item;
+        const anteriores = Array.from(
+          new Set([...(Array.isArray(item.nombresAnteriores) ? item.nombresAnteriores : []), item.rubro])
+        );
+        return {
+          ...item,
+          rubro: nuevoNombre,
+          nombresAnteriores: anteriores
+        };
       });
 
     const existeEnMaster = (masterCatalog.recetas || []).some((r) => r.id === recObj.id);
@@ -2737,6 +2770,47 @@ export default function App() {
         ...prev
       ]);
       mostrarToast(`Capataz agregado en 01. Administrativos: ${dias} jornales (1 por día de trabajo, con LLSS)`);
+    }
+  };
+
+  // Lista de materiales del presupuesto (SIN mano de obra), ordenada por familias sin títulos
+  const listaMaterialesImpresion = useMemo(() => {
+    const lista = insumosEfectivos
+      .filter((ins) => insumosVinculadosMap.has(ins.id) && !esInsumoManoDeObra(ins))
+      .map((ins) => {
+        const cantBase = insumosVinculadosMap.get(ins.id) || 0;
+        const cantConDesperdicio = Number((cantBase * factorDesperdicioMat).toFixed(2));
+        return {
+          ...ins,
+          ordenFamilia: ordenFamiliaMaterial(ins),
+          cantidadObra: cantConDesperdicio
+        };
+      });
+
+    lista.sort((a, b) => {
+      if (a.ordenFamilia !== b.ordenFamilia) return a.ordenFamilia - b.ordenFamilia;
+      return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es');
+    });
+
+    return lista;
+  }, [insumosEfectivos, insumosVinculadosMap, factorDesperdicioMat]);
+
+  const dispararImpresion = (modo = 'PRESUPUESTO') => {
+    setPrintMode(modo);
+    setTimeout(() => {
+      window.print();
+    }, 90);
+  };
+
+  const imprimirVistaActiva = () => {
+    if (vistaActiva === 4) {
+      dispararImpresion('GANTT');
+    } else if (vistaActiva === 2) {
+      dispararImpresion('MATERIALES');
+    } else if (vistaActiva === 3) {
+      dispararImpresion('RECETAS');
+    } else {
+      dispararImpresion('PRESUPUESTO');
     }
   };
 
