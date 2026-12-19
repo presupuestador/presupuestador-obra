@@ -120,7 +120,7 @@ function cargarSheetJs() {
 // RUBROS PRINCIPALES Y CATÁLOGO BASE AMPLIADO
 // ============================================================================
 const RUBROS_PRINCIPALES_BASE = [
-  { codigo: '01', nombre: '01. Implantación y Movimiento de Suelos' },
+  { codigo: '01', nombre: '01. Implantación, Administración y Trabajos Preliminares' },
   { codigo: '02', nombre: '02. Cimentaciones y Estructura HºAº' },
   { codigo: '03', nombre: '03. Mampostería y Cerramientos' },
   { codigo: '04', nombre: '04. Impermeabilizaciones y Aislaciones' },
@@ -234,11 +234,11 @@ const INITIAL_INSUMOS = [
 ];
 
 const INITIAL_RECETAS = [
-  // 01. Administrativos, Implantación y Movimiento de Suelos
-  { id: 'rec-capataz', codigo: 'ADM-01', rubroPadre: '01. Administrativos', rubro: 'Capataz de Obra (1 jornal por día de trabajo)', unidad: 'jornal', rendimientoHs: 8, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }] },
-  { id: 'rec-101', codigo: 'IMP-01', rubroPadre: '01. Implantación y Movimiento de Suelos', rubro: 'Limpieza de terreno, replanteo y obrador inicial', unidad: 'm²', rendimientoHs: 0.35, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-27', cantidad: 0.15 }, { insumoId: 'ins-6', cantidad: 0.15 }, { insumoId: 'ins-7', cantidad: 0.2 }] },
-  { id: 'rec-102', codigo: 'IMP-02', rubroPadre: '01. Implantación y Movimiento de Suelos', rubro: 'Excavación manual de zanjas y pozos de fundación', unidad: 'm³', rendimientoHs: 3.2, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-7', cantidad: 3.2 }] },
-  { id: 'rec-103', codigo: 'IMP-03', rubroPadre: '01. Implantación y Movimiento de Suelos', rubro: 'Relleno y compactación con balasto / tosca en capas', unidad: 'm³', rendimientoHs: 1.4, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-22', cantidad: 1.25 }, { insumoId: 'ins-7', cantidad: 1.4 }] },
+  // 01. Implantación, Administración y Trabajos Preliminares
+  { id: 'rec-capataz', codigo: 'ADM-01', rubroPadre: '01. Implantación, Administración y Trabajos Preliminares', rubro: 'Capataz de Obra (1 jornal por día de trabajo)', unidad: 'jornal', rendimientoHs: 8, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }] },
+  { id: 'rec-101', codigo: 'IMP-01', rubroPadre: '01. Implantación, Administración y Trabajos Preliminares', rubro: 'Limpieza de terreno, replanteo y obrador inicial', unidad: 'm²', rendimientoHs: 0.35, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-27', cantidad: 0.15 }, { insumoId: 'ins-6', cantidad: 0.15 }, { insumoId: 'ins-7', cantidad: 0.2 }] },
+  { id: 'rec-102', codigo: 'IMP-02', rubroPadre: '01. Implantación, Administración y Trabajos Preliminares', rubro: 'Excavación manual de zanjas y pozos de fundación', unidad: 'm³', rendimientoHs: 3.2, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-7', cantidad: 3.2 }] },
+  { id: 'rec-103', codigo: 'IMP-03', rubroPadre: '01. Implantación, Administración y Trabajos Preliminares', rubro: 'Relleno y compactación con balasto / tosca en capas', unidad: 'm³', rendimientoHs: 1.4, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-22', cantidad: 1.25 }, { insumoId: 'ins-7', cantidad: 1.4 }] },
   // 02. Cimentaciones y Estructura HºAº
   { id: 'rec-1', codigo: 'EST-01', rubroPadre: '02. Cimentaciones y Estructura HºAº', rubro: 'Platea de fundación HºAº esp. 15 cm c/ malla y film', unidad: 'm²', rendimientoHs: 1.25, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-32', cantidad: 1.1 }, { insumoId: 'ins-2', cantidad: 0.16 }, { insumoId: 'ins-26', cantidad: 0.16 }, { insumoId: 'ins-25', cantidad: 0.35 }, { insumoId: 'ins-6', cantidad: 0.7 }, { insumoId: 'ins-7', cantidad: 0.55 }] },
   { id: 'rec-2', codigo: 'EST-02', rubroPadre: '02. Cimentaciones y Estructura HºAº', rubro: 'Patines y zapatas de fundación en HºAº H21', unidad: 'm³', rendimientoHs: 6.2, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-2', cantidad: 1.05 }, { insumoId: 'ins-3', cantidad: 5.5 }, { insumoId: 'ins-23', cantidad: 3.0 }, { insumoId: 'ins-28', cantidad: 0.8 }, { insumoId: 'ins-6', cantidad: 3.2 }, { insumoId: 'ins-7', cantidad: 3.0 }] },
@@ -601,8 +601,8 @@ function inferirRubroPadre(receta) {
     return String(receta.rubroPadre).trim();
   }
   const txt = normalizarTexto(`${receta?.codigo || ''} ${receta?.rubro || ''}`);
-  if (txt.includes('excav') || txt.includes('suelo') || txt.includes('implant') || txt.includes('limpieza') || txt.includes('balasto'))
-    return '01. Implantación y Movimiento de Suelos';
+  if (txt.includes('capataz') || txt.includes('admin') || txt.includes('prelimin') || txt.includes('excav') || txt.includes('suelo') || txt.includes('implant') || txt.includes('limpieza') || txt.includes('balasto'))
+    return '01. Implantación, Administración y Trabajos Preliminares';
   if (txt.includes('platea') || txt.includes('patin') || txt.includes('viga') || txt.includes('pilar') || txt.includes('losa') || txt.includes('hormigon') || txt.includes('est-'))
     return '02. Cimentaciones y Estructura HºAº';
   if (txt.includes('muro') || txt.includes('tabique') || txt.includes('ladrillo') || txt.includes('ticholo') || txt.includes('bloque') || txt.includes('mamp'))
@@ -2220,7 +2220,7 @@ export default function App() {
       mapa.set('rec-capataz', {
         id: 'rec-capataz',
         codigo: 'ADM-01',
-        rubroPadre: '01. Administrativos',
+        rubroPadre: '01. Implantación, Administración y Trabajos Preliminares',
         rubro: 'Capataz de Obra (1 jornal por día de trabajo)',
         unidad: 'jornal',
         rendimientoHs: 8,
@@ -2684,51 +2684,30 @@ export default function App() {
     };
 
     tareas.forEach((t) => {
-      for (let s = t.semanaInicio; s < t.semanaInicio + t.semanasDuracion; s++) {
-        if (s >= 1 && s <= maxSemana) {
-          personalPorSemana[t.gremio][s - 1] = Number(
-            (personalPorSemana[t.gremio][s - 1] + t.cuadrillaDia).toFixed(1)
-          );
-        }
-      }
-    });
-
-    return {
-      tareas,
-      semanas,
-      personalPorSemana
-    };
-  }, [
-    subrubrosObra,
-    ganttPlan,
-    config.fechaInicioObra,
-    config.fechaPresupuesto,
-    config.jornalesAlbaDia,
-    config.jornalesAlbaSemana,
-    recMapGlobal,
-    calcularDesgloseUnitarioReceta,
-    factorLLSS
-  ]);
-
-  // Cálculo de días de trabajo de la obra (sin contar el propio Capataz) para calcular 1 Capataz por día de trabajo
+  // Cálculo de días de trabajo de la obra (duración de la obra = total jornales / gente por día)
   const diasTrabajoParaCapataz = useMemo(() => {
-    const tareasSinCapataz = datosGanttCalculados.tareas.filter((t) => {
-      const sr = subrubrosObra.find((x) => x.id === t.id);
-      return sr?.recetaId !== 'rec-capataz' && !normalizarTexto(t.nombre).includes('capataz');
-    });
-    if (tareasSinCapataz.length === 0) return 0;
+    const subrubrosSinCapataz = subrubrosObra.filter(
+      (sr) => sr?.recetaId !== 'rec-capataz' && !normalizarTexto(sr?.nombre).includes('capataz')
+    );
+    if (subrubrosSinCapataz.length === 0) return 0;
 
-    let maxSemFin = 0;
-    tareasSinCapataz.forEach((t) => {
-      const fin = t.semanaInicio + t.semanasDuracion - 1;
-      if (fin > maxSemFin) maxSemFin = fin;
-    });
-    const diasPorSemanas = maxSemFin * 5;
-    const jornalesAlbaDia = Math.max(1, Math.round(parseNumeroSeguro(config.jornalesAlbaDia) || 3));
-    const totalJornSinCap = tareasSinCapataz.reduce((acc, t) => acc + (t.jornales || 0), 0);
-    const diasPorJornales = Math.ceil(totalJornSinCap / jornalesAlbaDia);
-    return Math.max(1, Math.min(diasPorSemanas, Math.max(diasPorJornales, 1)));
-  }, [datosGanttCalculados.tareas, subrubrosObra, config.jornalesAlbaDia]);
+    const totalJornalesSinCapataz = subrubrosSinCapataz.reduce((acc, sr) => {
+      const m = calcularMetricasSubrubro(sr);
+      return acc + (m.jornales || 0);
+    }, 0);
+
+    const gentePorDia = Math.max(
+      1,
+      Math.round(
+        parseNumeroSeguro(config.jornalesAlbaDia) ||
+          Math.max(1, Math.round((parseNumeroSeguro(config.jornalesAlbaSemana) || 15) / 5))
+      )
+    );
+
+    return totalJornalesSinCapataz > 0
+      ? Math.max(1, Math.ceil(totalJornalesSinCapataz / gentePorDia))
+      : 0;
+  }, [subrubrosObra, config.jornalesAlbaDia, config.jornalesAlbaSemana, recMapGlobal, calcularDesgloseUnitarioReceta, factorLLSS]);
 
   const capatazCargadoEnObra = useMemo(
     () =>
@@ -2738,8 +2717,29 @@ export default function App() {
     [subrubrosObra]
   );
 
+  // Si el Capataz ya está cargado en la obra, mantiene sus días actualizados automáticamente
+  // según la relación (total de jornales / cantidad de gente trabajando por día)
+  useEffect(() => {
+    if (hidratandoObraRef.current) return;
+    if (!capatazCargadoEnObra || diasTrabajoParaCapataz <= 0) return;
+    const rubroObjetivoCapataz = '01. Implantación, Administración y Trabajos Preliminares';
+    if (
+      capatazCargadoEnObra.cantidad !== diasTrabajoParaCapataz ||
+      capatazCargadoEnObra.rubroPadre !== rubroObjetivoCapataz
+    ) {
+      setSubrubrosObra((prev) =>
+        prev.map((x) =>
+          x.id === capatazCargadoEnObra.id
+            ? { ...x, rubroPadre: rubroObjetivoCapataz, cantidad: diasTrabajoParaCapataz }
+            : x
+        )
+      );
+    }
+  }, [capatazCargadoEnObra, diasTrabajoParaCapataz]);
+
   const cargarOActualizarCapatazEnRubro01 = () => {
     const dias = Math.max(1, diasTrabajoParaCapataz || 1);
+    const rubroObjetivoCapataz = '01. Implantación, Administración y Trabajos Preliminares';
     const recCap = recMapGlobal.get('rec-capataz');
     const unitUsd = recCap ? calcularDesgloseUnitarioReceta(recCap).unitarioConBeneficio : 186;
 
@@ -2747,18 +2747,18 @@ export default function App() {
       setSubrubrosObra((prev) =>
         prev.map((x) =>
           x.id === capatazCargadoEnObra.id
-            ? { ...x, rubroPadre: '01. Administrativos', cantidad: dias, precioManualUsd: null }
+            ? { ...x, rubroPadre: rubroObjetivoCapataz, cantidad: dias, precioManualUsd: null }
             : x
         )
       );
-      mostrarToast(`Capataz actualizado en 01. Administrativos: ${dias} jornales (1 por día de trabajo, con LLSS)`);
+      mostrarToast(`Capataz actualizado en 01. Implantación, Administración y Trabajos Preliminares: ${dias} días (jornales ÷ gente/día, con LLSS)`);
     } else {
       setSubrubrosObra((prev) => [
         {
           id: 'sr-capataz-' + Date.now(),
           codigo: 'ADM-01',
           nombre: 'Capataz de Obra (1 jornal por día de trabajo)',
-          rubroPadre: '01. Administrativos',
+          rubroPadre: rubroObjetivoCapataz,
           unidad: 'jornal',
           cantidad: dias,
           precioUnitario: Number(unitUsd.toFixed(2)),
@@ -2769,7 +2769,7 @@ export default function App() {
         },
         ...prev
       ]);
-      mostrarToast(`Capataz agregado en 01. Administrativos: ${dias} jornales (1 por día de trabajo, con LLSS)`);
+      mostrarToast(`Capataz agregado en 01. Implantación, Administración y Trabajos Preliminares: ${dias} días (jornales ÷ gente/día, con LLSS)`);
     }
   };
 
@@ -3804,15 +3804,19 @@ export default function App() {
 
       {/* CONTENEDOR DERECHO PRINCIPAL */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* CABECERA SUTIL, MODERNA Y MINIMALISTA */}
-        <header className="bg-white/95 backdrop-blur border-b border-slate-200/80 sticky top-0 z-30 print:hidden">
+        {/* CABECERA SUPERIOR EN NEGRO A JUEGO CON LA FAJA LATERAL */}
+        <header className="bg-slate-950 text-white border-b border-slate-800/80 sticky top-0 z-30 print:hidden">
           <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => logoInputRef.current?.click()}
                 title="Clic para subir o cambiar el logo permanente de tu empresa"
-                className="group relative h-8 min-w-[74px] max-w-[120px] px-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden transition shrink-0"
+                className={`group relative h-8 min-w-[74px] max-w-[120px] px-2 rounded-lg border flex items-center justify-center overflow-hidden transition shrink-0 ${
+                  companyProfile.empresaLogo
+                    ? 'bg-white border-slate-700'
+                    : 'bg-slate-900 hover:bg-slate-800 border-slate-700'
+                }`}
               >
                 {companyProfile.empresaLogo ? (
                   <>
@@ -3821,12 +3825,12 @@ export default function App() {
                       alt="Logo Empresa"
                       className="max-h-6 max-w-[104px] object-contain"
                     />
-                    <span className="absolute inset-0 bg-slate-900/75 opacity-0 group-hover:opacity-100 text-[9px] font-semibold text-white flex items-center justify-center transition">
+                    <span className="absolute inset-0 bg-slate-950/75 opacity-0 group-hover:opacity-100 text-[9px] font-semibold text-white flex items-center justify-center transition">
                       Logo
                     </span>
                   </>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-300">
                     <Upload className="w-3 h-3" />
                     <span>Subir logo</span>
                   </span>
@@ -3834,19 +3838,19 @@ export default function App() {
               </button>
 
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-semibold text-xs sm:text-sm text-slate-800 tracking-tight truncate">
+                <span className="font-semibold text-xs sm:text-sm text-white tracking-tight truncate">
                   {config.proyecto}
                 </span>
-                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700 shrink-0">
                   #{config.codigo}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-slate-400 shrink-0">
-              {syncState === 'guardando' && <Cloud className="w-3.5 h-3.5 text-amber-500 animate-pulse" />}
-              {syncState === 'sincronizado' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
-              {syncState === 'error' && <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />}
+            <div className="flex items-center gap-2 text-[11px] text-slate-300 shrink-0">
+              {syncState === 'guardando' && <Cloud className="w-3.5 h-3.5 text-amber-400 animate-pulse" />}
+              {syncState === 'sincronizado' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
+              {syncState === 'error' && <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />}
               <span className="hidden sm:inline">
                 {syncState === 'guardando' ? 'Guardando' : syncState === 'error' ? 'Error' : 'Sincronizado'}
               </span>
@@ -5074,7 +5078,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={cargarOActualizarCapatazEnRubro01}
-                      title="Agrega o actualiza 1 jornal de Capataz por día de trabajo en Rubro 01. Administrativos (con LLSS)"
+                      title="Agrega o actualiza el Capataz en 01. Implantación, Administración y Trabajos Preliminares (total jornales ÷ gente/día, con LLSS)"
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 border ${
                         capatazCargadoEnObra
                           ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
