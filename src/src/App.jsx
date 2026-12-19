@@ -42,7 +42,8 @@ import {
   SlidersHorizontal,
   Download,
   RotateCcw,
-  Upload
+  Upload,
+  Pencil
 } from 'lucide-react';
 
 // ============================================================================
@@ -1352,6 +1353,7 @@ export default function App() {
   const [editorSubMoneda, setEditorSubMoneda] = useState('USD'); // 'USD' | 'URU'
   const [editorSubForm, setEditorSubForm] = useState({
     recetaId: null,
+    subrubroObraId: null,
     codigo: 'SUB-01',
     nombre: '',
     rubroPadre: '03. Mampostería y Cerramientos',
@@ -3003,6 +3005,7 @@ export default function App() {
     setEditorSubMoneda(config.moneda === 'URU' ? 'URU' : 'USD');
     setEditorSubForm({
       recetaId: null,
+      subrubroObraId: null,
       codigo: `SUB-${recetasEfectivas.length + 1}`,
       nombre: String(nombreInicial || '').trim(),
       rubroPadre: '03. Mampostería y Cerramientos',
@@ -3015,6 +3018,75 @@ export default function App() {
     setEditorNuevoInsumoOpen(false);
     setEditorNuevoInsumoForm({ nombre: '', unidad: 'u', precio: 10, cantidad: 1 });
     setEditorSubOpen(true);
+  };
+
+  const abrirEditorSubrubroExistente = (rec, subrubroObraId = null, cantidadInicial = 1) => {
+    if (!rec) return;
+    const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
+    const buscarInsumo = (insId) => {
+      if (!insId) return null;
+      if (insMap.has(insId)) return insMap.get(insId);
+      return (
+        insumosEfectivos.find(
+          (i) => Array.isArray(i.idsAnteriores) && i.idsAnteriores.includes(insId)
+        ) || null
+      );
+    };
+
+    const cantRef = Math.max(0.0001, parseNumeroSeguro(cantidadInicial) || 1);
+    const comps = (rec.insumos || []).map((linea, idx) => {
+      const ins = buscarInsumo(linea.insumoId);
+      const esMO = esInsumoManoDeObra(ins);
+      const cantUnit = parseNumeroSeguro(linea.cantidad);
+      return {
+        id: `comp-ed-${Date.now()}-${idx}`,
+        tipo: esMO ? 'MO' : 'MAT',
+        insumoId: ins?.id || linea.insumoId || '',
+        filtroTexto: ins?.nombre || '',
+        cantPorUnidad: cantUnit,
+        cantTotal: Number((cantUnit * cantRef).toFixed(4))
+      };
+    });
+
+    setEditorSubModo('EDIT');
+    setEditorSubMoneda(config.moneda === 'URU' ? 'URU' : 'USD');
+    setEditorSubForm({
+      recetaId: rec.id,
+      subrubroObraId,
+      codigo: rec.codigo || `SUB-${recetasEfectivas.length + 1}`,
+      nombre: rec.rubro || '',
+      rubroPadre: rec.rubroPadre || inferirRubroPadre(rec),
+      unidad: rec.unidad || 'm²',
+      cantidadRubro: cantRef,
+      modoCarga: 'UNIDAD',
+      componentes: comps
+    });
+    setEditorLineaFocoId(null);
+    setEditorNuevoInsumoOpen(false);
+    setEditorNuevoInsumoForm({ nombre: '', unidad: 'u', precio: 10, cantidad: 1 });
+    setEditorSubOpen(true);
+  };
+
+  const abrirEditorDesdePresupuesto = (sr) => {
+    if (!sr) return;
+    const recEncontrada =
+      (sr.recetaId && recMapGlobal.get(sr.recetaId)) ||
+      recetasEfectivas.find(
+        (r) =>
+          normalizarTexto(r.rubro) === normalizarTexto(sr.nombre) &&
+          normalizarTexto(r.unidad) === normalizarTexto(sr.unidad)
+      ) || {
+        id: sr.recetaId || `rec-custom-${Date.now()}`,
+        codigo: sr.codigo || `SUB-${recetasEfectivas.length + 1}`,
+        rubroPadre: sr.rubroPadre || '03. Mampostería y Cerramientos',
+        rubro: sr.nombre || '',
+        unidad: sr.unidad || 'm²',
+        rendimientoHs: 0,
+        scope: sr.scope || 'PRIVATE',
+        insumos: []
+      };
+
+    abrirEditorSubrubroExistente(recEncontrada, sr.id, parseNumeroSeguro(sr.cantidad) || 1);
   };
 
   const abrirEditorSubrubroExistente = (rec) => {
@@ -3260,12 +3332,36 @@ export default function App() {
           insumos: masterCatalog.insumos || [],
           recetas: nextRecs
         });
+        setCustomRecetasExtra((prev) =>
+          prev.some((x) => x.id === editada.id)
+            ? prev.map((x) => (x.id === editada.id ? editada : x))
+            : prev
+        );
       } else {
         setCustomRecetasExtra((prev) => {
           const existe = prev.some((x) => x.id === editada.id);
           return existe ? prev.map((x) => (x.id === editada.id ? editada : x)) : [...prev, editada];
         });
       }
+
+      const nuevoDesglose = calcularDesgloseUnitarioReceta(editada);
+      setSubrubrosObra((prev) =>
+        prev.map((x) => {
+          const coincide =
+            x.recetaId === editada.id ||
+            (editorSubForm.subrubroObraId && x.id === editorSubForm.subrubroObraId);
+          if (!coincide) return x;
+          return {
+            ...x,
+            recetaId: editada.id,
+            nombre: editada.rubro,
+            rubroPadre: editada.rubroPadre,
+            unidad: editada.unidad,
+            precioUnitario: Number(nuevoDesglose.unitarioConBeneficio.toFixed(2)),
+            precioManualUsd: null
+          };
+        })
+      );
 
       setEditorSubOpen(false);
       mostrarToast(`Sub-rubro "${nombreLimpio}" actualizado`);
@@ -5309,7 +5405,7 @@ export default function App() {
                             Precio Unit. ({simboloMoneda(config.moneda)})
                           </th>
                           <th className="text-right px-4 py-2 w-32 bg-slate-100">Subtotal</th>
-                          <th className="text-center px-2 py-2 w-20 bg-slate-100">Acciones</th>
+                          <th className="text-center px-2 py-2 w-28 bg-slate-100">Acciones</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -5422,6 +5518,14 @@ export default function App() {
                                       title="Quitar sub-rubro"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => abrirEditorDesdePresupuesto(sr)}
+                                      className="p-1 text-indigo-600 hover:bg-indigo-50 rounded-lg ml-0.5"
+                                      title="Editar composición y rendimientos del sub-rubro"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
                                     </button>
                                   </td>
                                 </tr>
