@@ -4248,23 +4248,102 @@ export default function App() {
               <thead>
                 <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
                   <th className="py-2 pr-2 text-left w-10 font-semibold">N°</th>
-                  <th className="py-2 px-2 text-left font-semibold">Material</th>
-                  <th className="py-2 px-2 text-center w-24 font-semibold">Unidad</th>
-                  <th className="py-2 pl-2 text-right w-32 font-semibold">Cantidad</th>
+                  <th className="py-2 px-2 text-left font-semibold">Rubro / Sub-rubro</th>
+                  <th className="py-2 px-2 text-center w-14 font-semibold">Unidad</th>
+                  <th className="py-2 px-2 text-right w-20 font-semibold">Cantidad</th>
+                  <th className="py-2 px-2 text-right w-24 font-semibold">Unitario</th>
+                  <th className="py-2 px-2 text-right w-28 font-semibold">Subtotal</th>
+                  <th className="py-2 pl-2 text-right w-24 font-semibold">LLSS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
-                {listaMaterialesImpresion.map((mat, idx) => (
-                  <tr key={mat.id}>
-                    <td className="py-2 pr-2 text-neutral-500">{idx + 1}</td>
-                    <td className="py-2 px-2 font-medium text-neutral-950">{mat.nombre}</td>
-                    <td className="py-2 px-2 text-center text-neutral-600">{mat.unidad}</td>
-                    <td className="py-2 pl-2 text-right font-semibold text-neutral-950">
-                      {mat.cantidadObra.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
-                    </td>
-                  </tr>
-                ))}
+                {(() => {
+                  let nroItem = 0;
+                  return rubrosActivosConSubrubros.map((grupo) => (
+                    <React.Fragment key={grupo.rubroNombre}>
+                      <tr className="bg-neutral-100 border-t border-b border-neutral-400">
+                        <td colSpan={5} className="py-2 px-2 font-bold uppercase text-neutral-950 tracking-tight">
+                          {grupo.rubroNombre}
+                        </td>
+                        <td className="py-2 px-2 text-right font-extrabold text-neutral-950">
+                          {fmtMoney(grupo.totalRubro)}
+                        </td>
+                        <td className="py-2 pl-2 text-right font-bold text-neutral-700">
+                          {fmtMoney(grupo.llssRubro)}
+                        </td>
+                      </tr>
+
+                      {grupo.subrubros.map((sr) => {
+                        nroItem += 1;
+                        const m = calcularMetricasSubrubro(sr);
+                        const pUnitPrint = (m.pUnitUsd * factorMoneda).toLocaleString('es-UY', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2
+                        });
+                        return (
+                          <tr key={sr.id}>
+                            <td className="py-1.5 pr-2 text-neutral-500">{nroItem}</td>
+                            <td className="py-1.5 px-2 pl-4 font-medium text-neutral-900">{sr.nombre}</td>
+                            <td className="py-1.5 px-2 text-center text-neutral-600">{sr.unidad}</td>
+                            <td className="py-1.5 px-2 text-right text-neutral-900">
+                              {m.cant.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
+                            </td>
+                            <td className="py-1.5 px-2 text-right text-neutral-900">
+                              {simboloMoneda(config.moneda)} {pUnitPrint}
+                            </td>
+                            <td className="py-1.5 px-2 text-right font-semibold text-neutral-950">
+                              {fmtMoney(m.subUsd)}
+                            </td>
+                            <td className="py-1.5 pl-2 text-right text-neutral-700">
+                              {fmtMoney(m.llssUsd)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </React.Fragment>
+                  ));
+                })()}
               </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-neutral-900">
+                  <td colSpan={5} className="pt-3 pb-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
+                    Subtotales
+                  </td>
+                  <td className="pt-3 pb-1.5 px-2 text-right font-bold text-neutral-950">
+                    {fmtMoney(totalesObra.sumaSubtotales)}
+                  </td>
+                  <td className="pt-3 pb-1.5 pl-2 text-right font-semibold text-neutral-700">
+                    {fmtMoney(totalesObra.llssMonto)}
+                  </td>
+                </tr>
+                <tr>
+                  <td colSpan={5} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
+                    Leyes Sociales — LLSS ({config.llssPct || 0}% s/ Mano de Obra)
+                  </td>
+                  <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
+                    {fmtMoney(totalesObra.llssMonto)}
+                  </td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td colSpan={5} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
+                    IVA ({config.ivaPct || 0}% — {config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'})
+                  </td>
+                  <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
+                    {fmtMoney(totalesObra.ivaMonto)}
+                  </td>
+                  <td></td>
+                </tr>
+                <tr className="border-t-2 border-neutral-900">
+                  <td colSpan={5} className="py-3 px-2 text-right uppercase text-sm font-extrabold text-neutral-950">
+                    Total Presupuesto de Obra
+                  </td>
+                  <td className="py-3 px-2 text-right text-sm font-extrabold text-neutral-950">
+                    {fmtMoney(totalesObra.totalCostoObra)}
+                  </td>
+                  <td></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}
@@ -5084,14 +5163,7 @@ export default function App() {
                                   title="Doble clic para corregir nombre o unificar si coincide con otro sub-rubro"
                                   className="truncate cursor-pointer hover:text-blue-700 select-none"
                                 >
-                                  {rec.detalle ? (
-                                    <span>
-                                      <span className="text-slate-400 font-normal mr-1.5">[{rec.detalle}]</span>
-                                      {rec.rubro}
-                                    </span>
-                                  ) : (
-                                    rec.rubro
-                                  )}
+                                  {rec.rubro}
                                 </div>
                               )}
                             </div>
