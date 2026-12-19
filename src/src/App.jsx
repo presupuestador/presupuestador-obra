@@ -181,6 +181,8 @@ const INITIAL_INSUMOS = [
   // Mano de Obra
   { id: 'ins-6', codigo: 'MO-01', familia: 'Mano de Obra', nombre: 'Oficial Albañil / Encofrador', unidad: 'hs', precio: 14.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Peón / Ayudante Práctico de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-mo-instalador', codigo: 'MO-INST', familia: 'Mano de Obra', nombre: 'Jornal Instalador (Vidriero / Marmolero / Carpintero)', unidad: 'jornal', precio: 145.0, esInstaladorMatriz: true, ordenMatriz: 2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-mo-capataz', codigo: 'MO-CAP', familia: 'Mano de Obra', nombre: 'Jornal Capataz de Obra', unidad: 'jornal', precio: 155.0, esCapatazMatriz: true, ordenMatriz: 3, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-15', codigo: 'MO-03', familia: 'Mano de Obra', nombre: 'Oficial Sanitario', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-16', codigo: 'MO-04', familia: 'Mano de Obra', nombre: 'Oficial Electricista', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-17', codigo: 'MO-05', familia: 'Mano de Obra', nombre: 'Oficial Pintor / Yesero', unidad: 'hs', precio: 14.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
@@ -232,7 +234,8 @@ const INITIAL_INSUMOS = [
 ];
 
 const INITIAL_RECETAS = [
-  // 01. Implantación y Movimiento de Suelos
+  // 01. Administrativos, Implantación y Movimiento de Suelos
+  { id: 'rec-capataz', codigo: 'ADM-01', rubroPadre: '01. Administrativos', rubro: 'Capataz de Obra (1 jornal por día de trabajo)', unidad: 'jornal', rendimientoHs: 8, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }] },
   { id: 'rec-101', codigo: 'IMP-01', rubroPadre: '01. Implantación y Movimiento de Suelos', rubro: 'Limpieza de terreno, replanteo y obrador inicial', unidad: 'm²', rendimientoHs: 0.35, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-27', cantidad: 0.15 }, { insumoId: 'ins-6', cantidad: 0.15 }, { insumoId: 'ins-7', cantidad: 0.2 }] },
   { id: 'rec-102', codigo: 'IMP-02', rubroPadre: '01. Implantación y Movimiento de Suelos', rubro: 'Excavación manual de zanjas y pozos de fundación', unidad: 'm³', rendimientoHs: 3.2, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-7', cantidad: 3.2 }] },
   { id: 'rec-103', codigo: 'IMP-03', rubroPadre: '01. Implantación y Movimiento de Suelos', rubro: 'Relleno y compactación con balasto / tosca en capas', unidad: 'm³', rendimientoHs: 1.4, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-22', cantidad: 1.25 }, { insumoId: 'ins-7', cantidad: 1.4 }] },
@@ -644,6 +647,8 @@ function esInsumoManoDeObra(ins) {
   return (
     Boolean(ins.esPeonMatriz) ||
     Boolean(ins.esOficialMatriz) ||
+    Boolean(ins.esInstaladorMatriz) ||
+    Boolean(ins.esCapatazMatriz) ||
     fam.includes('mano de obra') ||
     uni === 'hs' ||
     uni === 'h' ||
@@ -1367,12 +1372,12 @@ export default function App() {
   // Insumos y Recetas
   const [monedaInsumos, setMonedaInsumos] = useState('USD'); // 'USD' | 'URU'
   const [mostrarTodosInsumos, setMostrarTodosInsumos] = useState(false);
-  const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
-
-  // Doble clic para renombrar insumos/sub-rubros + validación de recetas pendientes + modos de impresión
+  // Doble clic para renombrar insumos/sub-rubros + edición con botón Editar/Guardar + modos de impresión
   const [printMode, setPrintMode] = useState('PRESUPUESTO'); // 'PRESUPUESTO' | 'GANTT' | 'MATERIALES' | 'RECETAS'
   const [editingInsumoId, setEditingInsumoId] = useState(null);
   const [editingInsumoNombre, setEditingInsumoNombre] = useState('');
+  const [editingInsumoUnidad, setEditingInsumoUnidad] = useState('');
+  const [editingInsumoPrecio, setEditingInsumoPrecio] = useState(0);
   const [editingRecetaId, setEditingRecetaId] = useState(null);
   const [editingRecetaNombre, setEditingRecetaNombre] = useState('');
   const [propuestaEditId, setPropuestaEditId] = useState(null);
@@ -1999,37 +2004,57 @@ export default function App() {
     mostrarToast(`Nombre actualizado a "${nuevoNombre}" (validado para todos los presupuestos)`);
   };
 
-  // Renombrar sub-rubro con doble clic: si coincide con otro sub-rubro existente de igual unidad,
-  // los fusiona en uno solo protegiendo todos los presupuestos de constructores.
-  const guardarRenombradoRecetaGlobal = async (recObj, nuevoNombreRaw) => {
-    const nuevoNombre = String(nuevoNombreRaw || '').trim();
-    setEditingRecetaId(null);
-    if (!recObj || !nuevoNombre || nuevoNombre === recObj.rubro) return;
-
-    const coincidenteExistente = (masterCatalog.recetas || []).find(
-      (r) =>
-        r.id !== recObj.id &&
-        normalizarTexto(r.unidad || '') === normalizarTexto(recObj.unidad || '') &&
-        (normalizarTexto(r.rubro) === normalizarTexto(nuevoNombre) ||
-          claveCanonicaComparacion(r.rubro) === claveCanonicaComparacion(nuevoNombre))
+  // Guardar edición completa de un material (nombre, unidad y precio) desde el botón Editar -> Guardar
+  const guardarEdicionCompletaInsumo = async (insObj, nuevoNombreRaw, nuevaUnidadRaw, nuevoPrecioDisplay, esPesos) => {
+    const tcActual = parseNumeroSeguro(config.tcUyu) || 42.5;
+    const nuevoPrecioUsd = Number(
+      Math.max(0, (esPesos ? (Number(nuevoPrecioDisplay) || 0) / tcActual : Number(nuevoPrecioDisplay) || 0)).toFixed(4)
     );
+    const nuevoNombre = String(nuevoNombreRaw || '').trim() || insObj.nombre;
+    const nuevaUnidad = String(nuevaUnidadRaw || '').trim() || insObj.unidad || 'u';
 
-    if (coincidenteExistente) {
-      await fusionarRecetasGlobalmente(coincidenteExistente.id, recObj.id, nuevoNombre);
-      return;
+    setEditingInsumoId(null);
+
+    if (nuevoNombre !== insObj.nombre) {
+      await guardarRenombradoInsumoGlobal(insObj, nuevoNombre);
     }
 
-    const actualizarListaRecetas = (lista = []) =>
-      lista.map((item) => {
-        if (item.id !== recObj.id) return item;
-        const anteriores = Array.from(
-          new Set([...(Array.isArray(item.nombresAnteriores) ? item.nombresAnteriores : []), item.rubro])
+    if (nuevaUnidad !== insObj.unidad) {
+      const actualizarUnidad = (lista = []) =>
+        lista.map((item) => (item.id === insObj.id ? { ...item, unidad: nuevaUnidad, actualizado: HOY_ISO } : item));
+      const existeEnMaster = (masterCatalog.insumos || []).some((i) => i.id === insObj.id);
+      if (existeEnMaster && isAdminSession) {
+        await persistirCatalogoMaestroGlobal({
+          insumos: actualizarUnidad(masterCatalog.insumos || []),
+          recetas: masterCatalog.recetas || []
+        });
+      }
+      setCustomInsumosExtra((prev) => actualizarUnidad(prev));
+    }
+
+    await actualizarPrecioInsumoConValidacion({ ...insObj, nombre: nuevoNombre, unidad: nuevaUnidad }, nuevoPrecioUsd);
+    mostrarToast(`Material "${nuevoNombre}" guardado`);
+  };
+
+  // Guardar cambios de una propuesta pendiente sin aprobarla aún (botón Editar -> Guardar en Admin)
+  const guardarBorradorPropuestaAdmin = async (propId, recetaEditada) => {
+    if (!propId || !recetaEditada) return;
+    if (db) {
+      try {
+        await setDoc(
+          doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', propId),
+          { receta: recetaEditada },
+          { merge: true }
         );
-        return {
-          ...item,
-          rubro: nuevoNombre,
-          nombresAnteriores: anteriores
-        };
+      } catch {}
+    }
+    setProposals((prev) =>
+      prev.map((p) => (p.id === propId ? { ...p, receta: recetaEditada } : p))
+    );
+    setPropuestaEditId(null);
+    setPropuestaRecetaDraft(null);
+    mostrarToast('Cambios guardados en el rubro pendiente');
+  };
       });
 
     const existeEnMaster = (masterCatalog.recetas || []).some((r) => r.id === recObj.id);
@@ -2096,6 +2121,45 @@ export default function App() {
       }
     });
 
+    // Garantizar siempre disponibles Jornal Instalador y Jornal Capataz aunque la matriz Excel no los trajera
+    const tieneInstalador = Array.from(mapa.values()).some(
+      (i) => i.id === 'ins-mo-instalador' || i.esInstaladorMatriz || normalizarTexto(i.nombre).includes('instalador')
+    );
+    if (!tieneInstalador) {
+      mapa.set('ins-mo-instalador', {
+        id: 'ins-mo-instalador',
+        codigo: 'MO-INST',
+        familia: 'Mano de Obra',
+        nombre: 'Jornal Instalador (Vidriero / Marmolero / Carpintero)',
+        unidad: 'jornal',
+        precio: 145.0,
+        esInstaladorMatriz: true,
+        ordenMatriz: 2,
+        vigenciaDias: 60,
+        actualizado: HOY_ISO,
+        scope: 'GLOBAL'
+      });
+    }
+
+    const tieneCapataz = Array.from(mapa.values()).some(
+      (i) => i.id === 'ins-mo-capataz' || i.esCapatazMatriz || normalizarTexto(i.nombre).includes('capataz')
+    );
+    if (!tieneCapataz) {
+      mapa.set('ins-mo-capataz', {
+        id: 'ins-mo-capataz',
+        codigo: 'MO-CAP',
+        familia: 'Mano de Obra',
+        nombre: 'Jornal Capataz de Obra',
+        unidad: 'jornal',
+        precio: 155.0,
+        esCapatazMatriz: true,
+        ordenMatriz: 3,
+        vigenciaDias: 60,
+        actualizado: HOY_ISO,
+        scope: 'GLOBAL'
+      });
+    }
+
     return Array.from(mapa.values()).map((ins) => ({
       ...ins,
       precioEfectivo:
@@ -2118,6 +2182,19 @@ export default function App() {
         rubroPadre: inferirRubroPadre(rec)
       });
     });
+
+    if (!mapa.has('rec-capataz')) {
+      mapa.set('rec-capataz', {
+        id: 'rec-capataz',
+        codigo: 'ADM-01',
+        rubroPadre: '01. Administrativos',
+        rubro: 'Capataz de Obra (1 jornal por día de trabajo)',
+        unidad: 'jornal',
+        rendimientoHs: 8,
+        scope: 'GLOBAL',
+        insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }]
+      });
+    }
     return Array.from(mapa.values());
   }, [masterCatalog.recetas, customRecetasExtra, currentAccount, isAdminSession]);
 
@@ -2600,44 +2677,66 @@ export default function App() {
     factorLLSS
   ]);
 
-  // Lista de materiales del presupuesto (SIN mano de obra), ordenada por familias sin títulos
-  const listaMaterialesImpresion = useMemo(() => {
-    const lista = insumosEfectivos
-      .filter((ins) => insumosVinculadosMap.has(ins.id) && !esInsumoManoDeObra(ins))
-      .map((ins) => {
-        const cantBase = insumosVinculadosMap.get(ins.id) || 0;
-        const cantConDesperdicio = Number((cantBase * factorDesperdicioMat).toFixed(2));
-        return {
-          ...ins,
-          ordenFamilia: ordenFamiliaMaterial(ins),
-          cantidadObra: cantConDesperdicio
-        };
-      });
-
-    lista.sort((a, b) => {
-      if (a.ordenFamilia !== b.ordenFamilia) return a.ordenFamilia - b.ordenFamilia;
-      return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es');
+  // Cálculo de días de trabajo de la obra (sin contar el propio Capataz) para calcular 1 Capataz por día de trabajo
+  const diasTrabajoParaCapataz = useMemo(() => {
+    const tareasSinCapataz = datosGanttCalculados.tareas.filter((t) => {
+      const sr = subrubrosObra.find((x) => x.id === t.id);
+      return sr?.recetaId !== 'rec-capataz' && !normalizarTexto(t.nombre).includes('capataz');
     });
+    if (tareasSinCapataz.length === 0) return 0;
 
-    return lista;
-  }, [insumosEfectivos, insumosVinculadosMap, factorDesperdicioMat]);
+    let maxSemFin = 0;
+    tareasSinCapataz.forEach((t) => {
+      const fin = t.semanaInicio + t.semanasDuracion - 1;
+      if (fin > maxSemFin) maxSemFin = fin;
+    });
+    const diasPorSemanas = maxSemFin * 5;
+    const jornalesAlbaDia = Math.max(1, Math.round(parseNumeroSeguro(config.jornalesAlbaDia) || 3));
+    const totalJornSinCap = tareasSinCapataz.reduce((acc, t) => acc + (t.jornales || 0), 0);
+    const diasPorJornales = Math.ceil(totalJornSinCap / jornalesAlbaDia);
+    return Math.max(1, Math.min(diasPorSemanas, Math.max(diasPorJornales, 1)));
+  }, [datosGanttCalculados.tareas, subrubrosObra, config.jornalesAlbaDia]);
 
-  const dispararImpresion = (modo = 'PRESUPUESTO') => {
-    setPrintMode(modo);
-    setTimeout(() => {
-      window.print();
-    }, 90);
-  };
+  const capatazCargadoEnObra = useMemo(
+    () =>
+      subrubrosObra.find(
+        (sr) => sr.recetaId === 'rec-capataz' || normalizarTexto(sr.nombre).includes('capataz')
+      ) || null,
+    [subrubrosObra]
+  );
 
-  const imprimirVistaActiva = () => {
-    if (vistaActiva === 4) {
-      dispararImpresion('GANTT');
-    } else if (vistaActiva === 2) {
-      dispararImpresion('MATERIALES');
-    } else if (vistaActiva === 3) {
-      dispararImpresion('RECETAS');
+  const cargarOActualizarCapatazEnRubro01 = () => {
+    const dias = Math.max(1, diasTrabajoParaCapataz || 1);
+    const recCap = recMapGlobal.get('rec-capataz');
+    const unitUsd = recCap ? calcularDesgloseUnitarioReceta(recCap).unitarioConBeneficio : 186;
+
+    if (capatazCargadoEnObra) {
+      setSubrubrosObra((prev) =>
+        prev.map((x) =>
+          x.id === capatazCargadoEnObra.id
+            ? { ...x, rubroPadre: '01. Administrativos', cantidad: dias, precioManualUsd: null }
+            : x
+        )
+      );
+      mostrarToast(`Capataz actualizado en 01. Administrativos: ${dias} jornales (1 por día de trabajo, con LLSS)`);
     } else {
-      dispararImpresion('PRESUPUESTO');
+      setSubrubrosObra((prev) => [
+        {
+          id: 'sr-capataz-' + Date.now(),
+          codigo: 'ADM-01',
+          nombre: 'Capataz de Obra (1 jornal por día de trabajo)',
+          rubroPadre: '01. Administrativos',
+          unidad: 'jornal',
+          cantidad: dias,
+          precioUnitario: Number(unitUsd.toFixed(2)),
+          precioManualUsd: null,
+          recetaId: 'rec-capataz',
+          referenciasCalc: [],
+          scope: 'GLOBAL'
+        },
+        ...prev
+      ]);
+      mostrarToast(`Capataz agregado en 01. Administrativos: ${dias} jornales (1 por día de trabajo, con LLSS)`);
     }
   };
 
@@ -2783,7 +2882,9 @@ export default function App() {
         const t = normalizarTexto(ins.nombre || '');
         if (ins.esOficialMatriz || t.includes('oficial')) return 0;
         if (ins.esPeonMatriz || t.includes('peon')) return 1;
-        return 2;
+        if (ins.esInstaladorMatriz || t.includes('instalador')) return 2;
+        if (ins.esCapatazMatriz || t.includes('capataz')) return 3;
+        return 4;
       };
       return peso(a) - peso(b);
     });
@@ -2866,11 +2967,13 @@ export default function App() {
   const agregarFilaMOEnEditor = (rolPreferido = 'OFICIAL') => {
     const cantRubro = Math.max(0.0001, parseNumeroSeguro(editorSubForm.cantidadRubro) || 1);
     const insDefault =
-      insumosSoloMO.find((i) =>
-        rolPreferido === 'PEON'
-          ? i.esPeonMatriz || normalizarTexto(i.nombre).includes('peon')
-          : i.esOficialMatriz || normalizarTexto(i.nombre).includes('oficial')
-      ) || insumosSoloMO[0];
+      insumosSoloMO.find((i) => {
+        const t = normalizarTexto(i.nombre || '');
+        if (rolPreferido === 'PEON') return i.esPeonMatriz || t.includes('peon');
+        if (rolPreferido === 'INSTALADOR') return i.esInstaladorMatriz || t.includes('instalador');
+        if (rolPreferido === 'CAPATAZ') return i.esCapatazMatriz || t.includes('capataz');
+        return i.esOficialMatriz || t.includes('oficial');
+      }) || insumosSoloMO[0];
 
     const nuevaId = `comp-mo-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
     setEditorSubForm((prev) => ({
@@ -4487,7 +4590,7 @@ export default function App() {
                         <thead className="bg-slate-100 text-[10px] uppercase text-slate-600 border-b sticky top-0 z-10">
                           <tr>
                             <th className="text-left px-3 py-2 w-12">N°</th>
-                            <th className="text-left px-3 py-2">Material / Insumo (doble clic renombra o unifica)</th>
+                            <th className="text-left px-3 py-2">Material / Insumo</th>
                             <th className="text-center px-2 py-2 w-20">Unidad</th>
                             {!isAdminSession && (
                               <th className="text-right px-3 py-2 w-28">Cant. en Obra</th>
@@ -4495,36 +4598,47 @@ export default function App() {
                             <th className="text-right px-4 py-2 w-36">
                               Precio ({esPesos ? '$ UYU' : 'USD'})
                             </th>
+                            <th className="text-center px-3 py-2 w-24">Acción</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {listaTabla.map((ins, idx) => {
                             const precioMostrado = Number(((ins.precioEfectivo || 0) * factorIns).toFixed(2));
                             const cantObra = insumosVinculadosMap.get(ins.id) || 0;
+                            const editandoFila = editingInsumoId === ins.id;
                             return (
-                              <tr key={ins.id} className="hover:bg-slate-50">
+                              <tr key={ins.id} className={editandoFila ? 'bg-blue-50/40' : 'hover:bg-slate-50'}>
                                 <td className="px-3 py-1.5 text-slate-400 font-semibold">{idx + 1}</td>
                                 <td className="px-3 py-1.5">
-                                  {editingInsumoId === ins.id ? (
+                                  {editandoFila ? (
                                     <input
                                       autoFocus
                                       type="text"
                                       value={editingInsumoNombre}
                                       onChange={(e) => setEditingInsumoNombre(e.target.value)}
-                                      onBlur={() => guardarRenombradoInsumoGlobal(ins, editingInsumoNombre)}
                                       onKeyDown={(e) => {
-                                        if (e.key === 'Enter') guardarRenombradoInsumoGlobal(ins, editingInsumoNombre);
+                                        if (e.key === 'Enter') {
+                                          guardarEdicionCompletaInsumo(
+                                            ins,
+                                            editingInsumoNombre,
+                                            editingInsumoUnidad,
+                                            editingInsumoPrecio,
+                                            esPesos
+                                          );
+                                        }
                                         if (e.key === 'Escape') setEditingInsumoId(null);
                                       }}
-                                      className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-1 font-bold text-slate-900"
+                                      className="w-full rounded border border-blue-500 bg-white px-2 py-1 font-bold text-slate-900"
                                     />
                                   ) : (
                                     <div
                                       onDoubleClick={() => {
                                         setEditingInsumoId(ins.id);
                                         setEditingInsumoNombre(ins.nombre);
+                                        setEditingInsumoUnidad(ins.unidad || 'u');
+                                        setEditingInsumoPrecio(precioMostrado);
                                       }}
-                                      title="Doble clic para renombrar o unificar con otro material existente"
+                                      title="Tocá Editar o hacé doble clic para modificar"
                                       className="font-medium text-slate-800 cursor-pointer hover:text-blue-700 select-none"
                                     >
                                       {ins.nombre}
@@ -4532,7 +4646,16 @@ export default function App() {
                                   )}
                                 </td>
                                 <td className="px-2 py-1.5 text-center text-slate-500 font-semibold">
-                                  {ins.unidad}
+                                  {editandoFila ? (
+                                    <input
+                                      type="text"
+                                      value={editingInsumoUnidad}
+                                      onChange={(e) => setEditingInsumoUnidad(e.target.value)}
+                                      className="w-16 text-center rounded border border-blue-400 bg-white px-1 py-1 font-bold text-slate-800"
+                                    />
+                                  ) : (
+                                    ins.unidad
+                                  )}
                                 </td>
                                 {!isAdminSession && (
                                   <td className="px-3 py-1.5 text-right text-slate-600 font-medium">
@@ -4543,15 +4666,49 @@ export default function App() {
                                 )}
                                 <td className="px-4 py-1.5">
                                   <DecimalTextInput
-                                    value={precioMostrado}
-                                    onValueChange={(num) =>
-                                      actualizarPrecioInsumoConValidacion(
-                                        ins,
-                                        esPesos ? num / tcUyuActual : num
-                                      )
-                                    }
-                                    className="w-full text-right rounded-lg border border-slate-200 px-2.5 py-1 font-bold text-slate-900"
+                                    value={editandoFila ? editingInsumoPrecio : precioMostrado}
+                                    onValueChange={(num) => {
+                                      if (editandoFila) {
+                                        setEditingInsumoPrecio(num);
+                                      } else {
+                                        actualizarPrecioInsumoConValidacion(
+                                          ins,
+                                          esPesos ? num / tcUyuActual : num
+                                        );
+                                      }
+                                    }}
+                                    className={`w-full text-right rounded-lg border px-2.5 py-1 font-bold text-slate-900 ${
+                                      editandoFila ? 'border-blue-500 bg-white' : 'border-slate-200'
+                                    }`}
                                   />
+                                </td>
+                                <td className="px-3 py-1.5 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (editandoFila) {
+                                        guardarEdicionCompletaInsumo(
+                                          ins,
+                                          editingInsumoNombre,
+                                          editingInsumoUnidad,
+                                          editingInsumoPrecio,
+                                          esPesos
+                                        );
+                                      } else {
+                                        setEditingInsumoId(ins.id);
+                                        setEditingInsumoNombre(ins.nombre);
+                                        setEditingInsumoUnidad(ins.unidad || 'u');
+                                        setEditingInsumoPrecio(precioMostrado);
+                                      }
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
+                                      editandoFila
+                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                        : 'border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700'
+                                    }`}
+                                  >
+                                    {editandoFila ? 'Guardar' : 'Editar'}
+                                  </button>
                                 </td>
                               </tr>
                             );
@@ -4570,12 +4727,13 @@ export default function App() {
           ==================================================================== */}
           {vistaActiva === 3 && (
             <section className="space-y-2.5">
-              {proposals.filter((p) => p.tipoPropuesta !== 'PRECIO_INSUMO' && p.status === 'PENDIENTE' && p.receta)
-                .length > 0 && (
+              {isAdminSession &&
+                proposals.filter((p) => p.tipoPropuesta !== 'PRECIO_INSUMO' && p.status === 'PENDIENTE' && p.receta)
+                  .length > 0 && (
                 <div className="bg-amber-50 border border-amber-400 rounded-xl p-3 space-y-2 shadow-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold uppercase text-amber-950">
-                      Rubros de Empresas Pendientes para Validar
+                      Rubros de Empresas Pendientes para Validar (Solo Admin)
                     </span>
                   </div>
 
@@ -4604,8 +4762,7 @@ export default function App() {
                                   type="button"
                                   onClick={() => {
                                     if (editandoProp) {
-                                      setPropuestaEditId(null);
-                                      setPropuestaRecetaDraft(null);
+                                      guardarBorradorPropuestaAdmin(prop.id, propuestaRecetaDraft);
                                     } else {
                                       setPropuestaEditId(prop.id);
                                       setPropuestaRecetaDraft({
@@ -4614,22 +4771,24 @@ export default function App() {
                                       });
                                     }
                                   }}
-                                  className="px-2.5 py-1 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-800 font-bold"
+                                  className={`px-2.5 py-1 rounded-lg font-bold ${
+                                    editandoProp
+                                      ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                                      : 'border border-indigo-300 bg-indigo-50 text-indigo-800'
+                                  }`}
                                 >
-                                  {editandoProp ? 'Cerrar' : 'Editar'}
+                                  {editandoProp ? 'Guardar' : 'Editar'}
                                 </button>
 
-                                {isAdminSession && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      aprobarPropuestaAdmin(prop, editandoProp ? propuestaRecetaDraft : null)
-                                    }
-                                    className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                                  >
-                                    Validar
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    aprobarPropuestaAdmin(prop, editandoProp ? propuestaRecetaDraft : null)
+                                  }
+                                  className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                                >
+                                  Validar
+                                </button>
                               </div>
                             </div>
 
@@ -4837,6 +4996,22 @@ export default function App() {
                     >
                       <Download className="w-3.5 h-3.5 text-slate-600" />
                       <span>CSV</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cargarOActualizarCapatazEnRubro01}
+                      title="Agrega o actualiza 1 jornal de Capataz por día de trabajo en Rubro 01. Administrativos (con LLSS)"
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 border ${
+                        capatazCargadoEnObra
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                          : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                      }`}
+                    >
+                      <span>
+                        {capatazCargadoEnObra
+                          ? `Capataz (${diasTrabajoParaCapataz || capatazCargadoEnObra.cantidad} d)`
+                          : `+ Capataz (${diasTrabajoParaCapataz || 1} d)`}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -5050,7 +5225,7 @@ export default function App() {
                               return (
                                 <tr key={sr.id} className="hover:bg-slate-50">
                                   <td className="px-4 py-1.5 pl-6">
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-1.5">
                                       <input
                                         value={sr.nombre}
                                         onChange={(e) =>
@@ -5061,24 +5236,24 @@ export default function App() {
                                         onBlur={() =>
                                           setSubrubrosObra((prev) => unificarSubrubrosDuplicados(prev).lista)
                                         }
-                                        className="w-full bg-transparent border-b border-transparent focus:border-slate-300 focus:bg-white px-1 py-0.5 font-medium text-slate-800"
+                                        className="flex-1 min-w-0 bg-transparent border-b border-transparent focus:border-slate-300 focus:bg-white px-1 py-0.5 font-medium text-slate-800"
                                       />
+                                      {tieneRefs && (
+                                        <button
+                                          type="button"
+                                          onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
+                                          title="Ver o editar referencias en calculadora"
+                                          className="text-[11px] font-semibold text-blue-600 hover:underline whitespace-nowrap shrink-0"
+                                        >
+                                          ({sr.referenciasCalc.length} ref.)
+                                        </button>
+                                      )}
                                       {sr.scope === 'PRIVATE' && (
                                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold shrink-0">
-                                          Privado
+                                          Nuevo
                                         </span>
                                       )}
                                     </div>
-                                    {tieneRefs && (
-                                      <button
-                                        type="button"
-                                        onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
-                                        className="text-[10px] text-blue-600 hover:underline pl-1 text-left"
-                                      >
-                                        {sr.referenciasCalc.length} ref. guardadas:{' '}
-                                        {sr.referenciasCalc.map((r) => r.referencia).join(', ')} (editar)
-                                      </button>
-                                    )}
                                   </td>
                                   <td className="px-2 py-1.5 text-center text-slate-500 font-medium">{sr.unidad}</td>
                                   <td className="px-2 py-1.5">
@@ -5619,7 +5794,7 @@ export default function App() {
                   </div>
 
                   {/* CUERPO SCROLLABLE */}
-                  <div className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+                  <div className="p-5 pb-48 space-y-4 overflow-y-auto flex-1 text-xs">
                     {/* DATOS PRINCIPALES: RUBRO, SUB-RUBRO, UNIDAD, CANTIDAD */}
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                       <div className="sm:col-span-5">
@@ -5720,10 +5895,20 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => agregarFilaMOEnEditor('OFICIAL')}
-                          className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1 shadow-2xs"
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1 shadow-2xs"
+                          title="Agregar jornal de Oficial o Peón"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>MO</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => agregarFilaMOEnEditor('INSTALADOR')}
+                          className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold inline-flex items-center gap-1 shadow-2xs"
+                          title="Agregar jornal Instalador (vidriero, marmolero, carpintero)"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Instalador</span>
                         </button>
                       </div>
                     </div>
@@ -5762,14 +5947,16 @@ export default function App() {
                                     .filter((m) => {
                                       const q = normalizarTexto(comp.filtroTexto);
                                       if (!q) return true;
-                                      return normalizarTexto(`${m.codigo} ${m.nombre} ${m.familia}`).includes(q);
+                                      const textoBuscable = normalizarTexto(`${m.codigo} ${m.nombre} ${m.familia}`);
+                                      const tokens = q.split(/\s+/).filter(Boolean);
+                                      return tokens.every((tok) => textoBuscable.includes(tok));
                                     })
-                                    .slice(0, 12)
+                                    .slice(0, 25)
                                 : [];
 
                             return (
                               <div key={comp.id} className="grid grid-cols-12 gap-2 items-center px-3 py-2 relative">
-                                {/* COLUMNA 1: SELECTOR INTELIGENTE DE MATERIAL O JORNAL OFICIAL/PEÓN */}
+                                {/* COLUMNA 1: SELECTOR INTELIGENTE DE MATERIAL O JORNAL OFICIAL/PEÓN/INSTALADOR */}
                                 <div className="col-span-4 relative">
                                   {comp.tipo === 'MO' ? (
                                     <select
@@ -5804,6 +5991,11 @@ export default function App() {
                                         autoFocus={editorLineaFocoId === comp.id}
                                         value={comp.filtroTexto}
                                         onFocus={() => setEditorLineaFocoId(comp.id)}
+                                        onBlur={() => {
+                                          setTimeout(() => {
+                                            setEditorLineaFocoId((actual) => (actual === comp.id ? null : actual));
+                                          }, 160);
+                                        }}
                                         onChange={(e) => {
                                           const val = e.target.value;
                                           setEditorLineaFocoId(comp.id);
@@ -5816,12 +6008,12 @@ export default function App() {
                                             )
                                           }));
                                         }}
-                                        placeholder="Filtrar material (ej: vidrio, bisagra, cemento)..."
+                                        placeholder="Filtrar material (ej: vidrio 8, perfil, cemento)..."
                                         className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-medium"
                                       />
 
                                       {editorLineaFocoId === comp.id && (
-                                        <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y">
+                                        <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y">
                                           {coincidenciasMat.length === 0 ? (
                                             <div className="p-2.5 flex items-center justify-between gap-2 bg-amber-50">
                                               <span className="text-[11px] text-amber-950 font-medium">
@@ -5829,7 +6021,8 @@ export default function App() {
                                               </span>
                                               <button
                                                 type="button"
-                                                onClick={() => {
+                                                onMouseDown={(e) => {
+                                                  e.preventDefault();
                                                   setEditorNuevoInsumoForm((f) => ({
                                                     ...f,
                                                     nombre: comp.filtroTexto
@@ -5851,7 +6044,8 @@ export default function App() {
                                                 <button
                                                   key={cand.id}
                                                   type="button"
-                                                  onClick={() => {
+                                                  onMouseDown={(e) => {
+                                                    e.preventDefault();
                                                     setEditorSubForm((p) => ({
                                                       ...p,
                                                       componentes: p.componentes.map((x) =>
