@@ -121,19 +121,19 @@ function cargarSheetJs() {
 // RUBROS PRINCIPALES Y CATÁLOGO BASE AMPLIADO
 // ============================================================================
 const RUBROS_PRINCIPALES_BASE = [
-  { codigo: '01', nombre: '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES' },
-  { codigo: '02', nombre: '02. Cimentaciones y Estructura HºAº' },
-  { codigo: '03', nombre: '03. Mampostería y Cerramientos' },
-  { codigo: '04', nombre: '04. Impermeabilizaciones y Aislaciones' },
+  { codigo: '01', nombre: '01. Implantación y trabajos preliminares' },
+  { codigo: '02', nombre: '02. Cimentaciones y estructura HºAº' },
+  { codigo: '03', nombre: '03. Mampostería y cerramientos' },
+  { codigo: '04', nombre: '04. Impermeabilizaciones y aislaciones' },
   { codigo: '05', nombre: '05. Revoques' },
-  { codigo: '06', nombre: '06. Contrapisos y Carpetas' },
-  { codigo: '07', nombre: '07. Pisos y Revestimientos' },
+  { codigo: '06', nombre: '06. Contrapisos y carpetas' },
+  { codigo: '07', nombre: '07. Pisos y revestimientos' },
   { codigo: '08', nombre: '08. Cielorrasos' },
-  { codigo: '09', nombre: '09. Carpinterías y Aberturas' },
-  { codigo: '10', nombre: '10. Instalación Sanitaria' },
-  { codigo: '11', nombre: '11. Instalación Eléctrica' },
+  { codigo: '09', nombre: '09. Carpinterías y aberturas' },
+  { codigo: '10', nombre: '10. Instalación sanitaria' },
+  { codigo: '11', nombre: '11. Instalación eléctrica' },
   { codigo: '12', nombre: '12. Pintura' },
-  { codigo: '13', nombre: '13. Equipamiento y Exteriores' }
+  { codigo: '13', nombre: '13. Equipamiento y exteriores' }
 ];
 
 const INITIAL_COMPANY_PROFILE = {
@@ -142,96 +142,97 @@ const INITIAL_COMPANY_PROFILE = {
   empresaDireccion: '',
   empresaRut: '',
   empresaCorreo: '',
-  empresaTelefono: '',
-  empresaLogo: ''
-};
+function formatearTextoOracion(texto) {
+  const limpio = String(texto || '').replace(/\s+/g, ' ').trim();
+  if (!limpio) return '';
 
-const INITIAL_CONFIG = {
-  codigo: 581,
-  proyecto: 'VIVIENDA UNIFAMILIAR — ESTUDIO',
-  comitente: 'Cliente Particular',
-  domicilio: '',
-  telefono: '',
-  correo: '',
-  empresaNombre: '',
-  empresaRepresentante: '',
-  empresaDireccion: '',
-  empresaRut: '',
-  empresaCorreo: '',
-  empresaTelefono: '',
-  fechaPresupuesto: HOY_ISO,
-  fechaInicioObra: HOY_ISO,
-  jornalesAlbaDia: 3,
-  jornalesAlbaSemana: 15,
-  tipoObra: 'CONTRATO', // 'CONTRATO' | 'ADMINISTRACION'
-  rendimientoMoPct: 90,
-  desperdicioMatPct: 5,
-  llssPct: 71.8,
-  ivaPct: 22,
-  beneficioPct: 20,
-  gastosGeneralesPct: 0,
-  superficie: 120,
-  moneda: 'USD', // 'USD' | 'URU' | 'UI' | 'ARS'
-  tcUyu: 42.5,
-  valorUiBrou: 6.18,
-  tcArs: 1180,
-  vigenciaDias: 60
-};
+  // Separa prefijo numérico de rubro (ej: "01. ", "2. ", "12 - ")
+  const matchPrefijo = limpio.match(/^(\d{1,2}\s*[.-]\s*)(.*)$/);
+  const prefijo = matchPrefijo ? matchPrefijo[1] : '';
+  const cuerpo = matchPrefijo ? matchPrefijo[2] : limpio;
+  if (!cuerpo) return prefijo.trim();
 
-const INITIAL_INSUMOS = [
-  // Mano de Obra
-  { id: 'ins-6', codigo: 'MO-01', familia: 'Mano de Obra', nombre: 'Oficial Albañil / Encofrador', unidad: 'hs', precio: 14.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Peón / Ayudante Práctico de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-mo-instalador', codigo: 'MO-INST', familia: 'Mano de Obra', nombre: 'Jornal Instalador (Vidriero / Marmolero / Carpintero)', unidad: 'jornal', precio: 145.0, esInstaladorMatriz: true, ordenMatriz: 2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-mo-capataz', codigo: 'MO-CAP', familia: 'Mano de Obra', nombre: 'Jornal Capataz de Obra', unidad: 'jornal', precio: 155.0, esCapatazMatriz: true, ordenMatriz: 3, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-15', codigo: 'MO-03', familia: 'Mano de Obra', nombre: 'Oficial Sanitario', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-16', codigo: 'MO-04', familia: 'Mano de Obra', nombre: 'Oficial Electricista', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-17', codigo: 'MO-05', familia: 'Mano de Obra', nombre: 'Oficial Pintor / Yesero', unidad: 'hs', precio: 14.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  // Aglomerantes y Hormigones
-  { id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 25 kg', unidad: 'bolsa', precio: 6.4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-2', codigo: 'MAT-02', familia: 'Hormigones', nombre: 'Hormigón Elaborado H21 puesto en obra', unidad: 'm³', precio: 142.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-18', codigo: 'MAT-03', familia: 'Hormigones', nombre: 'Hormigón Elaborado H25 estructural', unidad: 'm³', precio: 152.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-12', codigo: 'MAT-04', familia: 'Aglomerantes', nombre: 'Cal Hidratada x 25 kg', unidad: 'bolsa', precio: 6.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-19', codigo: 'MAT-05', familia: 'Aglomerantes', nombre: 'Cemento de Albañilería x 25 kg', unidad: 'bolsa', precio: 5.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  // Áridos
-  { id: 'ins-10', codigo: 'MAT-06', familia: 'Áridos', nombre: 'Arena Sucia / Gruesa', unidad: 'm³', precio: 32.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-20', codigo: 'MAT-07', familia: 'Áridos', nombre: 'Arena Fina para terminación', unidad: 'm³', precio: 36.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-21', codigo: 'MAT-08', familia: 'Áridos', nombre: 'Pedregullo Lavado / Gravilla', unidad: 'm³', precio: 42.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-22', codigo: 'MAT-09', familia: 'Áridos', nombre: 'Balasto Compactable / Tosca', unidad: 'm³', precio: 24.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  // Aceros y Encofrados
-  { id: 'ins-23', codigo: 'MAT-10', familia: 'Aceros', nombre: 'Hierro Tratado ADN 500 Ø 6 mm (12m)', unidad: 'barra', precio: 5.6, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-24', codigo: 'MAT-11', familia: 'Aceros', nombre: 'Hierro Tratado ADN 500 Ø 8 mm (12m)', unidad: 'barra', precio: 9.4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-25', codigo: 'MAT-12', familia: 'Aceros', nombre: 'Hierro Tratado ADN 500 Ø 10 mm (12m)', unidad: 'barra', precio: 14.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-3', codigo: 'MAT-13', familia: 'Aceros', nombre: 'Hierro Tratado ADN 500 Ø 12 mm (12m)', unidad: 'barra', precio: 19.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-26', codigo: 'MAT-14', familia: 'Aceros', nombre: 'Malla Electrosoldada 15x15 Ø 4.2mm (2.4x6m)', unidad: 'paño', precio: 46.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-27', codigo: 'MAT-15', familia: 'Maderas', nombre: 'Tabla Pino Encofrado 1" x 6" x 3.30m', unidad: 'u', precio: 6.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-28', codigo: 'MAT-16', familia: 'Aceros', nombre: 'Alambre Recocido N°18 y Clavos', unidad: 'kg', precio: 3.4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  // Mampostería
-  { id: 'ins-4', codigo: 'MAT-17', familia: 'Mampostería', nombre: 'Ticholo / Ladrillo Cerámico Hueco 12x25x25', unidad: 'u', precio: 0.68, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-29', codigo: 'MAT-18', familia: 'Mampostería', nombre: 'Ticholo / Ladrillo Cerámico Hueco 18x25x25', unidad: 'u', precio: 0.92, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-8', codigo: 'MAT-19', familia: 'Mampostería', nombre: 'Ladrillo de Campo Común Macizo', unidad: 'u', precio: 0.44, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-9', codigo: 'MAT-20', familia: 'Mampostería', nombre: 'Bloque Hormigón Vibrado 19x19x39', unidad: 'u', precio: 1.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-30', codigo: 'MAT-21', familia: 'Mampostería', nombre: 'Bloque Hormigón Celular HCCA 15x20x60', unidad: 'u', precio: 4.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  // Aislaciones
-  { id: 'ins-11', codigo: 'MAT-22', familia: 'Aislaciones', nombre: 'Hidrófugo Químico Inorgánico', unidad: 'lt', precio: 2.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-31', codigo: 'MAT-23', familia: 'Aislaciones', nombre: 'Membrana Asfáltica c/ Aluminio 4mm (rollo 10m²)', unidad: 'rollo', precio: 48.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-32', codigo: 'MAT-24', familia: 'Aislaciones', nombre: 'Film Polietileno Negro 200 micrones', unidad: 'm²', precio: 1.15, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-33', codigo: 'MAT-25', familia: 'Aislaciones', nombre: 'Poliestireno Expandido EPS Alta Densidad 3cm', unidad: 'm²', precio: 4.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  // Pisos, Revestimientos y Construcción en Seco
-  { id: 'ins-5', codigo: 'MAT-26', familia: 'Terminaciones', nombre: 'Porcelanato Rectificado 60x60 1ra Calidad', unidad: 'm²', precio: 24.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-34', codigo: 'MAT-27', familia: 'Terminaciones', nombre: 'Cerámica Esmaltada 45x45 Tránsito Medio', unidad: 'm²', precio: 14.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-35', codigo: 'MAT-28', familia: 'Pegamentos', nombre: 'Adhesivo Cementicio Flexible Porcelanato x 25kg', unidad: 'bolsa', precio: 13.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-36', codigo: 'MAT-29', familia: 'Yesería', nombre: 'Placa de Yeso Estándar 12.5mm (1.20x2.40m)', unidad: 'placa', precio: 11.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-37', codigo: 'MAT-30', familia: 'Yesería', nombre: 'Perfilería Acero Galvanizado Montante/Solera 2.60m', unidad: 'perfil', precio: 4.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  // Aberturas, Sanitaria, Eléctrica y Pintura
-  { id: 'ins-38', codigo: 'MAT-31', familia: 'Aberturas', nombre: 'Ventana Aluminio Serie 25 Anodizado c/ DVH', unidad: 'm²', precio: 195.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-39', codigo: 'MAT-32', familia: 'Aberturas', nombre: 'Puerta Interior Madera Marco y Hoja Completa', unidad: 'u', precio: 145.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-14', codigo: 'MAT-33', familia: 'Sanitaria', nombre: 'Cañería Termofusión PPR PN20 Ø 25mm', unidad: 'ml', precio: 3.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-40', codigo: 'MAT-34', familia: 'Sanitaria', nombre: 'Caño PVC Sanitario Aprobado Ø 110mm', unidad: 'ml', precio: 8.6, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-41', codigo: 'MAT-35', familia: 'Eléctrica', nombre: 'Kit Caño Corrugado + Conductores Cu 2.5mm² + Caja', unidad: 'puesto', precio: 22.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-13', codigo: 'MAT-36', familia: 'Pintura', nombre: 'Pintura Látex Acrílico Interior Lavable x 20L', unidad: 'balde', precio: 68.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-42', codigo: 'MAT-37', familia: 'Pintura', nombre: 'Pintura Impermeabilizante Exterior Frente x 20L', unidad: 'balde', precio: 86.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-43', codigo: 'MAT-38', familia: 'Pintura', nombre: 'Enduido Plástico Interior x 20kg + Fijador', unidad: 'balde', precio: 42.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
+  let res = cuerpo.toLowerCase();
+  res = res.replace(/([a-záéíóúüñ])/i, (m) => m.toUpperCase());
+
+  // Preserva siglas técnicas habituales de obra
+  const siglas = [
+    [/\bh°a°/gi, 'H°A°'],
+    [/\bhºaº/gi, 'HºAº'],
+    [/\bh\.a\./gi, 'H.A.'],
+    [/\bp\.b\./gi, 'P.B.'],
+    [/\bp\.a\./gi, 'P.A.'],
+    [/\ba\/a\b/gi, 'A/A'],
+    [/\bpvc\b/gi, 'PVC'],
+    [/\bdvh\b/gi, 'DVH'],
+    [/\bhcca\b/gi, 'HCCA'],
+    [/\beps\b/gi, 'EPS'],
+    [/\bpir\b/gi, 'PIR'],
+    [/\bllss\b/gi, 'LLSS'],
+    [/\biva\b/gi, 'IVA'],
+    [/\bpcg\b/gi, 'PCG'],
+    [/\bheb(\d+)/gi, 'HEB$1'],
+    [/\bts\s*(\d+)/gi, 'TS $1'],
+    [/\bwps\b/gi, 'WPS'],
+    [/\bdsi\b/gi, 'DSI'],
+    [/\bbtu\b/gi, 'BTU']
+  ];
+  siglas.forEach(([regex, rep]) => {
+    res = res.replace(regex, rep);
+  });
+
+  return `${prefijo}${res}`;
+}
+
+function normalizarRubroPadre(nombre) {
+  const limpio = String(nombre || '').trim();
+  if (!limpio) return '';
+  const norm = normalizarTexto(limpio);
+  // Unifica todas las variantes del Rubro 01 (1. / 01., Implantación, Administración, Preliminares, Suelos)
+  if (
+    /^0?1\s*[.-]/.test(norm) &&
+    (norm.includes('implant') ||
+      norm.includes('prelimin') ||
+      norm.includes('admin') ||
+      norm.includes('movimiento de suelos'))
+  ) {
+    return '01. Implantación y trabajos preliminares';
+  }
+  const conCero = limpio.replace(/^(\d)\s*[.-]\s*/, '0$1. ');
+  return formatearTextoOracion(conCero);
+}
+
+function inferirRubroPadre(receta) {
+  if (receta?.rubroPadre && String(receta.rubroPadre).trim()) {
+    return normalizarRubroPadre(receta.rubroPadre);
+  }
+  const txt = normalizarTexto(`${receta?.codigo || ''} ${receta?.rubro || ''}`);
+  if (txt.includes('capataz') || txt.includes('admin') || txt.includes('prelimin') || txt.includes('excav') || txt.includes('suelo') || txt.includes('implant') || txt.includes('limpieza') || txt.includes('balasto'))
+    return '01. Implantación y trabajos preliminares';
+  if (txt.includes('platea') || txt.includes('patin') || txt.includes('viga') || txt.includes('pilar') || txt.includes('losa') || txt.includes('hormigon') || txt.includes('est-'))
+    return '02. Cimentaciones y estructura HºAº';
+  if (txt.includes('muro') || txt.includes('tabique') || txt.includes('ladrillo') || txt.includes('ticholo') || txt.includes('bloque') || txt.includes('mamp'))
+    return '03. Mampostería y cerramientos';
+  if (txt.includes('impermeab') || txt.includes('aisla') || txt.includes('membrana') || txt.includes('hidrof'))
+    return '04. Impermeabilizaciones y aislaciones';
+  if (txt.includes('revoq') || txt.includes('azotado') || txt.includes('rev-'))
+    return '05. Revoques';
+  if (txt.includes('contrapiso') || txt.includes('carpeta'))
+    return '06. Contrapisos y carpetas';
+  if (txt.includes('piso') || txt.includes('porcelanato') || txt.includes('ceram') || txt.includes('revest') || txt.includes('zocalo'))
+    return '07. Pisos y revestimientos';
+  if (txt.includes('cielorraso') || txt.includes('yeso'))
+    return '08. Cielorrasos';
+  if (txt.includes('abertura') || txt.includes('puerta') || txt.includes('ventana') || txt.includes('carpint'))
+    return '09. Carpinterías y aberturas';
+  if (txt.includes('sanit') || txt.includes('agua') || txt.includes('desague') || txt.includes('termofus'))
+    return '10. Instalación sanitaria';
+  if (txt.includes('electr') || txt.includes('tablero') || txt.includes('cable') || txt.includes('puesto'))
+    return '11. Instalación eléctrica';
+  if (txt.includes('pint') || txt.includes('enduido'))
+    return '12. Pintura';
+  return '13. Equipamiento y exteriores';
+}
 ];
 
 const INITIAL_RECETAS = [
@@ -913,13 +914,19 @@ function reconciliarSubrubrosDeObraConCatalogo(listaSubrubros = [], recetasMaest
 
   const remapeados = listaSubrubros.map((sr) => {
     const oficial = buscarRecetaOficial(sr);
-    if (!oficial) return sr;
+    if (!oficial) {
+      return {
+        ...sr,
+        nombre: formatearTextoOracion(sr.nombre),
+        rubroPadre: normalizarRubroPadre(sr.rubroPadre)
+      };
+    }
     return {
       ...sr,
       recetaId: oficial.id,
       codigo: oficial.codigo || sr.codigo,
-      nombre: oficial.rubro || sr.nombre,
-      rubroPadre: inferirRubroPadre(oficial) || sr.rubroPadre,
+      nombre: formatearTextoOracion(oficial.rubro || sr.nombre),
+      rubroPadre: normalizarRubroPadre(inferirRubroPadre(oficial) || sr.rubroPadre),
       unidad: oficial.unidad || sr.unidad
     };
   });
@@ -2239,6 +2246,7 @@ export default function App() {
     [...globales, ...locales].forEach((rec) => {
       mapa.set(rec.id, {
         ...rec,
+        rubro: formatearTextoOracion(rec.rubro),
         rubroPadre: inferirRubroPadre(rec)
       });
     });
@@ -2247,8 +2255,8 @@ export default function App() {
       mapa.set('rec-capataz', {
         id: 'rec-capataz',
         codigo: 'ADM-01',
-        rubroPadre: '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES',
-        rubro: 'Capataz de Obra (1 jornal por día de trabajo)',
+        rubroPadre: '01. Implantación y trabajos preliminares',
+        rubro: 'Capataz de obra (1 jornal por día de trabajo)',
         unidad: 'jornal',
         rendimientoHs: 8,
         scope: 'GLOBAL',
@@ -2775,7 +2783,7 @@ export default function App() {
   useEffect(() => {
     if (hidratandoObraRef.current) return;
     if (!capatazCargadoEnObra || diasTrabajoParaCapataz <= 0) return;
-    const rubroObjetivoCapataz = '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES';
+    const rubroObjetivoCapataz = '01. Implantación y trabajos preliminares';
     if (
       capatazCargadoEnObra.cantidad !== diasTrabajoParaCapataz ||
       capatazCargadoEnObra.rubroPadre !== rubroObjetivoCapataz
@@ -2792,7 +2800,7 @@ export default function App() {
 
   const cargarOActualizarCapatazEnRubro01 = () => {
     const dias = Math.max(1, diasTrabajoParaCapataz || 1);
-    const rubroObjetivoCapataz = '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES';
+    const rubroObjetivoCapataz = '01. Implantación y trabajos preliminares';
     const recCap = recMapGlobal.get('rec-capataz');
     const unitUsd = recCap ? calcularDesgloseUnitarioReceta(recCap).unitarioConBeneficio : 186;
 
@@ -2804,13 +2812,13 @@ export default function App() {
             : x
         )
       );
-      mostrarToast(`Capataz actualizado en 01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES: ${dias} días (jornales ÷ gente/día, con LLSS)`);
+      mostrarToast(`Capataz actualizado en 01. Implantación y trabajos preliminares: ${dias} días (jornales ÷ gente/día, con LLSS)`);
     } else {
       setSubrubrosObra((prev) => [
         {
           id: 'sr-capataz-' + Date.now(),
           codigo: 'ADM-01',
-          nombre: 'Capataz de Obra (1 jornal por día de trabajo)',
+          nombre: 'Capataz de obra (1 jornal por día de trabajo)',
           rubroPadre: rubroObjetivoCapataz,
           unidad: 'jornal',
           cantidad: dias,
@@ -2822,7 +2830,7 @@ export default function App() {
         },
         ...prev
       ]);
-      mostrarToast(`Capataz agregado en 01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES: ${dias} días (jornales ÷ gente/día, con LLSS)`);
+      mostrarToast(`Capataz agregado en 01. Implantación y trabajos preliminares: ${dias} días (jornales ÷ gente/día, con LLSS)`);
     }
   };
 
@@ -4265,53 +4273,40 @@ export default function App() {
                 <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
                   <th className="py-2 pr-2 text-left w-10 font-semibold">N°</th>
                   <th className="py-2 px-2 text-left font-semibold">Rubro / Sub-rubro</th>
-                  <th className="py-2 px-2 text-center w-14 font-semibold">Unidad</th>
-                  <th className="py-2 px-2 text-right w-20 font-semibold">Cantidad</th>
-                  <th className="py-2 px-2 text-right w-24 font-semibold">Unitario</th>
-                  <th className="py-2 px-2 text-right w-28 font-semibold">Subtotal</th>
-                  <th className="py-2 pl-2 text-right w-24 font-semibold">LLSS</th>
+                  <th className="py-2 px-2 text-center w-20 font-semibold">Unidad</th>
+                  <th className="py-2 pl-2 text-right w-32 font-semibold">Unitario</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
                 {(() => {
-                  let nroItem = 0;
-                  return rubrosActivosConSubrubros.map((grupo) => (
-                    <React.Fragment key={grupo.rubroNombre}>
+                  const mapaPrintRec = new Map();
+                  recetasEfectivas.forEach((rec) => {
+                    const padre = rec.rubroPadre || inferirRubroPadre(rec);
+                    if (!mapaPrintRec.has(padre)) mapaPrintRec.set(padre, []);
+                    mapaPrintRec.get(padre).push(rec);
+                  });
+                  const gruposPrintRec = Array.from(mapaPrintRec.entries()).sort(([a], [b]) =>
+                    a.localeCompare(b, 'es', { numeric: true })
+                  );
+                  let nroPrint = 0;
+
+                  return gruposPrintRec.map(([rubroNombre, lista]) => (
+                    <React.Fragment key={rubroNombre}>
                       <tr className="bg-neutral-100 border-t border-b border-neutral-400">
-                        <td colSpan={5} className="py-2 px-2 font-bold uppercase text-neutral-950 tracking-tight">
-                          {grupo.rubroNombre}
-                        </td>
-                        <td className="py-2 px-2 text-right font-extrabold text-neutral-950">
-                          {fmtMoney(grupo.totalRubro)}
-                        </td>
-                        <td className="py-2 pl-2 text-right font-bold text-neutral-700">
-                          {fmtMoney(grupo.llssRubro)}
+                        <td colSpan={4} className="py-1.5 px-2 font-bold text-neutral-950">
+                          {rubroNombre}
                         </td>
                       </tr>
-
-                      {grupo.subrubros.map((sr) => {
-                        nroItem += 1;
-                        const m = calcularMetricasSubrubro(sr);
-                        const pUnitPrint = (m.pUnitUsd * factorMoneda).toLocaleString('es-UY', {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2
-                        });
+                      {lista.map((rec) => {
+                        nroPrint += 1;
+                        const desglose = calcularDesgloseUnitarioReceta(rec);
                         return (
-                          <tr key={sr.id}>
-                            <td className="py-1.5 pr-2 text-neutral-500">{nroItem}</td>
-                            <td className="py-1.5 px-2 pl-4 font-medium text-neutral-900">{sr.nombre}</td>
-                            <td className="py-1.5 px-2 text-center text-neutral-600">{sr.unidad}</td>
-                            <td className="py-1.5 px-2 text-right text-neutral-900">
-                              {m.cant.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
-                            </td>
-                            <td className="py-1.5 px-2 text-right text-neutral-900">
-                              {simboloMoneda(config.moneda)} {pUnitPrint}
-                            </td>
-                            <td className="py-1.5 px-2 text-right font-semibold text-neutral-950">
-                              {fmtMoney(m.subUsd)}
-                            </td>
-                            <td className="py-1.5 pl-2 text-right text-neutral-700">
-                              {fmtMoney(m.llssUsd)}
+                          <tr key={rec.id}>
+                            <td className="py-1.5 pr-2 text-neutral-500">{nroPrint}</td>
+                            <td className="py-1.5 px-2 pl-4 font-medium text-neutral-950">{rec.rubro}</td>
+                            <td className="py-1.5 px-2 text-center text-neutral-600">{rec.unidad}</td>
+                            <td className="py-1.5 pl-2 text-right font-semibold text-neutral-950">
+                              {fmtMoney(desglose.unitarioConBeneficio, 2)}
                             </td>
                           </tr>
                         );
@@ -4319,102 +4314,6 @@ export default function App() {
                     </React.Fragment>
                   ));
                 })()}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-neutral-900">
-                  <td colSpan={5} className="pt-3 pb-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
-                    Subtotales
-                  </td>
-                  <td className="pt-3 pb-1.5 px-2 text-right font-bold text-neutral-950">
-                    {fmtMoney(totalesObra.sumaSubtotales)}
-                  </td>
-                  <td className="pt-3 pb-1.5 pl-2 text-right font-semibold text-neutral-700">
-                    {fmtMoney(totalesObra.llssMonto)}
-                  </td>
-                </tr>
-                <tr>
-                  <td colSpan={5} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
-                    Leyes Sociales — LLSS ({config.llssPct || 0}% s/ Mano de Obra)
-                  </td>
-                  <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
-                    {fmtMoney(totalesObra.llssMonto)}
-                  </td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td colSpan={5} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
-                    IVA ({config.ivaPct || 0}% — {config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'})
-                  </td>
-                  <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
-                    {fmtMoney(totalesObra.ivaMonto)}
-                  </td>
-                  <td></td>
-                </tr>
-                <tr className="border-t-2 border-neutral-900">
-                  <td colSpan={5} className="py-3 px-2 text-right uppercase text-sm font-extrabold text-neutral-950">
-                    Total Presupuesto de Obra
-                  </td>
-                  <td className="py-3 px-2 text-right text-sm font-extrabold text-neutral-950">
-                    {fmtMoney(totalesObra.totalCostoObra)}
-                  </td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
-
-        {printMode === 'RECETAS' && (
-          <div className="hidden print:block w-full max-w-4xl mx-auto p-6 text-neutral-900 bg-white">
-            <div className="flex items-start justify-between gap-6 pb-4 border-b-2 border-neutral-900">
-              <div className="flex items-start gap-4">
-                {companyProfile.empresaLogo && (
-                  <img
-                    src={companyProfile.empresaLogo}
-                    alt="Logo Empresa"
-                    className="max-h-14 max-w-[140px] object-contain shrink-0"
-                  />
-                )}
-                <div>
-                  <div className="text-base font-bold uppercase text-neutral-950">{nombreEmpresaImpresion}</div>
-                  <div className="text-xs text-neutral-600">
-                    Obra: <strong>{config.proyecto || '—'}</strong>
-                  </div>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
-                  Listado de Sub-rubros y Unitarios
-                </div>
-                <div className="text-xs text-neutral-600">
-                  Moneda: <strong>{etiquetaMonedaCompleta(config.moneda)}</strong>
-                </div>
-              </div>
-            </div>
-
-            <table className="w-full text-xs mt-4 border-collapse">
-              <thead>
-                <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
-                  <th className="py-2 pr-2 text-left w-10 font-semibold">N°</th>
-                  <th className="py-2 px-2 text-left font-semibold">Sub-rubro</th>
-                  <th className="py-2 px-2 text-center w-20 font-semibold">Unidad</th>
-                  <th className="py-2 pl-2 text-right w-32 font-semibold">Unitario</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200">
-                {recetasEfectivas.map((rec, idx) => {
-                  const desglose = calcularDesgloseUnitarioReceta(rec);
-                  return (
-                    <tr key={rec.id}>
-                      <td className="py-1.5 pr-2 text-neutral-500">{idx + 1}</td>
-                      <td className="py-1.5 px-2 font-medium text-neutral-950">{rec.rubro}</td>
-                      <td className="py-1.5 px-2 text-center text-neutral-600">{rec.unidad}</td>
-                      <td className="py-1.5 pl-2 text-right font-semibold text-neutral-950">
-                        {fmtMoney(desglose.unitarioConBeneficio, 2)}
-                      </td>
-                    </tr>
-                  );
-                })}
               </tbody>
             </table>
           </div>
@@ -5136,94 +5035,131 @@ export default function App() {
 
                 <div className="grid grid-cols-12 gap-2 px-4 py-2 bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-600">
                   <div className="col-span-1">N°</div>
-                  <div className="col-span-6">Sub-rubro (doble clic renombra o unifica)</div>
+                  <div className="col-span-6">Rubro / Sub-rubro (doble clic renombra o unifica)</div>
                   <div className="col-span-1 text-center">Unidad</div>
                   <div className="col-span-2 text-right">Unitario ({simboloMoneda(config.moneda)})</div>
                   <div className="col-span-2 text-right">Acciones</div>
                 </div>
 
                 <div className="divide-y divide-slate-100 max-h-[calc(100vh-250px)] overflow-y-auto">
-                  {recetasEfectivas
-                    .filter((rec) => {
-                      const q = normalizarTexto(filtroRecetasCliente);
+                  {(() => {
+                    const q = normalizarTexto(filtroRecetasCliente);
+                    const filtradas = recetasEfectivas.filter((rec) => {
                       if (!q) return true;
-                      return normalizarTexto(`${rec.rubro} ${rec.codigo} ${rec.detalle || ''}`).includes(q);
-                    })
-                    .map((rec, idxRec) => {
-                      const desglose = calcularDesgloseUnitarioReceta(rec);
+                      return normalizarTexto(
+                        `${rec.rubroPadre || ''} ${rec.rubro} ${rec.codigo} ${rec.detalle || ''}`
+                      ).includes(q);
+                    });
 
+                    const mapaGrupos = new Map();
+                    filtradas.forEach((rec) => {
+                      const padre = rec.rubroPadre || inferirRubroPadre(rec);
+                      if (!mapaGrupos.has(padre)) mapaGrupos.set(padre, []);
+                      mapaGrupos.get(padre).push(rec);
+                    });
+
+                    const gruposOrdenados = Array.from(mapaGrupos.entries()).sort(([a], [b]) =>
+                      a.localeCompare(b, 'es', { numeric: true })
+                    );
+
+                    if (gruposOrdenados.length === 0) {
                       return (
-                        <div key={rec.id} className="px-4 py-2.5 hover:bg-slate-50/70 transition">
-                          <div className="grid grid-cols-12 gap-2 items-center text-xs">
-                            <div className="col-span-1 text-slate-400 font-semibold">{idxRec + 1}</div>
-                            <div className="col-span-6 font-semibold text-slate-800 min-w-0">
-                              {editingRecetaId === rec.id ? (
-                                <input
-                                  autoFocus
-                                  type="text"
-                                  value={editingRecetaNombre}
-                                  onChange={(e) => setEditingRecetaNombre(e.target.value)}
-                                  onBlur={() => guardarRenombradoRecetaGlobal(rec, editingRecetaNombre)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') guardarRenombradoRecetaGlobal(rec, editingRecetaNombre);
-                                    if (e.key === 'Escape') setEditingRecetaId(null);
-                                  }}
-                                  className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-0.5 font-bold text-slate-900"
-                                />
-                              ) : (
-                                <div
-                                  onDoubleClick={() => {
-                                    setEditingRecetaId(rec.id);
-                                    setEditingRecetaNombre(rec.rubro);
-                                  }}
-                                  title="Doble clic para corregir nombre o unificar si coincide con otro sub-rubro"
-                                  className="truncate cursor-pointer hover:text-blue-700 select-none"
-                                >
-                                  {rec.rubro}
-                                </div>
-                              )}
-                            </div>
-                            <div className="col-span-1 text-center text-slate-600 font-semibold">
-                              {rec.unidad}
-                            </div>
-                            <div className="col-span-2 text-right font-bold text-slate-900">
-                              {fmtMoney(desglose.unitarioConBeneficio, 2)}
-                            </div>
-                            <div className="col-span-2 flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => abrirEditorSubrubroExistente(rec)}
-                                className="px-2 py-1 rounded-md border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-[11px]"
-                              >
-                                Editar
-                              </button>
-
-                              {!isAdminSession && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    abrirCalculadoraParaCatalogo({
-                                      recetaId: rec.id,
-                                      codigo: rec.codigo,
-                                      nombre: rec.rubro,
-                                      rubroPadre: rec.rubroPadre,
-                                      unidad: rec.unidad,
-                                      unitarioConBeneficio: desglose.unitarioConBeneficio,
-                                      scope: rec.scope
-                                    });
-                                  }}
-                                  title="Calcular y cargar al presupuesto"
-                                  className="px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] inline-flex items-center gap-1"
-                                >
-                                  <Calculator className="w-3 h-3" />
-                                  <span>Cargar</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
+                        <div className="p-8 text-center text-xs text-slate-500">
+                          No se encontraron sub-rubros para "{filtroRecetasCliente}".
                         </div>
                       );
-                    })}
+                    }
+
+                    let nroGlobal = 0;
+
+                    return gruposOrdenados.map(([rubroNombre, listaRecetas]) => (
+                      <React.Fragment key={rubroNombre}>
+                        <div className="bg-slate-900 text-white px-4 py-1.5 flex items-center justify-between sticky top-0 z-10">
+                          <span className="font-bold text-xs tracking-tight">{rubroNombre}</span>
+                          <span className="text-[10px] font-normal text-blue-300">
+                            ({listaRecetas.length} {listaRecetas.length === 1 ? 'sub-rubro' : 'sub-rubros'})
+                          </span>
+                        </div>
+
+                        {listaRecetas.map((rec) => {
+                          nroGlobal += 1;
+                          const desglose = calcularDesgloseUnitarioReceta(rec);
+
+                          return (
+                            <div key={rec.id} className="px-4 py-2 hover:bg-slate-50/70 transition">
+                              <div className="grid grid-cols-12 gap-2 items-center text-xs">
+                                <div className="col-span-1 text-slate-400 font-semibold">{nroGlobal}</div>
+                                <div className="col-span-6 font-semibold text-slate-800 min-w-0 pl-2">
+                                  {editingRecetaId === rec.id ? (
+                                    <input
+                                      autoFocus
+                                      type="text"
+                                      value={editingRecetaNombre}
+                                      onChange={(e) => setEditingRecetaNombre(e.target.value)}
+                                      onBlur={() => guardarRenombradoRecetaGlobal(rec, editingRecetaNombre)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') guardarRenombradoRecetaGlobal(rec, editingRecetaNombre);
+                                        if (e.key === 'Escape') setEditingRecetaId(null);
+                                      }}
+                                      className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-0.5 font-bold text-slate-900"
+                                    />
+                                  ) : (
+                                    <div
+                                      onDoubleClick={() => {
+                                        setEditingRecetaId(rec.id);
+                                        setEditingRecetaNombre(rec.rubro);
+                                      }}
+                                      title="Doble clic para corregir nombre o unificar si coincide con otro sub-rubro"
+                                      className="truncate cursor-pointer hover:text-blue-700 select-none"
+                                    >
+                                      {rec.rubro}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="col-span-1 text-center text-slate-600 font-semibold">
+                                  {rec.unidad}
+                                </div>
+                                <div className="col-span-2 text-right font-bold text-slate-900">
+                                  {fmtMoney(desglose.unitarioConBeneficio, 2)}
+                                </div>
+                                <div className="col-span-2 flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => abrirEditorSubrubroExistente(rec)}
+                                    className="px-2 py-1 rounded-md border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-[11px]"
+                                  >
+                                    Editar
+                                  </button>
+
+                                  {!isAdminSession && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        abrirCalculadoraParaCatalogo({
+                                          recetaId: rec.id,
+                                          codigo: rec.codigo,
+                                          nombre: rec.rubro,
+                                          rubroPadre: rec.rubroPadre,
+                                          unidad: rec.unidad,
+                                          unitarioConBeneficio: desglose.unitarioConBeneficio,
+                                          scope: rec.scope
+                                        });
+                                      }}
+                                      title="Calcular y cargar al presupuesto"
+                                      className="px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] inline-flex items-center gap-1"
+                                    >
+                                      <Calculator className="w-3 h-3" />
+                                      <span>Cargar</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </React.Fragment>
+                    ));
+                  })()}
                 </div>
               </div>
             </section>
