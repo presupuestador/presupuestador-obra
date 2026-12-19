@@ -3089,41 +3089,6 @@ export default function App() {
     abrirEditorSubrubroExistente(recEncontrada, sr.id, parseNumeroSeguro(sr.cantidad) || 1);
   };
 
-  const abrirEditorSubrubroExistente = (rec) => {
-    if (!rec) return;
-    const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
-    const comps = (rec.insumos || []).map((linea, idx) => {
-      const ins = insMap.get(linea.insumoId);
-      const esMO = esInsumoManoDeObra(ins);
-      const cantUnit = parseNumeroSeguro(linea.cantidad);
-      return {
-        id: `comp-ed-${Date.now()}-${idx}`,
-        tipo: esMO ? 'MO' : 'MAT',
-        insumoId: linea.insumoId || '',
-        filtroTexto: ins?.nombre || '',
-        cantPorUnidad: cantUnit,
-        cantTotal: Number(cantUnit.toFixed(4))
-      };
-    });
-
-    setEditorSubModo('EDIT');
-    setEditorSubMoneda(config.moneda === 'URU' ? 'URU' : 'USD');
-    setEditorSubForm({
-      recetaId: rec.id,
-      codigo: rec.codigo || `SUB-${recetasEfectivas.length + 1}`,
-      nombre: rec.rubro || '',
-      rubroPadre: rec.rubroPadre || inferirRubroPadre(rec),
-      unidad: rec.unidad || 'm²',
-      cantidadRubro: 1,
-      modoCarga: 'UNIDAD',
-      componentes: comps
-    });
-    setEditorLineaFocoId(null);
-    setEditorNuevoInsumoOpen(false);
-    setEditorNuevoInsumoForm({ nombre: '', unidad: 'u', precio: 10, cantidad: 1 });
-    setEditorSubOpen(true);
-  };
-
   const agregarFilaMaterialEnEditor = () => {
     const cantRubro = Math.max(0.0001, parseNumeroSeguro(editorSubForm.cantidadRubro) || 1);
     const nuevaId = `comp-mat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
