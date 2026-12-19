@@ -142,97 +142,90 @@ const INITIAL_COMPANY_PROFILE = {
   empresaDireccion: '',
   empresaRut: '',
   empresaCorreo: '',
-function formatearTextoOracion(texto) {
-  const limpio = String(texto || '').replace(/\s+/g, ' ').trim();
-  if (!limpio) return '';
+  empresaTelefono: '',
+  empresaLogo: ''
+};
 
-  // Separa prefijo numérico de rubro (ej: "01. ", "2. ", "12 - ")
-  const matchPrefijo = limpio.match(/^(\d{1,2}\s*[.-]\s*)(.*)$/);
-  const prefijo = matchPrefijo ? matchPrefijo[1] : '';
-  const cuerpo = matchPrefijo ? matchPrefijo[2] : limpio;
-  if (!cuerpo) return prefijo.trim();
+const INITIAL_CONFIG = {
+  codigo: 581,
+  proyecto: 'VIVIENDA UNIFAMILIAR — ESTUDIO',
+  comitente: 'Cliente Particular',
+  domicilio: '',
+  telefono: '',
+  correo: '',
+  empresaNombre: '',
+  empresaRepresentante: '',
+  empresaDireccion: '',
+  empresaRut: '',
+  empresaCorreo: '',
+  empresaTelefono: '',
+  fechaPresupuesto: HOY_ISO,
+  fechaInicioObra: HOY_ISO,
+  tipoObra: 'CONTRATO',
+  rendimientoMoPct: 90,
+  desperdicioMatPct: 5,
+  llssPct: 71.8,
+  ubicacion: 'MONTEVIDEO / BUENOS AIRES',
+  superficie: 120,
+  moneda: 'USD',
+  tcUyu: 42.5,
+  valorUiBrou: 6.18,
+  ivaPct: 22,
+  gastosGeneralesPct: 0,
+  beneficioPct: 20,
+  vigenciaDias: 60,
+  jornalesAlbaDia: 3,
+  jornalesAlbaSemana: 15
+};
 
-  let res = cuerpo.toLowerCase();
-  res = res.replace(/([a-záéíóúüñ])/i, (m) => m.toUpperCase());
-
-  // Preserva siglas técnicas habituales de obra
-  const siglas = [
-    [/\bh°a°/gi, 'H°A°'],
-    [/\bhºaº/gi, 'HºAº'],
-    [/\bh\.a\./gi, 'H.A.'],
-    [/\bp\.b\./gi, 'P.B.'],
-    [/\bp\.a\./gi, 'P.A.'],
-    [/\ba\/a\b/gi, 'A/A'],
-    [/\bpvc\b/gi, 'PVC'],
-    [/\bdvh\b/gi, 'DVH'],
-    [/\bhcca\b/gi, 'HCCA'],
-    [/\beps\b/gi, 'EPS'],
-    [/\bpir\b/gi, 'PIR'],
-    [/\bllss\b/gi, 'LLSS'],
-    [/\biva\b/gi, 'IVA'],
-    [/\bpcg\b/gi, 'PCG'],
-    [/\bheb(\d+)/gi, 'HEB$1'],
-    [/\bts\s*(\d+)/gi, 'TS $1'],
-    [/\bwps\b/gi, 'WPS'],
-    [/\bdsi\b/gi, 'DSI'],
-    [/\bbtu\b/gi, 'BTU']
-  ];
-  siglas.forEach(([regex, rep]) => {
-    res = res.replace(regex, rep);
-  });
-
-  return `${prefijo}${res}`;
-}
-
-function normalizarRubroPadre(nombre) {
-  const limpio = String(nombre || '').trim();
-  if (!limpio) return '';
-  const norm = normalizarTexto(limpio);
-  // Unifica todas las variantes del Rubro 01 (1. / 01., Implantación, Administración, Preliminares, Suelos)
-  if (
-    /^0?1\s*[.-]/.test(norm) &&
-    (norm.includes('implant') ||
-      norm.includes('prelimin') ||
-      norm.includes('admin') ||
-      norm.includes('movimiento de suelos'))
-  ) {
-    return '01. Implantación y trabajos preliminares';
-  }
-  const conCero = limpio.replace(/^(\d)\s*[.-]\s*/, '0$1. ');
-  return formatearTextoOracion(conCero);
-}
-
-function inferirRubroPadre(receta) {
-  if (receta?.rubroPadre && String(receta.rubroPadre).trim()) {
-    return normalizarRubroPadre(receta.rubroPadre);
-  }
-  const txt = normalizarTexto(`${receta?.codigo || ''} ${receta?.rubro || ''}`);
-  if (txt.includes('capataz') || txt.includes('admin') || txt.includes('prelimin') || txt.includes('excav') || txt.includes('suelo') || txt.includes('implant') || txt.includes('limpieza') || txt.includes('balasto'))
-    return '01. Implantación y trabajos preliminares';
-  if (txt.includes('platea') || txt.includes('patin') || txt.includes('viga') || txt.includes('pilar') || txt.includes('losa') || txt.includes('hormigon') || txt.includes('est-'))
-    return '02. Cimentaciones y estructura HºAº';
-  if (txt.includes('muro') || txt.includes('tabique') || txt.includes('ladrillo') || txt.includes('ticholo') || txt.includes('bloque') || txt.includes('mamp'))
-    return '03. Mampostería y cerramientos';
-  if (txt.includes('impermeab') || txt.includes('aisla') || txt.includes('membrana') || txt.includes('hidrof'))
-    return '04. Impermeabilizaciones y aislaciones';
-  if (txt.includes('revoq') || txt.includes('azotado') || txt.includes('rev-'))
-    return '05. Revoques';
-  if (txt.includes('contrapiso') || txt.includes('carpeta'))
-    return '06. Contrapisos y carpetas';
-  if (txt.includes('piso') || txt.includes('porcelanato') || txt.includes('ceram') || txt.includes('revest') || txt.includes('zocalo'))
-    return '07. Pisos y revestimientos';
-  if (txt.includes('cielorraso') || txt.includes('yeso'))
-    return '08. Cielorrasos';
-  if (txt.includes('abertura') || txt.includes('puerta') || txt.includes('ventana') || txt.includes('carpint'))
-    return '09. Carpinterías y aberturas';
-  if (txt.includes('sanit') || txt.includes('agua') || txt.includes('desague') || txt.includes('termofus'))
-    return '10. Instalación sanitaria';
-  if (txt.includes('electr') || txt.includes('tablero') || txt.includes('cable') || txt.includes('puesto'))
-    return '11. Instalación eléctrica';
-  if (txt.includes('pint') || txt.includes('enduido'))
-    return '12. Pintura';
-  return '13. Equipamiento y exteriores';
-}
+const INITIAL_INSUMOS = [
+  { id: 'ins-mo-peon', codigo: 'MO-PEON', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Peón', unidad: 'hs', precio: 9.8, esPeonMatriz: true, ordenMatriz: 0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-mo-oficial', codigo: 'MO-OFIC', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Oficial', unidad: 'hs', precio: 14.0, esOficialMatriz: true, ordenMatriz: 1, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-mo-instalador', codigo: 'MO-INST', familia: 'Mano de Obra', nombre: 'Jornal Instalador (Vidriero / Marmolero / Carpintero)', unidad: 'jornal', precio: 145.0, esInstaladorMatriz: true, ordenMatriz: 2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-mo-capataz', codigo: 'MO-CAP', familia: 'Mano de Obra', nombre: 'Jornal Capataz de Obra', unidad: 'jornal', precio: 155.0, esCapatazMatriz: true, ordenMatriz: 3, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 25kg', unidad: 'bolsa', precio: 6.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-2', codigo: 'MAT-02', familia: 'Hormigones', nombre: 'Hormigón Elaborado H21', unidad: 'm³', precio: 138, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-3', codigo: 'MAT-03', familia: 'Aceros', nombre: 'Hierro ADN 420 Ø12mm', unidad: 'barra', precio: 19.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-4', codigo: 'MAT-04', familia: 'Mampostería', nombre: 'Ticholo cerámico hueco 12x17x25', unidad: 'u', precio: 0.65, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-5', codigo: 'MAT-05', familia: 'Terminaciones', nombre: 'Porcelanato 60x60 rectificado', unidad: 'm²', precio: 24.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-6', codigo: 'MO-01', familia: 'Mano de Obra', nombre: 'Oficial Albañil / Encofrador', unidad: 'hs', precio: 14.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-7', codigo: 'MO-02', familia: 'Mano de Obra', nombre: 'Peón / Ayudante de Obra', unidad: 'hs', precio: 9.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-8', codigo: 'MAT-06', familia: 'Mampostería', nombre: 'Ladrillo de campo macizo', unidad: 'u', precio: 0.45, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-9', codigo: 'MAT-07', familia: 'Mampostería', nombre: 'Bloque hormigón vibrado 19x19x39', unidad: 'u', precio: 1.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-10', codigo: 'MAT-08', familia: 'Áridos', nombre: 'Arena gruesa', unidad: 'm³', precio: 34.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-11', codigo: 'MAT-09', familia: 'Aislaciones', nombre: 'Hidrófugo / emulsión asfáltica', unidad: 'lt', precio: 4.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-12', codigo: 'MAT-10', familia: 'Revoques', nombre: 'Cal hidratada x 25kg', unidad: 'bolsa', precio: 6.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-13', codigo: 'MAT-11', familia: 'Pintura', nombre: 'Pintura látex acrílico interior x 20L', unidad: 'balde', precio: 68.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-14', codigo: 'MAT-12', familia: 'Sanitaria', nombre: 'Cañería termofusión Ø25mm', unidad: 'ml', precio: 3.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-15', codigo: 'MO-03', familia: 'Mano de Obra', nombre: 'Oficial Sanitario', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-16', codigo: 'MO-04', familia: 'Mano de Obra', nombre: 'Oficial Electricista', unidad: 'hs', precio: 16.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-17', codigo: 'MO-05', familia: 'Mano de Obra', nombre: 'Oficial Pintor / Yesero', unidad: 'hs', precio: 15.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-18', codigo: 'MAT-13', familia: 'Hormigones', nombre: 'Hormigón Elaborado H25', unidad: 'm³', precio: 148.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-19', codigo: 'MAT-14', familia: 'Revoques', nombre: 'Mortero premezclado revoque x 25kg', unidad: 'bolsa', precio: 7.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-20', codigo: 'MAT-15', familia: 'Áridos', nombre: 'Arena fina', unidad: 'm³', precio: 36.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-21', codigo: 'MAT-16', familia: 'Áridos', nombre: 'Pedregullo / cascote', unidad: 'm³', precio: 38.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-22', codigo: 'MAT-17', familia: 'Áridos', nombre: 'Balasto / tosca compactable', unidad: 'm³', precio: 26.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-23', codigo: 'MAT-18', familia: 'Aceros', nombre: 'Hierro ADN 420 Ø8mm', unidad: 'barra', precio: 8.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-24', codigo: 'MAT-19', familia: 'Aceros', nombre: 'Hierro ADN 420 Ø10mm', unidad: 'barra', precio: 13.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-25', codigo: 'MAT-20', familia: 'Aceros', nombre: 'Malla electrosoldada 15x15 Ø6mm', unidad: 'paño', precio: 54.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-26', codigo: 'MAT-21', familia: 'Aceros', nombre: 'Malla electrosoldada 15x15 Ø4.2mm', unidad: 'paño', precio: 32.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-27', codigo: 'MAT-22', familia: 'Materiales', nombre: 'Madera encofrado pino 1"', unidad: 'm²', precio: 14.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-28', codigo: 'MAT-23', familia: 'Aceros', nombre: 'Clavos y alambre recocido', unidad: 'kg', precio: 3.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-29', codigo: 'MAT-24', familia: 'Mampostería', nombre: 'Ticholo cerámico hueco 17x17x25', unidad: 'u', precio: 0.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-30', codigo: 'MAT-25', familia: 'Mampostería', nombre: 'Bloque hormigón celular HCCA 15cm', unidad: 'u', precio: 4.1, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-31', codigo: 'MAT-26', familia: 'Aislaciones', nombre: 'Membrana asfáltica 4mm rollo 10m²', unidad: 'rollo', precio: 62.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-32', codigo: 'MAT-27', familia: 'Aislaciones', nombre: 'Film polietileno 200 micrones', unidad: 'm²', precio: 1.4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-33', codigo: 'MAT-28', familia: 'Aislaciones', nombre: 'Plancha EPS alta densidad 3cm', unidad: 'm²', precio: 4.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-34', codigo: 'MAT-29', familia: 'Terminaciones', nombre: 'Cerámico esmaltado 45x45', unidad: 'm²', precio: 13.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-35', codigo: 'MAT-30', familia: 'Terminaciones', nombre: 'Adhesivo porcelanato / HCCA x 25kg', unidad: 'bolsa', precio: 12.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-36', codigo: 'MAT-31', familia: 'Yesería', nombre: 'Placa de yeso estándar 12.5mm (2.88m²)', unidad: 'placa', precio: 13.8, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-37', codigo: 'MAT-32', familia: 'Yesería', nombre: 'Perfilería acero galvanizado montante/solera', unidad: 'perfil', precio: 5.9, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-38', codigo: 'MAT-33', familia: 'Materiales', nombre: 'Abertura aluminio Serie 25 c/ DVH', unidad: 'm²', precio: 265.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-39', codigo: 'MAT-34', familia: 'Materiales', nombre: 'Puerta interior madera completa c/ marco', unidad: 'u', precio: 210.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-40', codigo: 'MAT-35', familia: 'Sanitaria', nombre: 'Caño PVC desagüe Ø110 / 63mm', unidad: 'ml', precio: 5.4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-41', codigo: 'MAT-36', familia: 'Eléctrica', nombre: 'Kit materiales puesto eléctrico completo', unidad: 'puesto', precio: 28.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-42', codigo: 'MAT-37', familia: 'Pintura', nombre: 'Pintura impermeabilizante exterior x 20L', unidad: 'balde', precio: 96.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-43', codigo: 'MAT-38', familia: 'Pintura', nombre: 'Enduido plástico interior x 20L', unidad: 'balde', precio: 42.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
 ];
 
 const INITIAL_RECETAS = [
@@ -598,6 +591,48 @@ function unificarSubrubrosDuplicados(lista = []) {
   return { lista: resultado, unificados };
 }
 
+function formatearTextoOracion(texto) {
+  const limpio = String(texto || '').replace(/\s+/g, ' ').trim();
+  if (!limpio) return '';
+
+  // Separa prefijo numérico de rubro (ej: "01. ", "2. ", "12 - ")
+  const matchPrefijo = limpio.match(/^(\d{1,2}\s*[.-]\s*)(.*)$/);
+  const prefijo = matchPrefijo ? matchPrefijo[1] : '';
+  const cuerpo = matchPrefijo ? matchPrefijo[2] : limpio;
+  if (!cuerpo) return prefijo.trim();
+
+  let res = cuerpo.toLowerCase();
+  res = res.replace(/([a-záéíóúüñ])/i, (m) => m.toUpperCase());
+
+  // Preserva siglas técnicas habituales de obra
+  const siglas = [
+    [/\bh°a°/gi, 'H°A°'],
+    [/\bhºaº/gi, 'HºAº'],
+    [/\bh\.a\./gi, 'H.A.'],
+    [/\bp\.b\./gi, 'P.B.'],
+    [/\bp\.a\./gi, 'P.A.'],
+    [/\ba\/a\b/gi, 'A/A'],
+    [/\bpvc\b/gi, 'PVC'],
+    [/\bdvh\b/gi, 'DVH'],
+    [/\bhcca\b/gi, 'HCCA'],
+    [/\beps\b/gi, 'EPS'],
+    [/\bpir\b/gi, 'PIR'],
+    [/\bllss\b/gi, 'LLSS'],
+    [/\biva\b/gi, 'IVA'],
+    [/\bpcg\b/gi, 'PCG'],
+    [/\bheb(\d+)/gi, 'HEB$1'],
+    [/\bts\s*(\d+)/gi, 'TS $1'],
+    [/\bwps\b/gi, 'WPS'],
+    [/\bdsi\b/gi, 'DSI'],
+    [/\bbtu\b/gi, 'BTU']
+  ];
+  siglas.forEach(([regex, rep]) => {
+    res = res.replace(regex, rep);
+  });
+
+  return `${prefijo}${res}`;
+}
+
 function normalizarRubroPadre(nombre) {
   const limpio = String(nombre || '').trim();
   if (!limpio) return '';
@@ -610,9 +645,10 @@ function normalizarRubroPadre(nombre) {
       norm.includes('admin') ||
       norm.includes('movimiento de suelos'))
   ) {
-    return '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES';
+    return '01. Implantación y trabajos preliminares';
   }
-  return limpio.replace(/^(\d)\s*[.-]\s*/, '0$1. ');
+  const conCero = limpio.replace(/^(\d)\s*[.-]\s*/, '0$1. ');
+  return formatearTextoOracion(conCero);
 }
 
 function inferirRubroPadre(receta) {
@@ -621,30 +657,30 @@ function inferirRubroPadre(receta) {
   }
   const txt = normalizarTexto(`${receta?.codigo || ''} ${receta?.rubro || ''}`);
   if (txt.includes('capataz') || txt.includes('admin') || txt.includes('prelimin') || txt.includes('excav') || txt.includes('suelo') || txt.includes('implant') || txt.includes('limpieza') || txt.includes('balasto'))
-    return '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES';
+    return '01. Implantación y trabajos preliminares';
   if (txt.includes('platea') || txt.includes('patin') || txt.includes('viga') || txt.includes('pilar') || txt.includes('losa') || txt.includes('hormigon') || txt.includes('est-'))
-    return '02. Cimentaciones y Estructura HºAº';
+    return '02. Cimentaciones y estructura HºAº';
   if (txt.includes('muro') || txt.includes('tabique') || txt.includes('ladrillo') || txt.includes('ticholo') || txt.includes('bloque') || txt.includes('mamp'))
-    return '03. Mampostería y Cerramientos';
+    return '03. Mampostería y cerramientos';
   if (txt.includes('impermeab') || txt.includes('aisla') || txt.includes('membrana') || txt.includes('hidrof'))
-    return '04. Impermeabilizaciones y Aislaciones';
+    return '04. Impermeabilizaciones y aislaciones';
   if (txt.includes('revoq') || txt.includes('azotado') || txt.includes('rev-'))
     return '05. Revoques';
   if (txt.includes('contrapiso') || txt.includes('carpeta'))
-    return '06. Contrapisos y Carpetas';
+    return '06. Contrapisos y carpetas';
   if (txt.includes('piso') || txt.includes('porcelanato') || txt.includes('ceram') || txt.includes('revest') || txt.includes('zocalo'))
-    return '07. Pisos y Revestimientos';
+    return '07. Pisos y revestimientos';
   if (txt.includes('cielorraso') || txt.includes('yeso'))
     return '08. Cielorrasos';
   if (txt.includes('abertura') || txt.includes('puerta') || txt.includes('ventana') || txt.includes('carpint'))
-    return '09. Carpinterías y Aberturas';
+    return '09. Carpinterías y aberturas';
   if (txt.includes('sanit') || txt.includes('agua') || txt.includes('desague') || txt.includes('termofus'))
-    return '10. Instalación Sanitaria';
+    return '10. Instalación sanitaria';
   if (txt.includes('electr') || txt.includes('tablero') || txt.includes('cable') || txt.includes('puesto'))
-    return '11. Instalación Eléctrica';
+    return '11. Instalación eléctrica';
   if (txt.includes('pint') || txt.includes('enduido'))
     return '12. Pintura';
-  return '13. Equipamiento y Exteriores';
+  return '13. Equipamiento y exteriores';
 }
 
 function inferirGremioPorRubro(rubroPadre = '', nombreSub = '') {
