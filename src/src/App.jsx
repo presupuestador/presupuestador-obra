@@ -5203,4 +5203,848 @@ function AuthPortalMinimalista({
   onLoginSuccess
 }) {
   const [pestanaAcceso, setPestanaAcceso] = useState('USUARIO');
-  const [modoRegistro, setModoRegistro] = useState
+  const [modoRegistro, setModoRegistro] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [claveAdmin, setClaveAdmin] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [procesando, setProcesando] = useState(false);
+
+  const claveMaestraActual = systemSettings?.claveMaestra || 'admin123';
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setProcesando(true);
+
+    try {
+      if (pestanaAcceso === 'ADMIN') {
+        if (claveAdmin.trim() !== claveMaestraActual) {
+          setErrorMsg('Clave de administrador incorrecta.');
+          setProcesando(false);
+          return;
+        }
+        const mailAdm = (email || 'admin@estudio.com').trim().toLowerCase();
+        const accId = 'acc_' + mailAdm.replace(/[^a-z0-9]/g, '_');
+        const cuentaAdmin = {
+          id: accId,
+          nombre: nombre.trim() || 'Dirección / Administrador',
+          email: mailAdm,
+          isAdmin: true
+        };
+        if (db) {
+          try {
+            await setDoc(
+              doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
+              { ...cuentaAdmin, lastLoginAt: new Date().toISOString() },
+              { merge: true }
+            );
+          } catch {}
+        }
+        onRegisterLocalUser?.(cuentaAdmin);
+        onLoginSuccess(cuentaAdmin, true);
+        return;
+      }
+
+      const mailLimpio = email.trim().toLowerCase();
+      if (!mailLimpio || !password.trim()) {
+        setErrorMsg('Completá email y contraseña.');
+        return;
+      }
+
+      const accId = 'acc_' + mailLimpio.replace(/[^a-z0-9]/g, '_');
+      const existente = registeredUsers.find((u) => u.id === accId || u.email === mailLimpio);
+
+      if (modoRegistro) {
+        const nuevaCuenta = {
+          id: accId,
+          nombre: nombre.trim() || mailLimpio.split('@')[0],
+          email: mailLimpio,
+          passwordHash: hashClaveSimple(password),
+          createdAt: HOY_ISO
+        };
+        if (db) {
+          try {
+            await setDoc(
+              doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
+              nuevaCuenta
+            );
+          } catch {}
+        }
+        onRegisterLocalUser?.(nuevaCuenta);
+        onLoginSuccess(nuevaCuenta, false);
+      } else {
+        if (!existente) {
+          setErrorMsg('Cuenta no encontrada. Activá "¿Primera vez? Crear cuenta nueva".');
+          return;
+        }
+        if (existente.passwordHash && existente.passwordHash !== hashClaveSimple(password)) {
+          setErrorMsg('Contraseña incorrecta.');
+          return;
+        }
+        onLoginSuccess(existente, false);
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo procesar el ingreso.');
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-3xl p-7 shadow-2xl space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="font-extrabold text-slate-900 text-base">Presupuestador de Obra</h1>
+              <p className="text-xs text-slate-500">Cómputo, Rendimientos, LLSS e Impuestos</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onAbrirManual}
+            className="text-xs text-blue-600 hover:underline font-medium"
+          >
+            Ver guía
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => {
+              setPestanaAcceso('USUARIO');
+              setErrorMsg('');
+            }}
+            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
+              pestanaAcceso === 'USUARIO' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            <UserCheck className="w-4 h-4" />
+            <span>Empresa / Profesional</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPestanaAcceso('ADMIN');
+              setErrorMsg('');
+            }}
+            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
+              pestanaAcceso === 'ADMIN' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            <Lock className="w-4 h-4" />
+            <span>Administrador</span>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {(modoRegistro || pestanaAcceso === 'ADMIN') && (
+            <input
+              type="text"
+              placeholder="Nombre de Empresa o Estudio"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          )}
+          <input
+            type="email"
+            placeholder="correo@empresa.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+          />
+          {pestanaAcceso === 'USUARIO' ? (
+            <input
+              type="password"
+              placeholder="Contraseña"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          ) : (
+            <input
+              type="password"
+              placeholder="Clave maestra (ej: admin123)"
+              value={claveAdmin}
+              onChange={(e) => setClaveAdmin(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          )}
+
+          {errorMsg && (
+            <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+              {errorMsg}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={procesando}
+            className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm disabled:opacity-60"
+          >
+            {procesando
+              ? 'Ingresando...'
+              : pestanaAcceso === 'ADMIN'
+              ? 'Entrar como Admin'
+              : modoRegistro
+              ? 'Crear cuenta'
+              : 'Ingresar'}
+          </button>
+        </form>
+
+        {pestanaAcceso === 'USUARIO' && (
+          <button
+            type="button"
+            onClick={() => setModoRegistro((v) => !v)}
+            className="w-full text-center text-xs text-slate-600 hover:text-slate-900"
+          >
+            {modoRegistro ? 'Ya tengo cuenta — Iniciar sesión' : '¿Primera vez? Crear cuenta nueva'}
+          </button>
+        )}
+
+        <div className="text-[11px] text-slate-400 text-center">
+          Sincronización: {fbUser?.uid ? 'Nube activa' : 'Local'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PANEL ADMINISTRADOR (SIN RESTAURAR BASE NI VACIAR NUBE; CON VER EMPRESAS,
+// VER PRESUPUESTOS DE EMPRESAS Y DOBLE CLIC PARA RENOMBRAR MATERIALES)
+// ============================================================================
+function PanelAdministradorView({
+  systemSettings,
+  registeredUsers,
+  masterCatalog,
+  proposals = [],
+  onApproveProposal,
+  onRenameInsumoGlobal,
+  onKeepPrivateProposal,
+  onUpdateSystemSettings,
+  onSaveMasterCatalog
+}) {
+  const [clave, setClave] = useState(systemSettings.claveMaestra || 'admin123');
+  const [filtroRendimientos, setFiltroRendimientos] = useState('');
+  const [filtroMateriales, setFiltroMateriales] = useState('');
+  const [csvResumen, setCsvResumen] = useState('');
+
+  const [vistaAdminExtra, setVistaAdminExtra] = useState(null); // null | 'EMPRESAS' | 'PRESUPUESTOS'
+  const [presupuestosEmpresas, setPresupuestosEmpresas] = useState([]);
+  const [cargandoPresupuestos, setCargandoPresupuestos] = useState(false);
+
+  const [editMatId, setEditMatId] = useState(null);
+  const [editMatNombre, setEditMatNombre] = useState('');
+
+  const [insumosEdit, setInsumosEdit] = useState(masterCatalog?.insumos || INITIAL_INSUMOS);
+  const [recetasEdit, setRecetasEdit] = useState(masterCatalog?.recetas || INITIAL_RECETAS);
+
+  useEffect(() => {
+    setInsumosEdit(masterCatalog?.insumos || INITIAL_INSUMOS);
+    setRecetasEdit(masterCatalog?.recetas || INITIAL_RECETAS);
+  }, [masterCatalog]);
+
+  const cargarPresupuestosDeTodasLasEmpresas = async () => {
+    setVistaAdminExtra('PRESUPUESTOS');
+    setCargandoPresupuestos(true);
+    const acumulados = [];
+
+    try {
+      for (const acc of registeredUsers) {
+        if (!acc?.id) continue;
+        const safeId = String(acc.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const colName = `works_${safeId}`;
+
+        if (db) {
+          try {
+            const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', colName));
+            snap.docs.forEach((d) => {
+              acumulados.push({
+                id: d.id,
+                empresaCuenta: acc.companyProfile?.empresaNombre || acc.nombre || acc.email,
+                correoCuenta: acc.email,
+                ...d.data()
+              });
+            });
+          } catch {}
+        } else {
+          try {
+            const raw = localStorage.getItem(`presu_${colName}`);
+            const arr = raw ? JSON.parse(raw) : [];
+            arr.forEach((w) => {
+              acumulados.push({
+                ...w,
+                empresaCuenta: acc.companyProfile?.empresaNombre || acc.nombre || acc.email,
+                correoCuenta: acc.email
+              });
+            });
+          } catch {}
+        }
+      }
+    } finally {
+      acumulados.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      setPresupuestosEmpresas(acumulados);
+      setCargandoPresupuestos(false);
+    }
+  };
+
+  const parsearLineasCsv = (texto) => {
+    const lineas = String(texto || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lineas.length) return [];
+    const sep = lineas[0].includes(';') ? ';' : lineas[0].includes('\t') ? '\t' : ',';
+    return lineas.map((fila) => fila.split(sep).map((c) => c.replace(/^"|"$/g, '').trim()));
+  };
+
+  const importarArchivosListadosCsv = async (e) => {
+    const archivos = Array.from(e.target.files || []);
+    if (!archivos.length) return;
+
+    let insumosMerge = [...insumosEdit];
+    let recetasMerge = [...recetasEdit];
+    let matCount = 0;
+    let recCount = 0;
+
+    for (const file of archivos) {
+      const texto = await file.text();
+      const filas = parsearLineasCsv(texto);
+      if (!filas.length) continue;
+
+      const nombreLower = file.name.toLowerCase();
+      const esMateriales = nombreLower.includes('material') || nombreLower.includes('insum');
+
+      const header = filas[0].map((h) => normalizarTexto(h));
+      const tieneHeader = header.some((h) =>
+        [
+          'codigo',
+          'cod',
+          'nombre',
+          'insumo',
+          'rubro',
+          'subrubro',
+          'tarea',
+          'descripcion',
+          'unidad',
+          'precio',
+          'rendimiento'
+        ].some((k) => h.includes(k))
+      );
+
+      const idxCodigo = header.findIndex((h) => h === 'codigo' || h === 'cod' || h.includes('cod'));
+      const idxRubroPadre = header.findIndex(
+        (h) => (h.includes('rubro') && !h.includes('sub')) || h.includes('capitulo')
+      );
+      const idxSubrubro = header.findIndex(
+        (h) =>
+          h.includes('subrubro') ||
+          h.includes('sub_rubro') ||
+          h.includes('sub rubro') ||
+          h.includes('tarea') ||
+          h.includes('descrip') ||
+          h.includes('item')
+      );
+      const idxNombreMat = header.findIndex(
+        (h) => h.includes('nombre') || h.includes('material') || h.includes('insumo') || h.includes('descrip')
+      );
+      const idxUnidad = header.findIndex((h) => h.includes('unid') || h === 'u' || h === 'und');
+      const idxPrecio = header.findIndex(
+        (h) => h.includes('precio') || h.includes('costo') || h.includes('usd') || h.includes('valor')
+      );
+      const idxRend = header.findIndex((h) => h.includes('rend') || h.includes('hs') || h.includes('hora'));
+      const idxFamilia = header.findIndex((h) => h.includes('fam') || h.includes('categ') || h.includes('grupo'));
+
+      filas.forEach((cols, idx) => {
+        if (idx === 0 && tieneHeader) return;
+        const limpias = cols.map((c) => String(c || '').trim());
+        if (limpias.every((c) => !c)) return;
+
+        if (esMateriales) {
+          const nombre =
+            (idxNombreMat >= 0 ? limpias[idxNombreMat] : '') ||
+            limpias.find((c) => c.length > 3 && !esUnidadConocida(c) && parseNumeroSeguro(c) === 0) ||
+            '';
+          if (!nombre) return;
+
+          const unidadDetectada =
+            (idxUnidad >= 0 && esUnidadConocida(limpias[idxUnidad]) ? limpias[idxUnidad] : '') ||
+            limpias.find((c) => esUnidadConocida(c)) ||
+            'u';
+          const precio =
+            idxPrecio >= 0
+              ? parseNumeroSeguro(limpias[idxPrecio])
+              : parseNumeroSeguro([...limpias].reverse().find((c) => parseNumeroSeguro(c) > 0));
+          const codigo = (idxCodigo >= 0 ? limpias[idxCodigo] : '') || `MAT-${insumosMerge.length + 1}`;
+          const familia =
+            (idxFamilia >= 0 ? limpias[idxFamilia] : '') ||
+            (normalizarTexto(unidadDetectada) === 'hs' ? 'Mano de Obra' : 'Materiales');
+
+          insumosMerge.push({
+            id: `ins-csv-${Date.now()}-${matCount}`,
+            codigo,
+            familia,
+            nombre,
+            unidad: unidadDetectada,
+            precio,
+            vigenciaDias: 60,
+            actualizado: HOY_ISO,
+            scope: 'GLOBAL'
+          });
+          matCount += 1;
+        } else {
+          const estadosIgnorar = new Set([
+            'oficial',
+            'a para validar',
+            'para validar',
+            'pendiente',
+            'borrador'
+          ]);
+
+          let rubroPadre = idxRubroPadre >= 0 ? limpias[idxRubroPadre] : '';
+          if (!rubroPadre) {
+            rubroPadre = limpias.find((c) => /^\d{1,2}\s*[.-]/.test(c)) || '';
+          }
+
+          let unidad =
+            idxUnidad >= 0 && esUnidadConocida(limpias[idxUnidad]) ? limpias[idxUnidad] : '';
+          if (!unidad) {
+            unidad = limpias.find((c) => esUnidadConocida(c)) || 'm²';
+          }
+
+          let subrubroNombre = idxSubrubro >= 0 ? limpias[idxSubrubro] : '';
+          if (!subrubroNombre) {
+            const candidatosTexto = limpias.filter(
+              (c) =>
+                c.length > 3 &&
+                !estadosIgnorar.has(normalizarTexto(c)) &&
+                !esUnidadConocida(c) &&
+                c !== rubroPadre &&
+                !/^-?\d+([.,]\d+)?$/.test(c)
+            );
+            subrubroNombre = candidatosTexto[candidatosTexto.length - 1] || '';
+          }
+
+          if (!subrubroNombre) return;
+
+          const rendimientoHs =
+            idxRend >= 0
+              ? parseNumeroSeguro(limpias[idxRend])
+              : parseNumeroSeguro(
+                  limpias.find((c) => /^-?\d+([.,]\d+)?$/.test(c) && parseNumeroSeguro(c) > 0)
+                );
+
+          const precioBaseMat = idxPrecio >= 0 ? parseNumeroSeguro(limpias[idxPrecio]) : 0;
+
+          let codigo = idxCodigo >= 0 ? limpias[idxCodigo] : '';
+          if (!codigo || estadosIgnorar.has(normalizarTexto(codigo))) {
+            codigo = `SUB-${recetasMerge.length + 1}`;
+          }
+
+          recetasMerge.push({
+            id: `rec-csv-${Date.now()}-${recCount}`,
+            codigo,
+            rubroPadre: rubroPadre || inferirRubroPadre({ codigo, rubro: subrubroNombre }),
+            rubro: subrubroNombre,
+            unidad,
+            rendimientoHs,
+            precioBaseMat,
+            scope: 'GLOBAL',
+            insumos: []
+          });
+          recCount += 1;
+        }
+      });
+    }
+
+    setInsumosEdit(insumosMerge);
+    setRecetasEdit(recetasMerge);
+    await onSaveMasterCatalog({ insumos: insumosMerge, recetas: recetasMerge });
+    setCsvResumen(`Importados ${recCount} sub-rubros y ${matCount} materiales correctamente.`);
+    e.target.value = '';
+  };
+
+  const recetasFiltradas = useMemo(() => {
+    const q = normalizarTexto(filtroRendimientos);
+    if (!q) return recetasEdit;
+    return recetasEdit.filter((r) =>
+      normalizarTexto(`${r.codigo || ''} ${r.rubro || ''} ${r.rubroPadre || ''}`).includes(q)
+    );
+  }, [recetasEdit, filtroRendimientos]);
+
+  const materialesFiltrados = useMemo(() => {
+    const q = normalizarTexto(filtroMateriales);
+    if (!q) return insumosEdit;
+    return insumosEdit.filter((i) =>
+      normalizarTexto(`${i.codigo || ''} ${i.familia || ''} ${i.nombre || ''}`).includes(q)
+    );
+  }, [insumosEdit, filtroMateriales]);
+
+  return (
+    <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
+            <SlidersHorizontal className="w-5 h-5 text-blue-600" />
+            <span>Panel de Administración — Catálogo Maestro Global</span>
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Empresas inscriptas: {registeredUsers.length} · Sub-rubros globales: {recetasEdit.length} · Materiales/MO: {insumosEdit.length}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setVistaAdminExtra((prev) => (prev === 'EMPRESAS' ? null : 'EMPRESAS'))
+            }
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+              vistaAdminExtra === 'EMPRESAS'
+                ? 'bg-indigo-600 text-white border-indigo-600'
+                : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
+            }`}
+          >
+            Ver Empresas Inscriptas ({registeredUsers.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (vistaAdminExtra === 'PRESUPUESTOS') setVistaAdminExtra(null);
+              else cargarPresupuestosDeTodasLasEmpresas();
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+              vistaAdminExtra === 'PRESUPUESTOS'
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+            }`}
+          >
+            Ver Presupuestos de Empresas
+          </button>
+
+          <input
+            value={clave}
+            onChange={(e) => setClave(e.target.value)}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-36"
+            placeholder="Clave maestra"
+          />
+          <button
+            type="button"
+            onClick={() => onUpdateSystemSettings({ claveMaestra: clave })}
+            className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold"
+          >
+            Guardar Clave
+          </button>
+          <button
+            type="button"
+            onClick={() => onSaveMasterCatalog({ insumos: insumosEdit, recetas: recetasEdit })}
+            className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+          >
+            Publicar Catálogo ({recetasEdit.length} sub · {insumosEdit.length} mat)
+          </button>
+        </div>
+      </div>
+
+      {/* PANEL: VER EMPRESAS INSCRIPTAS */}
+      {vistaAdminExtra === 'EMPRESAS' && (
+        <div className="border-2 border-indigo-200 bg-indigo-50/40 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-extrabold uppercase text-indigo-950">
+              Listado de Empresas y Profesionales Inscriptos ({registeredUsers.length})
+            </h3>
+            <button
+              type="button"
+              onClick={() => setVistaAdminExtra(null)}
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900"
+            >
+              Cerrar
+            </button>
+          </div>
+          {registeredUsers.length === 0 ? (
+            <div className="text-xs text-slate-500 bg-white rounded-xl p-4 border">
+              Aún no hay empresas registradas.
+            </div>
+          ) : (
+            <div className="overflow-x-auto bg-white rounded-xl border">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-100 text-[10px] uppercase text-slate-600 border-b">
+                  <tr>
+                    <th className="text-left px-3 py-2">Empresa / Estudio</th>
+                    <th className="text-left px-3 py-2">Representante</th>
+                    <th className="text-left px-3 py-2">RUT</th>
+                    <th className="text-left px-3 py-2">Correo</th>
+                    <th className="text-left px-3 py-2">Teléfono</th>
+                    <th className="text-left px-3 py-2">Alta</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {registeredUsers.map((u) => {
+                    const prof = u.companyProfile || {};
+                    return (
+                      <tr key={u.id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2 font-bold text-slate-900">
+                          {prof.empresaNombre || u.nombre || '—'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-700">
+                          {prof.empresaRepresentante || u.nombre || '—'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">{prof.empresaRut || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600">{prof.empresaCorreo || u.email || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600">{prof.empresaTelefono || '—'}</td>
+                        <td className="px-3 py-2 text-slate-500">{u.createdAt || '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* PANEL: VER PRESUPUESTOS DE EMPRESAS */}
+      {vistaAdminExtra === 'PRESUPUESTOS' && (
+        <div className="border-2 border-emerald-200 bg-emerald-50/40 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-extrabold uppercase text-emerald-950">
+              Presupuestos Guardados por Empresas ({presupuestosEmpresas.length})
+            </h3>
+            <button
+              type="button"
+              onClick={() => setVistaAdminExtra(null)}
+              className="text-xs font-semibold text-slate-600 hover:text-slate-900"
+            >
+              Cerrar
+            </button>
+          </div>
+
+          {cargandoPresupuestos ? (
+            <div className="text-xs text-slate-600 bg-white rounded-xl p-4 border">
+              Consultando presupuestos de empresas...
+            </div>
+          ) : presupuestosEmpresas.length === 0 ? (
+            <div className="text-xs text-slate-500 bg-white rounded-xl p-4 border">
+              No se encontraron presupuestos guardados todavía.
+            </div>
+          ) : (
+            <div className="overflow-x-auto bg-white rounded-xl border max-h-80 overflow-y-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-100 text-[10px] uppercase text-slate-600 border-b">
+                  <tr>
+                    <th className="text-left px-3 py-2">Empresa</th>
+                    <th className="text-left px-3 py-2">N° / Obra</th>
+                    <th className="text-left px-3 py-2">Cliente</th>
+                    <th className="text-center px-3 py-2">Sub-rubros</th>
+                    <th className="text-center px-3 py-2">Fecha</th>
+                    <th className="text-right px-3 py-2">Subtotal Base</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {presupuestosEmpresas.map((obra) => {
+                    const cfg = { ...INITIAL_CONFIG, ...(obra.config || {}) };
+                    const subs = Array.isArray(obra.subrubrosObra) ? obra.subrubrosObra : [];
+                    const sumaUsd = subs.reduce(
+                      (acc, s) => acc + parseNumeroSeguro(s.cantidad) * parseNumeroSeguro(s.precioUnitario),
+                      0
+                    );
+                    return (
+                      <tr key={`${obra.ownerAccountId}-${obra.id}`} className="hover:bg-slate-50">
+                        <td className="px-3 py-2 font-bold text-slate-900">
+                          {cfg.empresaNombre || obra.empresaCuenta || 'Empresa'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-800">
+                          <strong>#{cfg.codigo}</strong> — {cfg.proyecto}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">{cfg.comitente || '—'}</td>
+                        <td className="px-3 py-2 text-center font-semibold">{subs.length}</td>
+                        <td className="px-3 py-2 text-center text-slate-500">
+                          {cfg.fechaPresupuesto || obra.updatedAt?.slice(0, 10) || '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right font-bold text-emerald-700">
+                          {formatMoney(sumaUsd, cfg, 0)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div>
+          <div className="font-bold text-slate-800">Importar CSV de Sub-rubros / Rendimientos y Materiales del Excel</div>
+          <div className="text-slate-500">
+            Subí tus archivos CSV con "rendimientos" o "materiales" en el nombre para publicar todo tu Excel en la nube.
+          </div>
+          {csvResumen && <div className="text-emerald-700 font-semibold mt-1">{csvResumen}</div>}
+        </div>
+        <label className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+          <span>Subir archivos .CSV</span>
+          <input type="file" accept=".csv,.txt" multiple onChange={importarArchivosListadosCsv} className="hidden" />
+        </label>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="border rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm text-slate-800">1) Sub-rubros / Rendimientos ({recetasEdit.length})</h3>
+            <button
+              type="button"
+              onClick={() =>
+                setRecetasEdit((p) => [
+                  {
+                    id: 'rec-adm-' + Date.now(),
+                    codigo: `SUB-${p.length + 1}`,
+                    rubroPadre: '03. Mampostería y Cerramientos',
+                    rubro: 'Nuevo sub-rubro',
+                    unidad: 'm²',
+                    rendimientoHs: 1,
+                    scope: 'GLOBAL',
+                    insumos: []
+                  },
+                  ...p
+                ])
+              }
+              className="text-xs font-bold text-blue-600 hover:underline"
+            >
+              + Nuevo sub-rubro
+            </button>
+          </div>
+          <input
+            value={filtroRendimientos}
+            onChange={(e) => setFiltroRendimientos(e.target.value)}
+            placeholder="Filtrar sub-rubros..."
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
+          <div className="divide-y max-h-96 overflow-y-auto text-xs">
+            {recetasFiltradas.map((r) => (
+              <div key={r.id} className="py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-semibold text-slate-400 truncate">
+                    {r.rubroPadre || inferirRubroPadre(r)}
+                  </div>
+                  <div className="font-bold text-slate-800 truncate">
+                    <span className="text-blue-600 mr-1.5">{r.codigo}</span>
+                    <span>{r.rubro}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-slate-500">
+                    {r.rendimientoHs || 0} hs/{r.unidad || 'm²'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRecetasEdit((p) => p.filter((x) => x.id !== r.id))}
+                    className="text-rose-600 hover:underline"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="border rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm text-slate-800">2) Materiales y Mano de Obra ({insumosEdit.length})</h3>
+            <button
+              type="button"
+              onClick={() =>
+                setInsumosEdit((p) => [
+                  {
+                    id: 'ins-adm-' + Date.now(),
+                    codigo: `MAT-${p.length + 1}`,
+                    familia: 'Materiales',
+                    nombre: 'Nuevo material',
+                    unidad: 'u',
+                    precio: 10,
+                    vigenciaDias: 60,
+                    actualizado: HOY_ISO,
+                    scope: 'GLOBAL'
+                  },
+                  ...p
+                ])
+              }
+              className="text-xs font-bold text-blue-600 hover:underline"
+            >
+              + Nuevo material
+            </button>
+          </div>
+          <input
+            value={filtroMateriales}
+            onChange={(e) => setFiltroMateriales(e.target.value)}
+            placeholder="Filtrar materiales o mano de obra..."
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
+          <div className="divide-y max-h-96 overflow-y-auto text-xs">
+            {materialesFiltrados.map((m) => (
+              <div key={m.id} className="py-2 flex items-center justify-between gap-2">
+                {editMatId === m.id ? (
+                  <input
+                    autoFocus
+                    type="text"
+                    value={editMatNombre}
+                    onChange={(e) => setEditMatNombre(e.target.value)}
+                    onBlur={() => {
+                      onRenameInsumoGlobal?.(m, editMatNombre);
+                      setEditMatId(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        onRenameInsumoGlobal?.(m, editMatNombre);
+                        setEditMatId(null);
+                      }
+                      if (e.key === 'Escape') setEditMatId(null);
+                    }}
+                    className="flex-1 rounded border border-blue-500 bg-blue-50 px-2 py-1 font-bold"
+                  />
+                ) : (
+                  <div
+                    onDoubleClick={() => {
+                      setEditMatId(m.id);
+                      setEditMatNombre(m.nombre);
+                    }}
+                    title="Doble clic para renombrar y validar en todos los presupuestos"
+                    className="font-semibold text-slate-800 truncate flex-1 cursor-pointer hover:text-blue-700 select-none"
+                  >
+                    {m.nombre}
+                  </div>
+                )}
+                <span className="text-slate-400 w-12 text-center">{m.unidad}</span>
+                <DecimalTextInput
+                  value={m.precio}
+                  onValueChange={(num) =>
+                    setInsumosEdit((p) =>
+                      p.map((x) => (x.id === m.id ? { ...x, precio: num } : x))
+                    )
+                  }
+                  className="w-20 rounded border px-2 py-1 text-right"
+                />
+                <button
+                  type="button"
+                  onClick={() => setInsumosEdit((p) => p.filter((x) => x.id !== m.id))}
+                  className="text-rose-600 hover:underline"
+                >
+                  Quitar
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
