@@ -2185,6 +2185,14 @@ export default function App() {
         nombre: 'Jornal Capataz de Obra',
         unidad: 'jornal',
         precio: 155.0,
+        esCapatazMatriz: true,
+        ordenMatriz: 3,
+        vigenciaDias: 60,
+        actualizado: HOY_ISO,
+        scope: 'GLOBAL'
+      });
+    }
+
     return Array.from(mapa.values()).map((ins) => {
       const esMatrizHoras =
         Boolean(ins.esPeonMatriz) ||
