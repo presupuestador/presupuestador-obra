@@ -3915,7 +3915,6 @@ export default function App() {
 
       {/* CONTENEDOR DERECHO PRINCIPAL */}
       <div className="flex-1 min-w-0 flex flex-col pl-16 print:pl-0">
-      <div className="flex-1 min-w-0 flex flex-col">
         {/* CABECERA SUPERIOR EN NEGRO A JUEGO CON LA FAJA LATERAL */}
         <header className="bg-slate-950 text-white border-b border-slate-800/80 sticky top-0 z-30 print:hidden">
           <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-between gap-3">
