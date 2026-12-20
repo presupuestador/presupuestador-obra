@@ -6878,12 +6878,10 @@ function AuthPortalMinimalista({
   onAbrirManual,
   onLoginSuccess
 }) {
-  const [pestanaAcceso, setPestanaAcceso] = useState('USUARIO');
   const [modoRegistro, setModoRegistro] = useState(false);
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [claveAdmin, setClaveAdmin] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [procesando, setProcesando] = useState(false);
 
@@ -6895,24 +6893,28 @@ function AuthPortalMinimalista({
     setProcesando(true);
 
     try {
-      if (pestanaAcceso === 'ADMIN') {
-        if (claveAdmin.trim() !== claveMaestraActual) {
-          setErrorMsg('Clave de administrador incorrecta.');
-          setProcesando(false);
+      const mailLimpio = email.trim().toLowerCase();
+      if (!mailLimpio || !password.trim()) {
+        setErrorMsg('Completá correo y contraseña.');
+        return;
+      }
+
+      // Acceso oculto de administrador escribiendo "administrador" en el correo y la clave maestra abajo
+      if (!modoRegistro && (mailLimpio === 'administrador' || mailLimpio === 'adminsitrador')) {
+        if (password.trim() !== claveMaestraActual) {
+          setErrorMsg('Contraseña incorrecta.');
           return;
         }
-        const mailAdm = (email || 'admin@estudio.com').trim().toLowerCase();
-        const accId = 'acc_' + mailAdm.replace(/[^a-z0-9]/g, '_');
         const cuentaAdmin = {
-          id: accId,
-          nombre: nombre.trim() || 'Dirección / Administrador',
-          email: mailAdm,
+          id: 'acc_admin_obra',
+          nombre: 'Dirección / Administrador',
+          email: 'administrador',
           isAdmin: true
         };
         if (db) {
           try {
             await setDoc(
-              doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
+              doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', cuentaAdmin.id),
               { ...cuentaAdmin, lastLoginAt: new Date().toISOString() },
               { merge: true }
             );
@@ -6923,9 +6925,8 @@ function AuthPortalMinimalista({
         return;
       }
 
-      const mailLimpio = email.trim().toLowerCase();
-      if (!mailLimpio || !password.trim()) {
-        setErrorMsg('Completá email y contraseña.');
+      if (modoRegistro && (mailLimpio === 'administrador' || mailLimpio === 'adminsitrador')) {
+        setErrorMsg('Ingresá un correo electrónico válido para crear tu cuenta.');
         return;
       }
 
@@ -6952,7 +6953,7 @@ function AuthPortalMinimalista({
         onLoginSuccess(nuevaCuenta, false);
       } else {
         if (!existente) {
-          setErrorMsg('Cuenta no encontrada. Activá "¿Primera vez? Crear cuenta nueva".');
+          setErrorMsg('Cuenta no encontrada. Seleccioná "Crear cuenta" para registrarte.');
           return;
         }
         if (existente.passwordHash && existente.passwordHash !== hashClaveSimple(password)) {
@@ -6970,92 +6971,80 @@ function AuthPortalMinimalista({
 
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl p-7 shadow-2xl space-y-5">
+      <div className="w-full max-w-md bg-white rounded-3xl p-7 shadow-2xl border border-slate-200 space-y-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-slate-950 text-white flex items-center justify-center">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="font-extrabold text-slate-900 text-base">Presupuestador de Obra</h1>
+              <h1 className="font-extrabold text-slate-950 text-base">Presupuestador de Obra</h1>
               <p className="text-xs text-slate-500">Cómputo, Rendimientos, LLSS e Impuestos</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onAbrirManual}
-            className="text-xs text-blue-600 hover:underline font-medium"
+            className="text-xs text-slate-600 hover:text-slate-950 hover:underline font-medium"
           >
             Ver guía
           </button>
         </div>
 
-        <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+        <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-bold">
           <button
             type="button"
             onClick={() => {
-              setPestanaAcceso('USUARIO');
+              setModoRegistro(false);
               setErrorMsg('');
             }}
-            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
-              pestanaAcceso === 'USUARIO' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            className={`py-2 rounded-lg transition ${
+              !modoRegistro ? 'bg-slate-950 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <UserCheck className="w-4 h-4" />
-            <span>Empresa / Profesional</span>
+            Ingresar
           </button>
           <button
             type="button"
             onClick={() => {
-              setPestanaAcceso('ADMIN');
+              setModoRegistro(true);
               setErrorMsg('');
             }}
-            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
-              pestanaAcceso === 'ADMIN' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            className={`py-2 rounded-lg transition ${
+              modoRegistro ? 'bg-slate-950 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Lock className="w-4 h-4" />
-            <span>Administrador</span>
+            Crear cuenta
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          {(modoRegistro || pestanaAcceso === 'ADMIN') && (
+          {modoRegistro && (
             <input
               type="text"
               placeholder="Nombre de Empresa o Estudio"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
             />
           )}
           <input
-            type="email"
-            placeholder="correo@empresa.com"
+            type="text"
+            placeholder="Correo electrónico"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
           />
-          {pestanaAcceso === 'USUARIO' ? (
-            <input
-              type="password"
-              placeholder="Contraseña"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-          ) : (
-            <input
-              type="password"
-              placeholder="Clave maestra (ej: admin123)"
-              value={claveAdmin}
-              onChange={(e) => setClaveAdmin(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-          )}
+          <input
+            type="password"
+            placeholder="Contraseña"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
+          />
 
           {errorMsg && (
-            <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+            <div className="text-xs text-slate-800 bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 font-semibold">
               {errorMsg}
             </div>
           )}
@@ -7063,27 +7052,15 @@ function AuthPortalMinimalista({
           <button
             type="submit"
             disabled={procesando}
-            className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm disabled:opacity-60"
+            className="w-full py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-bold text-sm disabled:opacity-60 transition"
           >
             {procesando
               ? 'Ingresando...'
-              : pestanaAcceso === 'ADMIN'
-              ? 'Entrar como Admin'
               : modoRegistro
               ? 'Crear cuenta'
               : 'Ingresar'}
           </button>
         </form>
-
-        {pestanaAcceso === 'USUARIO' && (
-          <button
-            type="button"
-            onClick={() => setModoRegistro((v) => !v)}
-            className="w-full text-center text-xs text-slate-600 hover:text-slate-900"
-          >
-            {modoRegistro ? 'Ya tengo cuenta — Iniciar sesión' : '¿Primera vez? Crear cuenta nueva'}
-          </button>
-        )}
 
         <div className="text-[11px] text-slate-400 text-center">
           Sincronización: {fbUser?.uid ? 'Nube activa' : 'Local'}
