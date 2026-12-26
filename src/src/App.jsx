@@ -8840,7 +8840,8 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
   const gente = (g, c) => Math.max(0, ...Array.from({ length: c.fin - c.ini }, (_, k) =>
     tareas.filter((t) => t.gremio === g && t.inicio <= c.ini + k && t.inicio + t.diasTrabajo > c.ini + k).reduce((a, t) => a + t.cuadrillaDia, 0)));
   const colores = { A: 'bg-blue-300', S: 'bg-teal-300', E: 'bg-amber-300' };
-  const fija = 'sticky left-0 border-r border-slate-300 px-2 py-1 text-left min-w-[250px] max-w-[290px] truncate';
+  const ancho = nivel === 'SUB' ? 'w-[440px] min-w-[440px]' : 'w-[300px] min-w-[300px]';
+  const fija = `sticky left-0 border-r border-slate-300 px-2 py-1 text-left ${ancho}`;
   const caja = 'rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold';
 
   return (
@@ -8863,15 +8864,18 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
         <table className="text-[11px] border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
             <tr className="bg-slate-700 text-white">
-              <th className={`${fija} bg-slate-700`}>Orden y {nivel === 'SUB' ? 'sub-rubro' : 'rubro'}</th>
-              <th className="px-2">Jorn.</th>
-              {nivel === 'SUB' && <><th>Grem.</th><th>Pers/d</th><th>Etapas</th><th>Mover</th></>}
+              <th className={`${fija} bg-slate-700`}>
+                <div className="flex items-center gap-1">
+                  <span className="flex-1">Orden y {nivel === 'SUB' ? 'sub-rubro' : 'rubro'}</span>
+                  <span className="w-9 text-center">Jorn.</span>
+                  {nivel === 'SUB' && <><span className="w-9 text-center">Grem.</span><span className="w-10 text-center">Pers/d</span><span className="w-10 text-center">Etapas</span><span className="w-12 text-center">Mover</span></>}
+                </div>
+              </th>
               {columnas.map((c) => <th key={c.clave} className="px-1 py-2 min-w-[36px]">{c.titulo}</th>)}
             </tr>
             {['A', 'S', 'E'].map((g) => (
               <tr key={g} className="bg-slate-100">
                 <td className={`${fija} bg-slate-100 font-bold`}>Personas/día {g}</td>
-                <td colSpan={nivel === 'SUB' ? 5 : 1}></td>
                 {columnas.map((c) => {
                   const n = gente(g, c);
                   return <td key={c.clave} className={`text-center font-bold ${n > cap[g] ? 'text-rose-600' : 'text-slate-600'}`}>{n || '·'}</td>;
@@ -8882,33 +8886,29 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
           <tbody>
             {filas.map((f, i) => (
               <tr key={f.id}>
-                <td title={f.nombre} className={`${fija} z-10 bg-white border-b`}>
-                  <button type="button" onClick={() => subir(i, -1)} aria-label="Subir" className="px-1 text-slate-500">▲</button>
-                  <button type="button" onClick={() => subir(i, 1)} aria-label="Bajar" className="px-1 mr-1 text-slate-500">▼</button>
-                  {f.nombre}
+                <td className={`${fija} z-10 bg-white border-b`}>
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => subir(i, -1)} aria-label="Subir" className="text-slate-500">▲</button>
+                    <button type="button" onClick={() => subir(i, 1)} aria-label="Bajar" className="text-slate-500">▼</button>
+                    <span title={f.nombre} className="flex-1 min-w-0 truncate">{f.nombre}</span>
+                    <span className="w-9 text-center">{f.jornales}</span>
+                    {nivel === 'SUB' && (
+                      <>
+                        <select value={f.gremio} onChange={(e) => guardar(f.base, { gremio: e.target.value })} className="w-9">
+                          <option>A</option><option>S</option><option>E</option>
+                        </select>
+                        <DecimalTextInput value={f.cuadrillaDia} onValueChange={(v) => guardar(f.base, { cuadrillaDia: Math.max(1, Math.round(v || 1)) })} className="w-10 text-center border rounded" />
+                        <select value={f.etapas} onChange={(e) => guardar(f.base, { etapas: Number(e.target.value) })} className="w-10">
+                          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n}>{n}</option>)}
+                        </select>
+                        <span className="w-12 flex justify-center gap-0.5">
+                          <button type="button" onClick={() => guardar(f.id, { inicio: Math.max(0, f.inicio - (escala === 'DIA' ? 1 : 5)) })} className="px-1.5 border rounded">‹</button>
+                          <button type="button" onClick={() => guardar(f.id, { inicio: f.inicio + (escala === 'DIA' ? 1 : 5) })} className="px-1.5 border rounded">›</button>
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </td>
-                <td className="text-center border-b">{f.jornales}</td>
-                {nivel === 'SUB' && (
-                  <>
-                    <td className="border-b">
-                      <select value={f.gremio} onChange={(e) => guardar(f.base, { gremio: e.target.value })}>
-                        <option>A</option><option>S</option><option>E</option>
-                      </select>
-                    </td>
-                    <td className="border-b">
-                      <DecimalTextInput value={f.cuadrillaDia} onValueChange={(v) => guardar(f.base, { cuadrillaDia: Math.max(1, Math.round(v || 1)) })} className="w-9 text-center border rounded" />
-                    </td>
-                    <td className="border-b text-center">
-                      <select value={f.etapas} onChange={(e) => guardar(f.base, { etapas: Number(e.target.value) })}>
-                        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n}>{n}</option>)}
-                      </select>
-                    </td>
-                    <td className="border-b whitespace-nowrap">
-                      <button type="button" onClick={() => guardar(f.id, { inicio: Math.max(0, f.inicio - (escala === 'DIA' ? 1 : 5)) })} className="px-1.5 border rounded">‹</button>
-                      <button type="button" onClick={() => guardar(f.id, { inicio: f.inicio + (escala === 'DIA' ? 1 : 5) })} className="px-1.5 border rounded">›</button>
-                    </td>
-                  </>
-                )}
                 {columnas.map((c, k) => (
                   <td key={c.clave} className="border-b p-0">
                     {activa(f, c) && <div className={`h-3.5 ${colores[f.gremio]} ${activa(f, columnas[k - 1]) ? '' : 'rounded-l-full'} ${activa(f, columnas[k + 1]) ? '' : 'rounded-r-full'}`} />}
