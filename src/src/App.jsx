@@ -4502,32 +4502,56 @@ export default function App() {
                   ));
                 })()}
               </tbody>
-            </table>
-
-            <div className="mt-4 pt-3 border-t-2 border-neutral-900 text-xs break-inside-avoid">
-              <div className="ml-auto max-w-md space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="uppercase text-[11px] font-semibold text-neutral-600">Subtotales</span>
-                  <span className="font-bold text-neutral-950">{fmtMoney(totalesObra.sumaSubtotales)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="uppercase text-[11px] font-semibold text-neutral-600">
+              <tbody className="border-t-2 border-neutral-900 break-inside-avoid">
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="pt-2.5 pb-1 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600"
+                  >
+                    Subtotales
+                  </td>
+                  <td className="pt-2.5 pb-1 px-2 text-right font-bold text-neutral-950">
+                    {fmtMoney(totalesObra.sumaSubtotales)}
+                  </td>
+                  <td className="pt-2.5 pb-1 pl-2 text-right font-bold text-neutral-800">
+                    {fmtMoney(totalesObra.llssMonto)}
+                  </td>
+                </tr>
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="py-1 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600"
+                  >
                     Leyes Sociales — LLSS ({config.llssPct || 0}% s/ Mano de Obra)
-                  </span>
-                  <span className="font-semibold text-neutral-900">{fmtMoney(totalesObra.llssMonto)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="uppercase text-[11px] font-semibold text-neutral-600">
+                  </td>
+                  <td className="py-1 px-2 text-right font-semibold text-neutral-900">
+                    {fmtMoney(totalesObra.llssMonto)}
+                  </td>
+                  <td className="py-1 pl-2"></td>
+                </tr>
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="py-1 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600"
+                  >
                     IVA ({config.ivaPct || 0}% — {config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'})
-                  </span>
-                  <span className="font-semibold text-neutral-900">{fmtMoney(totalesObra.ivaMonto)}</span>
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t-2 border-neutral-900 text-sm font-extrabold text-neutral-950">
-                  <span className="uppercase">Total Presupuesto de Obra</span>
-                  <span>{fmtMoney(totalesObra.totalCostoObra)}</span>
-                </div>
-              </div>
-            </div>
+                  </td>
+                  <td className="py-1 px-2 text-right font-semibold text-neutral-900">
+                    {fmtMoney(totalesObra.ivaMonto)}
+                  </td>
+                  <td className="py-1 pl-2"></td>
+                </tr>
+                <tr className="border-t-2 border-neutral-900 text-sm font-extrabold text-neutral-950">
+                  <td colSpan={5} className="pt-2 pb-1 px-2 text-right uppercase">
+                    Total Presupuesto de Obra
+                  </td>
+                  <td className="pt-2 pb-1 px-2 text-right whitespace-nowrap">
+                    {fmtMoney(totalesObra.totalCostoObra)}
+                  </td>
+                  <td className="pt-2 pb-1 pl-2"></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         )}
 
