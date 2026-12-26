@@ -2675,7 +2675,7 @@ export default function App() {
           ? Number(override) / (factorBeneficio || 1)
           : directoBase > 0
           ? directoBase
-          : 45;
+          : 0;
 
       const unitarioConBeneficio =
         override !== undefined ? Number(override) : Number((directoUnit * factorBeneficio).toFixed(2));
@@ -4158,6 +4158,81 @@ export default function App() {
     a.click();
     URL.revokeObjectURL(url);
     mostrarToast('CSV exportado');
+  };
+
+  const quitarDelCatalogo = async (tipo, item) => {
+    const usos = tipo === 'insumos'
+      ? recetasEfectivas.filter((r) => (r.insumos || []).some((c) => c.insumoId === item.id)).length : 0;
+    if (!window.confirm(`¿Quitar "${item.nombre || item.rubro}" del catálogo?${usos ? ` Lo usan ${usos} sub-rubros.` : ''}`)) return;
+    await persistirCatalogoMaestroGlobal({
+      insumos: masterCatalog.insumos || [],
+      recetas: masterCatalog.recetas || [],
+      [tipo]: (masterCatalog[tipo] || []).filter((x) => x.id !== item.id)
+    });
+  };
+
+  const eliminarEmpresa = async (u) => {
+    if (u.id === 'acc_admin_obra') return;
+    if (!window.confirm(`¿Eliminar ${u.email} y TODOS sus presupuestos? No se puede deshacer.`)) return;
+    const col = `works_${String(u.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    try {
+      if (db) {
+        const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', col));
+        for (const d of snap.docs) await deleteDoc(d.ref);
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', u.id));
+      } else {
+        localStorage.removeItem(`presu_${col}`);
+        localStorage.setItem('presu_reg_users_v4', JSON.stringify(registeredUsers.filter((x) => x.id !== u.id)));
+      }
+      setRegisteredUsers((p) => p.filter((x) => x.id !== u.id));
+      mostrarToast('Empresa eliminada');
+    } catch {
+      mostrarToast('No se pudo eliminar la empresa', 'warn');
+    }
+  };
+
+  const imprimirPdfEmpresa = (obra) => {
+    const cfg = { ...INITIAL_CONFIG, ...(obra.config || {}) };
+    const n = parseNumeroSeguro;
+    const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const ins = new Map(insumosEfectivos.map((i) => [i.id, i]));
+    (obra.customInsumosExtra || []).forEach((i) => ins.has(i.id) || ins.set(i.id, i));
+    const recs = new Map([...recetasEfectivas, ...(obra.customRecetasExtra || [])].map((r) => [r.id, r]));
+    const precio = (i) => Number(obra.customInsumoPrices?.[i.id] ?? i.precio) || 0;
+    const fRend = 100 / (n(cfg.rendimientoMoPct) || 100);
+    const fDesp = 1 + n(cfg.desperdicioMatPct) / 100;
+    const fBen = 1 + (n(cfg.beneficioPct) + n(cfg.gastosGeneralesPct)) / 100;
+    let sub = 0, mat = 0, llss = 0, filas = '';
+    (obra.subrubrosObra || []).forEach((s) => {
+      const r = recs.get(s.recetaId);
+      let m = 0, mo = 0, hs = 0;
+      (r?.insumos || []).forEach((c) => {
+        const i = ins.get(c.insumoId);
+        if (!i) return;
+        const v = n(c.cantidad) * precio(i);
+        if (esInsumoManoDeObra(i)) { mo += v; hs += n(c.cantidad); } else m += v;
+      });
+      if (!mo) mo = (hs || n(r?.rendimientoHs)) * (n(ins.get('ins-6')?.precio) || 14);
+      if (!m) m = n(r?.precioBaseMat);
+      m *= fDesp; mo *= fRend;
+      const calc = obra.recetaOverrides?.[s.recetaId] ?? (m + mo) * fBen;
+      const unit = s.precioManualUsd ?? (r ? Number(calc) : n(s.precioUnitario));
+      const cant = n(s.cantidad);
+      const esc1 = calc > 0 ? unit / calc : 1;
+      sub += cant * unit; mat += m * cant * esc1; llss += mo * cant * esc1 * n(cfg.llssPct) / 100;
+      filas += `<tr><td>${esc(s.nombre)}</td><td>${esc(s.unidad)}</td><td>${cant}</td><td>${formatMoney(unit, cfg, 2)}</td><td>${formatMoney(cant * unit, cfg, 0)}</td></tr>`;
+    });
+    const iva = (cfg.tipoObra === 'ADMINISTRACION' ? mat : sub) * n(cfg.ivaPct) / 100;
+    const w = window.open('', '_blank');
+    if (!w) return mostrarToast('Permití las ventanas emergentes', 'warn');
+    w.document.write(`<meta charset="utf-8"><title>Presupuesto ${esc(cfg.codigo)}</title>
+<style>body{font:12px Arial;margin:24px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ccc;padding:5px;text-align:left}</style>
+<h2>${esc(cfg.empresaNombre || obra.empresaCuenta)}</h2>
+<p>N° ${esc(cfg.codigo)}, ${esc(cfg.proyecto)}<br>Cliente: ${esc(cfg.comitente)}<br>Fecha: ${esc(cfg.fechaPresupuesto)}</p>
+<table><tr><th>Sub-rubro</th><th>Unidad</th><th>Cantidad</th><th>Unitario</th><th>Subtotal</th></tr>${filas}</table>
+<p style="text-align:right">Subtotal: ${formatMoney(sub, cfg)}<br>Leyes sociales: ${formatMoney(llss, cfg)}<br>IVA: ${formatMoney(iva, cfg)}<br><b>Total: ${formatMoney(sub + llss + iva, cfg)}</b></p>`);
+    w.document.close();
+    setTimeout(() => w.print(), 300);
   };
 
   const propuestasPendientesCount = useMemo(
@@ -5696,6 +5771,8 @@ export default function App() {
                                   >
                                     {editandoFila ? 'Guardar' : 'Editar'}
                                   </button>
+{isAdminSession && (
+<button type="button" onClick={() => quitarDelCatalogo('insumos', ins)} className="ml-2 text-rose-600 text-[11px] font-bold hover:underline">Quitar</button>)}
                                 </td>
                               </tr>
                             );
@@ -5882,7 +5959,7 @@ export default function App() {
                           <div className="flex items-center gap-3 shrink-0">
                             <span className="text-slate-500 font-semibold w-12 text-center">{rec.unidad}</span>
                             <span className="font-extrabold text-slate-900 w-24 text-right">
-                              {fmtMoney(d.unitarioConBeneficio, 2)}
+                              {d.unitarioConBeneficio > 0 ? fmtMoney(d.unitarioConBeneficio, 2) : 'Sin precio'}
                             </span>
                             <button
                               type="button"
@@ -5891,6 +5968,8 @@ export default function App() {
                             >
                               Editar
                             </button>
+{isAdminSession && (
+<button type="button" onClick={() => quitarDelCatalogo('recetas', rec)} className="ml-2 text-rose-600 text-[11px] font-bold hover:underline">Quitar</button>)}
                           </div>
                         </div>
                       );
@@ -6113,7 +6192,9 @@ export default function App() {
                 }
                 mostrarToast('Configuración global actualizada');
               }}
-              onSaveMasterCatalog={async (nuevoCatalogo) => {
+              onDeleteEmpresa={eliminarEmpresa}
+onPdfObra={imprimirPdfEmpresa}
+onSaveMasterCatalog={async (nuevoCatalogo) => {
                 await persistirCatalogoMaestroGlobal(nuevoCatalogo);
                 mostrarToast('Catálogo maestro publicado en la nube');
               }}
@@ -7682,7 +7763,9 @@ function PanelAdministradorView({
   onMergeRecetasGlobal,
   onKeepPrivateProposal,
   onUpdateSystemSettings,
-  onSaveMasterCatalog
+  onSaveMasterCatalog,
+  onDeleteEmpresa,
+  onPdfObra
 }) {
   const [clave, setClave] = useState(systemSettings?.claveMaestra || 'admin123');
   const [filtroRendimientos, setFiltroRendimientos] = useState('');
@@ -7870,13 +7953,13 @@ function PanelAdministradorView({
     }
   };
 
-  const cargarPresupuestosDeTodasLasEmpresas = async () => {
+  const cargarPresupuestosDeTodasLasEmpresas = async (soloId) => {
     setVistaAdminExtra('PRESUPUESTOS');
     setCargandoPresupuestos(true);
     const acumulados = [];
 
     try {
-      for (const acc of registeredUsers) {
+      for (const acc of registeredUsers.filter((u) => !soloId || u.id === soloId)) {
         if (!acc?.id) continue;
         const safeId = String(acc.id).replace(/[^a-zA-Z0-9_-]/g, '_');
         const colName = `works_${safeId}`;
@@ -8510,6 +8593,7 @@ function PanelAdministradorView({
                     <th className="text-left px-3 py-2">Correo</th>
                     <th className="text-left px-3 py-2">Teléfono</th>
                     <th className="text-left px-3 py-2">Alta</th>
+<th className="px-3 py-2">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -8527,6 +8611,10 @@ function PanelAdministradorView({
                         <td className="px-3 py-2 text-slate-600">{prof.empresaCorreo || u.email || '—'}</td>
                         <td className="px-3 py-2 text-slate-600">{prof.empresaTelefono || '—'}</td>
                         <td className="px-3 py-2 text-slate-500">{u.createdAt || '—'}</td>
+<td className="px-3 py-2 whitespace-nowrap">
+<button type="button" onClick={() => cargarPresupuestosDeTodasLasEmpresas(u.id)} className="text-blue-600 font-bold mr-3">Presupuestos</button>
+{u.id !== 'acc_admin_obra' && <button type="button" onClick={() => onDeleteEmpresa(u)} className="text-rose-600 font-bold">Eliminar</button>}
+</td>
                       </tr>
                     );
                   })}
@@ -8572,6 +8660,7 @@ function PanelAdministradorView({
                     <th className="text-center px-3 py-2">Sub-rubros</th>
                     <th className="text-center px-3 py-2">Fecha</th>
                     <th className="text-right px-3 py-2">Subtotal Base</th>
+<th className="px-3 py-2">PDF</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -8598,6 +8687,7 @@ function PanelAdministradorView({
                         <td className="px-3 py-2 text-right font-bold text-emerald-700">
                           {formatMoney(sumaUsd, cfg, 0)}
                         </td>
+<td className="px-3 py-2"><button type="button" onClick={() => onPdfObra(obra)} className="text-blue-600 font-bold">Ver PDF</button></td>
                       </tr>
                     );
                   })}
@@ -8621,238 +8711,6 @@ function PanelAdministradorView({
         </label>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="border rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-bold text-sm text-slate-800">
-              1) Sub-rubros / Rendimientos ({recetasEdit.length})
-            </h3>
-            <button
-              type="button"
-              onClick={() => onOpenNewSubrubro?.()}
-              className="text-xs font-bold text-blue-600 hover:underline"
-            >
-              + Nuevo sub-rubro
-            </button>
-          </div>
-          <input
-            value={filtroRendimientos}
-            onChange={(e) => setFiltroRendimientos(e.target.value)}
-            placeholder="Filtrar sub-rubros (doble clic renombra o unifica)..."
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-          />
-          <div className="divide-y max-h-96 overflow-y-auto text-xs">
-            {recetasFiltradas.map((r) => (
-              <div key={r.id} className="py-2 flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-semibold text-slate-400 truncate uppercase">
-                    {r.rubroPadre || '01. Implantación y trabajos preliminares'}
-                  </div>
-                  {editRecId === r.id ? (
-                    <input
-                      autoFocus
-                      type="text"
-                      value={editRecNombre}
-                      onChange={(e) => setEditRecNombre(e.target.value)}
-                      onBlur={() => {
-                        onRenameRecetaGlobal?.(r, editRecNombre);
-                        setEditRecId(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          onRenameRecetaGlobal?.(r, editRecNombre);
-                          setEditRecId(null);
-                        }
-                        if (e.key === 'Escape') setEditRecId(null);
-                      }}
-                      className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-1 font-bold"
-                    />
-                  ) : (
-                    <div
-                      onDoubleClick={() => {
-                        setEditRecId(r.id);
-                        setEditRecNombre(r.rubro);
-                      }}
-                      title="Doble clic para renombrar o unificar con otro sub-rubro existente"
-                      className="font-semibold text-slate-800 truncate cursor-pointer hover:text-blue-700 select-none"
-                    >
-                      <span className="text-blue-600 font-bold mr-1.5">{r.codigo}</span>
-                      <span>{r.rubro}</span>
-                    </div>
-                  )}
-                </div>
-                <span className="text-slate-500 font-medium whitespace-nowrap">
-                  {Number(r.rendimientoHs || 0)} hs/{r.unidad || 'u'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onEditReceta?.(r)}
-                  className="text-indigo-600 font-semibold hover:underline"
-                >
-                  Editar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRecetasEdit((p) => p.filter((x) => x.id !== r.id))}
-                  className="text-rose-600 hover:underline"
-                >
-                  Quitar
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="border rounded-2xl p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-bold text-sm text-slate-800">2) Materiales y Mano de Obra ({insumosEdit.length})</h3>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setMonedaMatAdmin('URU')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${
-                    monedaMatAdmin === 'URU'
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                      : 'bg-white text-slate-600 border-slate-300 hover:border-slate-400'
-                  }`}
-                >
-                  <span
-                    className={`w-2.5 h-2.5 rounded-full border flex items-center justify-center ${
-                      monedaMatAdmin === 'URU' ? 'border-white' : 'border-slate-400'
-                    }`}
-                  >
-                    {monedaMatAdmin === 'URU' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                  </span>
-                  <span>$</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMonedaMatAdmin('USD')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${
-                    monedaMatAdmin === 'USD'
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                      : 'bg-white text-slate-600 border-slate-300 hover:border-slate-400'
-                  }`}
-                >
-                  <span
-                    className={`w-2.5 h-2.5 rounded-full border flex items-center justify-center ${
-                      monedaMatAdmin === 'USD' ? 'border-white' : 'border-slate-400'
-                    }`}
-                  >
-                    {monedaMatAdmin === 'USD' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                  </span>
-                  <span>USD</span>
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setInsumosEdit((p) => [
-                    ...p,
-                    {
-                      id: 'ins-adm-' + Date.now(),
-                      codigo: `MAT-${p.length + 1}`,
-                      familia: 'Materiales',
-                      nombre: 'Nuevo material',
-                      unidad: 'u',
-                      precio: 10,
-                      ordenMatriz: p.length + 2,
-                      vigenciaDias: 60,
-                      actualizado: HOY_ISO,
-                      scope: 'GLOBAL'
-                    }
-                  ])
-                }
-                className="text-xs font-bold text-blue-600 hover:underline"
-              >
-                + Nuevo material
-              </button>
-            </div>
-          </div>
-          <input
-            value={filtroMateriales}
-            onChange={(e) => setFiltroMateriales(e.target.value)}
-            placeholder="Filtrar materiales o mano de obra (doble clic renombra o unifica)..."
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-          />
-          <div className="divide-y max-h-96 overflow-y-auto text-xs">
-            {(() => {
-              const tcAdmin = parseNumeroSeguro(tcExcelImport) || 42.5;
-              const esPesosAdmin = monedaMatAdmin === 'URU';
-              const factorAdmin = esPesosAdmin ? tcAdmin : 1;
-
-              return materialesFiltrados.map((m) => {
-                const precioDisplay = Number(((Number(m.precio) || 0) * factorAdmin).toFixed(2));
-                const esMO = esInsumoManoDeObra(m);
-
-                return (
-                  <div
-                    key={m.id}
-                    className={`py-2 flex items-center justify-between gap-2 ${
-                      esMO ? 'bg-blue-50/40 px-1.5 rounded-lg' : ''
-                    }`}
-                  >
-                    {editMatId === m.id ? (
-                      <input
-                        autoFocus
-                        type="text"
-                        value={editMatNombre}
-                        onChange={(e) => setEditMatNombre(e.target.value)}
-                        onBlur={() => {
-                          onRenameInsumoGlobal?.(m, editMatNombre);
-                          setEditMatId(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            onRenameInsumoGlobal?.(m, editMatNombre);
-                            setEditMatId(null);
-                          }
-                          if (e.key === 'Escape') setEditMatId(null);
-                        }}
-                        className="flex-1 rounded border border-blue-500 bg-blue-50 px-2 py-1 font-bold"
-                      />
-                    ) : (
-                      <div
-                        onDoubleClick={() => {
-                          setEditMatId(m.id);
-                          setEditMatNombre(m.nombre);
-                        }}
-                        title="Doble clic para renombrar o unificar con otro material existente"
-                        className="font-semibold text-slate-800 truncate flex-1 cursor-pointer hover:text-blue-700 select-none"
-                      >
-                        {m.nombre}
-                      </div>
-                    )}
-                    <span className="text-slate-400 w-12 text-center">{m.unidad}</span>
-                    <DecimalTextInput
-                      value={precioDisplay}
-                      decimals={2}
-                      onValueChange={(num) => {
-                        const usd = esPesosAdmin ? num / tcAdmin : num;
-                        setInsumosEdit((p) =>
-                          p.map((x) =>
-                            x.id === m.id ? { ...x, precio: Number(usd.toFixed(4)) } : x
-                          )
-                        );
-                      }}
-                      className="w-24 rounded border px-2 py-1 text-right font-semibold"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setInsumosEdit((p) => p.filter((x) => x.id !== m.id))}
-                      className="text-rose-600 hover:underline"
-                    >
-                      Quitar
-                    </button>
-                  </div>
-                );
-              });
-            })()}
-          </div>
-        </div>
-      </div>
-    </section>
+      </section>
   );
 }
