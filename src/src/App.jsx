@@ -12,6 +12,7 @@ import {
   setDoc,
   deleteDoc,
   collection,
+  getDoc,
   getDocs,
   onSnapshot
 } from 'firebase/firestore';
@@ -480,6 +481,13 @@ const MANUAL_PLACAS = [
 // ============================================================================
 // UTILIDADES DE NÚMEROS, MONEDAS, COMPARACIÓN CANÓNICA, UNIFICACIÓN Y EXCEL
 // ============================================================================
+const HASH_ADMIN = 'b26fac52c9160e0f10e2a563798970b1488fcf0c0de062bd6a9df74efa7f6514';
+
+async function hashSeguro(texto) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 function hashClaveSimple(str) {
   let h = 0;
   const s = String(str || '');
@@ -4194,45 +4202,80 @@ export default function App() {
   const imprimirPdfEmpresa = (obra) => {
     const cfg = { ...INITIAL_CONFIG, ...(obra.config || {}) };
     const n = parseNumeroSeguro;
-    const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const cuenta = registeredUsers.find((u) => u.id === obra.ownerAccountId) || {};
+    const perfil = cuenta.companyProfile || {};
+    const dato = (k) => cfg[k] || perfil[k] || '';
     const ins = new Map(insumosEfectivos.map((i) => [i.id, i]));
     (obra.customInsumosExtra || []).forEach((i) => ins.has(i.id) || ins.set(i.id, i));
     const recs = new Map([...recetasEfectivas, ...(obra.customRecetasExtra || [])].map((r) => [r.id, r]));
     const precio = (i) => Number(obra.customInsumoPrices?.[i.id] ?? i.precio) || 0;
-    const fRend = 100 / (n(cfg.rendimientoMoPct) || 100);
+    const fRend = n(cfg.rendimientoMoPct) > 0 ? 100 / n(cfg.rendimientoMoPct) : 1;
     const fDesp = 1 + n(cfg.desperdicioMatPct) / 100;
     const fBen = 1 + (n(cfg.beneficioPct) + n(cfg.gastosGeneralesPct)) / 100;
-    let sub = 0, mat = 0, llss = 0, filas = '';
-    (obra.subrubrosObra || []).forEach((s) => {
+    const fLl = n(cfg.llssPct) / 100;
+    const grupos = new Map();
+    let total = 0, mat = 0, mob = 0, llss = 0;
+    reconciliarSubrubrosDeObraConCatalogo(extraerSubrubrosDeObraGuardada(obra), [...recs.values()]).forEach((s) => {
       const r = recs.get(s.recetaId);
       let m = 0, mo = 0, hs = 0;
       (r?.insumos || []).forEach((c) => {
         const i = ins.get(c.insumoId);
         if (!i) return;
         const v = n(c.cantidad) * precio(i);
-        if (esInsumoManoDeObra(i)) { mo += v; hs += n(c.cantidad); } else m += v;
+        if (esInsumoManoDeObra(i)) { mo += v; hs += n(c.cantidad) * (normalizarTexto(i.unidad) === 'jornal' ? 8 : 1); }
+        else m += v;
       });
       if (!mo) mo = (hs || n(r?.rendimientoHs)) * (n(ins.get('ins-6')?.precio) || 14);
       if (!m) m = n(r?.precioBaseMat);
       m *= fDesp; mo *= fRend;
-      const calc = obra.recetaOverrides?.[s.recetaId] ?? (m + mo) * fBen;
-      const unit = s.precioManualUsd ?? (r ? Number(calc) : n(s.precioUnitario));
+      const override = obra.recetaOverrides?.[s.recetaId];
+      const calc = r ? Number(override ?? (m + mo) * fBen) : 0;
+      const unit = s.precioManualUsd ?? (r ? calc : n(s.precioUnitario));
       const cant = n(s.cantidad);
-      const esc1 = calc > 0 ? unit / calc : 1;
-      sub += cant * unit; mat += m * cant * esc1; llss += mo * cant * esc1 * n(cfg.llssPct) / 100;
-      filas += `<tr><td>${esc(s.nombre)}</td><td>${esc(s.unidad)}</td><td>${cant}</td><td>${formatMoney(unit, cfg, 2)}</td><td>${formatMoney(cant * unit, cfg, 0)}</td></tr>`;
+      const importe = cant * unit;
+      let matL, moL;
+      if (r && (m + mo > 0)) {
+        const escala = calc > 0 ? unit / calc : 1;
+        matL = m * cant * escala; moL = mo * cant * escala;
+      } else {
+        matL = (importe / fBen) * 0.6; moL = (importe / fBen) * 0.4;
+      }
+      total += importe; mat += matL; mob += moL; llss += moL * fLl;
+      const rubro = normalizarRubroPadre(s.rubroPadre) || '13. Equipamiento y exteriores';
+      if (!grupos.has(rubro)) grupos.set(rubro, []);
+      grupos.get(rubro).push({ s, cant, unit, importe, ll: moL * fLl });
     });
-    const iva = (cfg.tipoObra === 'ADMINISTRACION' ? mat : sub) * n(cfg.ivaPct) / 100;
+    const beneficio = Math.max(0, total - mat - mob);
+    const iva = (cfg.tipoObra === 'ADMINISTRACION' ? mat : mat + mob + beneficio) * n(cfg.ivaPct) / 100;
+    const $ = (v) => formatMoney(v, cfg, 0);
+    const factor = obtenerFactorMoneda(cfg);
+    let nro = 0;
+    const filas = [...grupos].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })).map(([rubro, items]) =>
+      `<tr class="rubro"><td colspan="5">${esc(rubro)}</td><td class="d">${$(items.reduce((a, x) => a + x.importe, 0))}</td><td class="d">${$(items.reduce((a, x) => a + x.ll, 0))}</td></tr>` +
+      items.map((x) => `<tr><td>${++nro}</td><td>${esc(x.s.nombre)}</td><td>${esc(x.s.unidad)}</td><td class="d">${x.cant.toLocaleString('es-UY')}</td><td class="d">${simboloMoneda(cfg.moneda)} ${(x.unit * factor).toLocaleString('es-UY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="d">${$(x.importe)}</td><td class="d">${$(x.ll)}</td></tr>`).join('')
+    ).join('');
+    const fila = (t, v, extra = '') => `<tr class="tot"><td colspan="5" class="d">${t}</td><td class="d">${v}</td><td class="d">${extra}</td></tr>`;
+    const logo = perfil.empresaLogo ? `<img src="${esc(perfil.empresaLogo)}" style="max-height:60px;max-width:160px">` : '';
     const w = window.open('', '_blank');
     if (!w) return mostrarToast('Permití las ventanas emergentes', 'warn');
     w.document.write(`<meta charset="utf-8"><title>Presupuesto ${esc(cfg.codigo)}</title>
-<style>body{font:12px Arial;margin:24px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ccc;padding:5px;text-align:left}</style>
-<h2>${esc(cfg.empresaNombre || obra.empresaCuenta)}</h2>
-<p>N° ${esc(cfg.codigo)}, ${esc(cfg.proyecto)}<br>Cliente: ${esc(cfg.comitente)}<br>Fecha: ${esc(cfg.fechaPresupuesto)}</p>
-<table><tr><th>Sub-rubro</th><th>Unidad</th><th>Cantidad</th><th>Unitario</th><th>Subtotal</th></tr>${filas}</table>
-<p style="text-align:right">Subtotal: ${formatMoney(sub, cfg)}<br>Leyes sociales: ${formatMoney(llss, cfg)}<br>IVA: ${formatMoney(iva, cfg)}<br><b>Total: ${formatMoney(sub + llss + iva, cfg)}</b></p>`);
+<style>@page{size:A4 portrait;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:11px Arial,sans-serif;color:#171717;margin:0}table{width:100%;border-collapse:collapse}
+td,th{padding:5px 6px;border-bottom:1px solid #ddd;text-align:left}.d{text-align:right;white-space:nowrap}
+th{font-size:9px;text-transform:uppercase;border-bottom:2px solid #111}
+.rubro td{background:#404040;color:#fff;font-weight:bold;text-transform:uppercase}
+.tot td{font-weight:bold;border:0}.fin td{font-size:13px;border-top:2px solid #111}
+.cab{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:12px}
+.cli{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px 0;border-bottom:1px solid #bbb;margin-bottom:12px}</style>
+<div class="cab"><div style="display:flex;gap:14px">${logo}<div><b style="font-size:16px;text-transform:uppercase">${esc(dato('empresaNombre') || cuenta.nombre)}</b><br>${dato('empresaRut') ? `RUT: ${esc(dato('empresaRut'))}<br>` : ''}${esc(dato('empresaDireccion'))}<br>${esc(dato('empresaTelefono'))} ${esc(dato('empresaCorreo') || cuenta.email)}</div></div>
+<div class="d">PRESUPUESTO N° ${esc(cfg.codigo)}<br><b style="font-size:14px">${esc(cfg.proyecto)}</b><br>Fecha: ${esc(cfg.fechaPresupuesto)}<br>Moneda: ${etiquetaMonedaCompleta(cfg.moneda)}</div></div>
+<div class="cli">${[['Cliente', cfg.comitente], ['Ubicación / Domicilio', cfg.domicilio], ['Teléfono', cfg.telefono], ['Correo', cfg.correo]].map(([t, v]) => `<div>${t}<br><b>${esc(v || '—')}</b></div>`).join('')}</div>
+<table><thead><tr><th>N°</th><th>Sub-rubro</th><th>Unidad</th><th class="d">Cantidad</th><th class="d">Unitario</th><th class="d">Subtotal</th><th class="d">LLSS</th></tr></thead><tbody>${filas}
+${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.llssPct)}% s/ mano de obra)`, $(llss))}${fila(`IVA (${n(cfg.ivaPct)}%)`, $(iva))}
+<tr class="tot fin"><td colspan="5" class="d">TOTAL PRESUPUESTO DE OBRA</td><td class="d">${$(total + llss + iva)}</td><td></td></tr></tbody></table>`);
     w.document.close();
-    setTimeout(() => w.print(), 300);
+    setTimeout(() => w.print(), 400);
   };
 
   const propuestasPendientesCount = useMemo(
@@ -4587,17 +4630,17 @@ export default function App() {
                   let nroCorrido = 0;
                   return rubrosActivosConSubrubros.map((g) => (
                     <React.Fragment key={g.rubroNombre}>
-                      <tr className="bg-neutral-200 border-t border-b border-neutral-700">
+                      <tr className="bg-neutral-700 text-white" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
                         <td
                           colSpan={5}
-                          className="py-2 px-2 font-extrabold uppercase text-[11px] text-neutral-950 tracking-wide"
+                          className="py-2 px-2 font-extrabold uppercase text-[11px] text-white tracking-wide"
                         >
                           {g.rubroNombre}
                         </td>
-                        <td className="py-2 px-2 text-right font-extrabold text-neutral-950">
+                        <td className="py-2 px-2 text-right font-extrabold text-white">
                           {fmtMoney(g.totalRubro)}
                         </td>
-                        <td className="py-2 pl-2 text-right font-bold text-neutral-800">
+                        <td className="py-2 pl-2 text-right font-bold text-white">
                           {fmtMoney(g.llssRubro)}
                         </td>
                       </tr>
@@ -7528,12 +7571,12 @@ function AuthPortalMinimalista({
 }) {
   const [modoRegistro, setModoRegistro] = useState(false);
   const [nombre, setNombre] = useState('');
+  const [movil, setMovil] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [procesando, setProcesando] = useState(false);
 
-  const claveMaestraActual = systemSettings?.claveMaestra || 'admin123';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -7548,8 +7591,8 @@ function AuthPortalMinimalista({
       }
 
       // Acceso oculto de administrador escribiendo "administrador" en el correo y la clave maestra abajo
-      if (!modoRegistro && (mailLimpio === 'administrador' || mailLimpio === 'adminsitrador')) {
-        if (password.trim() !== claveMaestraActual) {
+      if (!modoRegistro && mailLimpio === 'administrador') {
+        if ((await hashSeguro(password.trim())) !== HASH_ADMIN) {
           setErrorMsg('Contraseña incorrecta.');
           return;
         }
@@ -7579,34 +7622,43 @@ function AuthPortalMinimalista({
       }
 
       const accId = 'acc_' + mailLimpio.replace(/[^a-z0-9]/g, '_');
-      const existente = registeredUsers.find((u) => u.id === accId || u.email === mailLimpio);
+      const ref = db ? doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId) : null;
+      let existente = registeredUsers.find((u) => u.id === accId || u.email === mailLimpio);
+      if (ref) {
+        const snap = await getDoc(ref);
+        if (snap.exists()) existente = { id: snap.id, ...snap.data() };
+      }
+      const hash = await hashSeguro(password);
 
       if (modoRegistro) {
+        if (existente) {
+          setErrorMsg('Ese correo ya está registrado. Usá "Ingresar".');
+          return;
+        }
+        if (!nombre.trim() || !movil.trim() || !/^\S+@\S+\.\S+$/.test(mailLimpio) || password.length < 8) {
+          setErrorMsg('Completá empresa, correo válido, móvil y una clave de 8 caracteres o más.');
+          return;
+        }
         const nuevaCuenta = {
           id: accId,
-          nombre: nombre.trim() || mailLimpio.split('@')[0],
+          nombre: nombre.trim(),
           email: mailLimpio,
-          passwordHash: hashClaveSimple(password),
+          passwordHash: hash,
+          companyProfile: { empresaNombre: nombre.trim(), empresaCorreo: mailLimpio, empresaTelefono: movil.trim() },
           createdAt: HOY_ISO
         };
-        if (db) {
-          try {
-            await setDoc(
-              doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId),
-              nuevaCuenta
-            );
-          } catch {}
-        }
+        if (ref) await setDoc(ref, nuevaCuenta);
         onRegisterLocalUser?.(nuevaCuenta);
         onLoginSuccess(nuevaCuenta, false);
       } else {
-        if (!existente) {
-          setErrorMsg('Cuenta no encontrada. Seleccioná "Crear cuenta" para registrarte.');
+        const viejo = hashClaveSimple(password);
+        if (!existente || (existente.passwordHash !== hash && existente.passwordHash !== viejo)) {
+          setErrorMsg('Correo o contraseña incorrectos.');
           return;
         }
-        if (existente.passwordHash && existente.passwordHash !== hashClaveSimple(password)) {
-          setErrorMsg('Contraseña incorrecta.');
-          return;
+        if (existente.passwordHash === viejo) {
+          if (ref) await setDoc(ref, { passwordHash: hash }, { merge: true });
+          onRegisterLocalUser?.({ id: existente.id, passwordHash: hash });
         }
         onLoginSuccess(existente, false);
       }
@@ -7683,6 +7735,15 @@ function AuthPortalMinimalista({
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
           />
+          {modoRegistro && (
+            <input
+              type="tel"
+              placeholder="Móvil"
+              value={movil}
+              onChange={(e) => setMovil(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
+            />
+          )}
           <input
             type="password"
             placeholder="Contraseña"
@@ -8250,20 +8311,6 @@ function PanelAdministradorView({
             }`}
           >
             Ver Presupuestos de Empresas
-          </button>
-
-          <input
-            value={clave}
-            onChange={(e) => setClave(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-32"
-            placeholder="Clave maestra"
-          />
-          <button
-            type="button"
-            onClick={() => onUpdateSystemSettings({ claveMaestra: clave })}
-            className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold"
-          >
-            Guardar Clave
           </button>
           <button
             type="button"
