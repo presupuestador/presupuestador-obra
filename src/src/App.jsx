@@ -6199,8 +6199,6 @@ export default function App() {
                             );
                           })()}
                         </div>
-                          )}
-                        </div>
                         {refUsadaNombre && (
                           <div className="text-[11px] text-indigo-800">
                             Referencia cargada: <strong>{refUsadaNombre}</strong>. Escribí el nuevo nombre abajo, corregí el material que difiere y tocá <strong>Terminar</strong>.
@@ -7581,6 +7579,28 @@ function PanelAdministradorView({
   onMergeInsumosGlobal,
   onMergeRecetasGlobal,
   onKeepPrivateProposal,
+  onUpdateSystemSettings,
+  onSaveMasterCatalog
+}) {
+  const [clave, setClave] = useState(systemSettings?.claveMaestra || 'admin123');
+  const [filtroRendimientos, setFiltroRendimientos] = useState('');
+  const [filtroMateriales, setFiltroMateriales] = useState('');
+  const [csvResumen, setCsvResumen] = useState('');
+  const [monedaFila2Excel, setMonedaFila2Excel] = useState('URU');
+  const [tcExcelImport, setTcExcelImport] = useState(42.5);
+  const [procesandoMatrizExcel, setProcesandoMatrizExcel] = useState(false);
+  const [vistaAdminExtra, setVistaAdminExtra] = useState(null);
+  const [presupuestosEmpresas, setPresupuestosEmpresas] = useState([]);
+  const [cargandoPresupuestos, setCargandoPresupuestos] = useState(false);
+  const [editRecId, setEditRecId] = useState(null);
+  const [editRecNombre, setEditRecNombre] = useState('');
+  const [editMatId, setEditMatId] = useState(null);
+  const [editMatNombre, setEditMatNombre] = useState('');
+
+  useEffect(() => {
+    if (systemSettings?.claveMaestra) setClave(systemSettings.claveMaestra);
+  }, [systemSettings?.claveMaestra]);
+
   // Estados del unificador manual y pares ignorados en el Depurador (persistidos en nube y local)
   const [tipoFusionManual, setTipoFusionManual] = useState('MATERIAL');
   const [idPrincipalManual, setIdPrincipalManual] = useState('');
