@@ -414,6 +414,44 @@ const INITIAL_SETTINGS = {
   updatedAt: HOY_ISO
 };
 
+const IDS_INSUMOS_HIERRO_BASE = [
+  'ins-mo-herrero',
+  'ins-acero-estructural',
+  'ins-acero-galvanizado',
+  'ins-electrodos',
+  'ins-discos-corte',
+  'ins-antioxido'
+];
+
+const IDS_RECETAS_HIERRO_BASE = [
+  'rec-pilares-hierro',
+  'rec-vigas-hierro',
+  'rec-vigas-galvanizado'
+];
+
+function asegurarModuloHierroEnCatalogo(catalogo) {
+  const insList = Array.isArray(catalogo?.insumos) ? [...catalogo.insumos] : [];
+  const recList = Array.isArray(catalogo?.recetas) ? [...catalogo.recetas] : [];
+
+  const insIds = new Set(insList.map((i) => i.id));
+  INITIAL_INSUMOS.filter((i) => IDS_INSUMOS_HIERRO_BASE.includes(i.id)).forEach((item) => {
+    if (!insIds.has(item.id)) {
+      insList.push(item);
+      insIds.add(item.id);
+    }
+  });
+
+  const recIds = new Set(recList.map((r) => r.id));
+  INITIAL_RECETAS.filter((r) => IDS_RECETAS_HIERRO_BASE.includes(r.id)).forEach((rec) => {
+    if (!recIds.has(rec.id)) {
+      recList.push(rec);
+      recIds.add(rec.id);
+    }
+  });
+
+  return { insumos: insList, recetas: recList };
+}
+
 const MANUAL_PLACAS = [
   { titulo: '1. Logo Fijo y Perfil de Empresa', texto: 'Hacé clic arriba a la izquierda en "Subir logo" para guardar el logo de tu empresa para siempre en tu cuenta. En la pestaña Obra completá Nombre, Representante firmante, RUT, Dirección, Correo y Teléfono: quedan por defecto para todos tus presupuestos.' },
   { titulo: '2. Matriz Excel (rendimientos + materiales.xlsx)', texto: 'Desde Administrador podés importar tu planilla matriz (A: Rubro, B: Detalle, C: Sub-rubro, D: Unidad, E: Jornal Peón, F: Jornal Oficial, G+: Materiales y precios en Fila 2). Al crear rubros o materiales nuevos se agregan automáticamente al final y podés descargar el Excel actualizado.' },
@@ -1862,7 +1900,7 @@ export default function App() {
         if (savedCatalog) {
           const parsed = JSON.parse(savedCatalog);
           if (Array.isArray(parsed.insumos) && parsed.insumos.length > 0) {
-            setMasterCatalog(parsed);
+            setMasterCatalog(asegurarModuloHierroEnCatalogo(parsed));
           }
         }
         const savedUsers = localStorage.getItem('presu_reg_users_v4');
@@ -1928,10 +1966,12 @@ export default function App() {
         }
         remoteRecetas.forEach((r) => mapRec.set(r.id, r));
 
-        setMasterCatalog({
-          insumos: Array.from(mapIns.values()),
-          recetas: Array.from(mapRec.values())
-        });
+        setMasterCatalog(
+          asegurarModuloHierroEnCatalogo({
+            insumos: Array.from(mapIns.values()),
+            recetas: Array.from(mapRec.values())
+          })
+        );
       }
     }, () => {});
 
@@ -5124,7 +5164,7 @@ export default function App() {
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs">
-                      <thead className="bg-slate-100 text-[10px] uppercase text-slate-600 border-b">
+                      <thead className="bg-slate-200 text-[10px] uppercase text-slate-700 border-b border-slate-300">
                         <tr>
                           <th className="text-left px-3 py-2">Rubro / Sub-rubro</th>
                           <th className="text-center px-2 py-2 w-14">Unid.</th>
@@ -5138,17 +5178,17 @@ export default function App() {
                       <tbody className="divide-y divide-slate-100">
                         {rubrosActivosConSubrubros.map((grupo) => (
                           <React.Fragment key={grupo.rubroNombre}>
-                            <tr className="bg-slate-50 border-t border-slate-200">
-                              <td colSpan={4} className="px-3 py-1.5 font-extrabold text-slate-800 uppercase text-[11px]">
+                            <tr className="bg-slate-700 text-white border-t border-slate-600">
+                              <td colSpan={4} className="px-3 py-2 font-extrabold text-white uppercase text-[11px] tracking-wide">
                                 {grupo.rubroNombre}
                               </td>
-                              <td className="px-3 py-1.5 text-right font-extrabold text-slate-900">
+                              <td className="px-3 py-2 text-right font-extrabold text-white">
                                 {fmtMoney(grupo.totalRubro)}
                               </td>
-                              <td className="px-3 py-1.5 text-right font-bold text-slate-600">
+                              <td className="px-3 py-2 text-right font-bold text-slate-200">
                                 {fmtMoney(grupo.llssRubro)}
                               </td>
-                              <td className="px-2 py-1.5 text-center text-[10px] font-semibold text-slate-500">
+                              <td className="px-2 py-2 text-center text-[10px] font-semibold text-slate-200">
                                 {grupo.jornalesRubro} jorn.
                               </td>
                             </tr>
@@ -7430,17 +7470,23 @@ function PanelAdministradorView({
   const [editRecId, setEditRecId] = useState(null);
   const [editRecNombre, setEditRecNombre] = useState('');
 
-  const [tipoFusionManual, setTipoFusionManual] = useState('MATERIAL'); // 'MATERIAL' | 'RUBRO'
+  // Estados del unificador manual y pares ignorados en el Depurador
+  const [tipoFusionManual, setTipoFusionManual] = useState('MATERIAL');
   const [idPrincipalManual, setIdPrincipalManual] = useState('');
   const [idAbsorberManual, setIdAbsorberManual] = useState('');
   const [paresIgnorados, setParesIgnorados] = useState({});
 
-  const [insumosEdit, setInsumosEdit] = useState(masterCatalog?.insumos || INITIAL_INSUMOS);
-  const [recetasEdit, setRecetasEdit] = useState(masterCatalog?.recetas || INITIAL_RECETAS);
+  const [insumosEdit, setInsumosEdit] = useState(
+    () => asegurarModuloHierroEnCatalogo(masterCatalog).insumos
+  );
+  const [recetasEdit, setRecetasEdit] = useState(
+    () => asegurarModuloHierroEnCatalogo(masterCatalog).recetas
+  );
 
   useEffect(() => {
-    setInsumosEdit(masterCatalog?.insumos || INITIAL_INSUMOS);
-    setRecetasEdit(masterCatalog?.recetas || INITIAL_RECETAS);
+    const completo = asegurarModuloHierroEnCatalogo(masterCatalog);
+    setInsumosEdit(completo.insumos);
+    setRecetasEdit(completo.recetas);
   }, [masterCatalog]);
 
   // Detector automático de Materiales y Sub-rubros repetidos o muy parecidos
@@ -7533,16 +7579,17 @@ function PanelAdministradorView({
 
       const factorADolar = monedaFila2Excel === 'URU' ? (parseNumeroSeguro(tcExcelImport) || 42.5) : 1;
       const resultado = parsearMatrizExcelRendimientosMateriales(filas2D, factorADolar);
+      const catalogoConHierro = asegurarModuloHierroEnCatalogo(resultado);
 
-      setInsumosEdit(resultado.insumos);
-      setRecetasEdit(resultado.recetas);
+      setInsumosEdit(catalogoConHierro.insumos);
+      setRecetasEdit(catalogoConHierro.recetas);
       await onSaveMasterCatalog({
-        insumos: resultado.insumos,
-        recetas: resultado.recetas
+        insumos: catalogoConHierro.insumos,
+        recetas: catalogoConHierro.recetas
       });
 
       setCsvResumen(
-        `Matriz "${file.name}" publicada: ${resultado.recetas.length} sub-rubros únicos y ${resultado.insumos.length} insumos únicos ` +
+        `Matriz "${file.name}" publicada: ${catalogoConHierro.recetas.length} sub-rubros únicos y ${catalogoConHierro.insumos.length} insumos únicos ` +
           `(depurados automáticamente ${resultado.rubrosUnificados || 0} rubros repetidos y ${resultado.materialesUnificados || 0} materiales repetidos).`
       );
     } catch (err) {
@@ -7788,17 +7835,21 @@ function PanelAdministradorView({
   const recetasFiltradas = useMemo(() => {
     const q = normalizarTexto(filtroRendimientos);
     if (!q) return recetasEdit;
-    return recetasEdit.filter((r) =>
-      normalizarTexto(`${r.codigo || ''} ${r.rubro || ''} ${r.rubroPadre || ''}`).includes(q)
-    );
+    const tokens = q.split(/\s+/).filter(Boolean);
+    return recetasEdit.filter((r) => {
+      const txt = normalizarTexto(`${r.codigo || ''} ${r.rubro || ''} ${r.rubroPadre || ''}`);
+      return tokens.every((t) => txt.includes(t));
+    });
   }, [recetasEdit, filtroRendimientos]);
 
   const materialesFiltrados = useMemo(() => {
     const q = normalizarTexto(filtroMateriales);
     if (!q) return insumosEdit;
-    return insumosEdit.filter((i) =>
-      normalizarTexto(`${i.codigo || ''} ${i.familia || ''} ${i.nombre || ''}`).includes(q)
-    );
+    const tokens = q.split(/\s+/).filter(Boolean);
+    return insumosEdit.filter((i) => {
+      const txt = normalizarTexto(`${i.codigo || ''} ${i.familia || ''} ${i.nombre || ''}`);
+      return tokens.every((t) => txt.includes(t));
+    });
   }, [insumosEdit, filtroMateriales]);
 
   return (
