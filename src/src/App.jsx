@@ -4216,8 +4216,16 @@ export default function App() {
       ? 'Imprimir Recetas'
       : 'Imprimir';
 
+  const esPresupuestoFijo = !isAdminSession && vistaActiva === 0;
+
   return (
-    <div className="min-h-screen bg-slate-100 print:bg-white text-slate-900 flex">
+    <div
+      className={`bg-slate-100 print:bg-white text-slate-900 flex ${
+        esPresupuestoFijo
+          ? 'h-screen overflow-hidden print:h-auto print:overflow-visible'
+          : 'min-h-screen'
+      }`}
+    >
       {/* INPUT OCULTO PARA SUBIR EL LOGO PERMANENTE DE LA EMPRESA */}
       <input
         ref={logoInputRef}
@@ -4307,7 +4315,11 @@ export default function App() {
       </aside>
 
       {/* CONTENEDOR DERECHO PRINCIPAL */}
-      <div className="flex-1 min-w-0 flex flex-col pl-16 print:pl-0">
+      <div
+        className={`flex-1 min-w-0 flex flex-col pl-16 print:pl-0 ${
+          esPresupuestoFijo ? 'h-full overflow-hidden print:h-auto print:overflow-visible' : ''
+        }`}
+      >
         {/* CABECERA SUPERIOR EN NEGRO A JUEGO CON LA FAJA LATERAL */}
         <header className="bg-slate-950 text-white border-b border-slate-800/80 sticky top-0 z-30 print:hidden">
           <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center justify-between gap-3">
@@ -4695,9 +4707,13 @@ export default function App() {
         {/* ====================================================================
             CONTENIDO INTERACTIVO EN PANTALLA
         ==================================================================== */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-2.5 space-y-2.5 print:hidden">
+        <main
+          className={`flex-1 max-w-7xl w-full mx-auto px-4 py-2.5 space-y-2.5 print:hidden ${
+            esPresupuestoFijo ? 'min-h-0 flex flex-col overflow-hidden' : ''
+          }`}
+        >
           {!isAdminSession && vistaActiva !== 5 && (
-            <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+            <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 shrink-0">
               <CompactKpiButton
                 label="Costo Directo"
                 value={fmtMoney(totalesObra.costoDirecto)}
@@ -4983,9 +4999,9 @@ export default function App() {
               PESTAÑA "PRESUPUESTO" (CÓMPUTO, BUSCADOR INTELIGENTE Y CALCULADORA)
           ==================================================================== */}
           {vistaActiva === 0 && (
-            <section className="space-y-2.5">
+            <section className="flex-1 min-h-0 flex flex-col gap-2.5">
               {/* BARRA DE ACCIONES Y BUSCADOR INTELIGENTE */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3 shadow-sm">
+              <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3 shadow-sm shrink-0 relative z-20">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -5167,7 +5183,7 @@ export default function App() {
               </div>
 
               {/* TABLA DE RUBROS Y SUB-RUBROS CARGADOS */}
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex-1 min-h-0 flex flex-col">
                 {rubrosActivosConSubrubros.length === 0 ? (
                   <div className="p-10 text-center space-y-2 text-xs text-slate-500">
                     <div className="font-bold text-slate-700 text-sm">
@@ -5180,9 +5196,9 @@ export default function App() {
                     </p>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="flex-1 min-h-0 overflow-auto">
                     <table className="w-full text-xs">
-                      <thead className="bg-slate-200 text-[10px] uppercase text-slate-700 border-b border-slate-300">
+                      <thead className="bg-slate-200 text-[10px] uppercase text-slate-700 border-b border-slate-300 sticky top-0 z-10">
                         <tr>
                           <th className="text-left px-3 py-2">Rubro / Sub-rubro</th>
                           <th className="text-center px-2 py-2 w-14">Unid.</th>
@@ -5982,6 +5998,8 @@ export default function App() {
               masterCatalog={masterCatalog}
               proposals={proposals}
               onApproveProposal={aprobarPropuestaAdmin}
+              onOpenNewSubrubro={() => abrirEditorSubrubroNuevo('')}
+              onEditReceta={(rec) => abrirEditorSubrubroExistente(rec)}
               onRenameInsumoGlobal={guardarRenombradoInsumoGlobal}
               onRenameRecetaGlobal={guardarRenombradoRecetaGlobal}
               onMergeInsumosGlobal={fusionarInsumosGlobalmente}
@@ -7574,6 +7592,8 @@ function PanelAdministradorView({
   masterCatalog,
   proposals = [],
   onApproveProposal,
+  onOpenNewSubrubro,
+  onEditReceta,
   onRenameInsumoGlobal,
   onRenameRecetaGlobal,
   onMergeInsumosGlobal,
@@ -8522,22 +8542,7 @@ function PanelAdministradorView({
             <h3 className="font-bold text-sm text-slate-800">1) Sub-rubros / Rendimientos ({recetasEdit.length})</h3>
             <button
               type="button"
-              onClick={() =>
-                setRecetasEdit((p) => [
-                  ...p,
-                  {
-                    id: 'rec-adm-' + Date.now(),
-                    codigo: `SUB-${p.length + 1}`,
-                    rubroPadre: '03. Mampostería y Cerramientos',
-                    rubro: 'Nuevo sub-rubro',
-                    unidad: 'm²',
-                    rendimientoHs: 1,
-                    ordenMatriz: p.length + 1,
-                    scope: 'GLOBAL',
-                    insumos: []
-                  }
-                ])
-              }
+              onClick={() => onOpenNewSubrubro?.()}
               className="text-xs font-bold text-blue-600 hover:underline"
             >
               + Nuevo sub-rubro
@@ -8593,6 +8598,13 @@ function PanelAdministradorView({
                   <span className="text-slate-500">
                     {r.rendimientoHs || 0} hs/{r.unidad || 'm²'}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => onEditReceta?.(r)}
+                    className="text-indigo-600 hover:underline font-semibold"
+                  >
+                    Editar
+                  </button>
                   <button
                     type="button"
                     onClick={() => setRecetasEdit((p) => p.filter((x) => x.id !== r.id))}
