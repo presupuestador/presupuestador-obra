@@ -1573,6 +1573,7 @@ export default function App() {
   // Buscador inteligente en Presupuesto
   const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
   const [subSeleccionadoId, setSubSeleccionadoId] = useState('');
+  const [idxSugSubrubro, setIdxSugSubrubro] = useState(0);
   const [cantidadSeleccionada, setCantidadSeleccionada] = useState(1);
   const [precioSeleccionadoDisplay, setPrecioSeleccionadoDisplay] = useState(0);
 
@@ -1583,6 +1584,7 @@ export default function App() {
     { id: 'ref-1', referencia: 'Ref 1', veces: '1', largo: '1', ancho: '1', alto: '0.2', perfilNombre: '', pesoKgM: '0', largoBarra: 12, tipoPerfil: 'HIERRO' }
   ]);
   const [calcPerfilFocoIdx, setCalcPerfilFocoIdx] = useState(null);
+  const [idxPerfilCalc, setIdxPerfilCalc] = useState(0);
 
   // Pantalla independiente UNIFICADA para crear o editar Sub-rubros (Presupuesto y Recetas)
   const [editorSubOpen, setEditorSubOpen] = useState(false);
@@ -1590,6 +1592,7 @@ export default function App() {
   const [editorSubMoneda, setEditorSubMoneda] = useState('USD'); // 'USD' | 'URU'
   const [filtroRefNuevoSub, setFiltroRefNuevoSub] = useState('');
   const [mostrarListaRefNuevoSub, setMostrarListaRefNuevoSub] = useState(false);
+  const [idxRefNuevoSub, setIdxRefNuevoSub] = useState(0);
   const [refUsadaNombre, setRefUsadaNombre] = useState('');
   const [editorSubForm, setEditorSubForm] = useState({
     recetaId: null,
@@ -1603,6 +1606,7 @@ export default function App() {
     componentes: []
   });
   const [editorLineaFocoId, setEditorLineaFocoId] = useState(null);
+  const [idxMatEditor, setIdxMatEditor] = useState(0);
   const [editorNuevoInsumoOpen, setEditorNuevoInsumoOpen] = useState(false);
   const [editorNuevoInsumoForm, setEditorNuevoInsumoForm] = useState({
     nombre: '',
@@ -4428,7 +4432,6 @@ export default function App() {
               <thead>
                 <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
                   <th className="py-2 pr-2 text-left w-9 font-semibold">N°</th>
-                  <th className="py-2 px-2 text-left w-48 font-semibold">Rubro</th>
                   <th className="py-2 px-2 text-left font-semibold">Sub-rubro</th>
                   <th className="py-2 px-2 text-center w-14 font-semibold">Unidad</th>
                   <th className="py-2 px-2 text-right w-20 font-semibold">Cantidad</th>
@@ -4439,96 +4442,77 @@ export default function App() {
               </thead>
               <tbody className="divide-y divide-neutral-200">
                 {(() => {
-                  const filasOrdenadas = [];
-                  rubrosActivosConSubrubros.forEach((g) => {
-                    const nombreRubroLimpio = String(g.rubroNombre || '').replace(/^\d+\s*[.-]\s*/, '');
-                    g.subrubros.forEach((sr) => {
-                      filasOrdenadas.push({ sr, nombreRubroLimpio });
-                    });
-                  });
-
-                  return filasOrdenadas.map(({ sr, nombreRubroLimpio }, idx) => {
-                    const m = calcularMetricasSubrubro(sr);
-                    const pUnitPrint = (m.pUnitUsd * factorMoneda).toLocaleString('es-UY', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2
-                    });
-                    return (
-                      <tr key={sr.id}>
-                        <td className="py-2 pr-2 text-neutral-500">{idx + 1}</td>
-                        <td className="py-2 px-2 text-neutral-700 truncate max-w-[180px]">{nombreRubroLimpio}</td>
-                        <td className="py-2 px-2 font-medium text-neutral-950">{sr.nombre}</td>
-                        <td className="py-2 px-2 text-center text-neutral-600">{sr.unidad}</td>
-                        <td className="py-2 px-2 text-right text-neutral-900">
-                          {m.cant.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
+                  let nroCorrido = 0;
+                  return rubrosActivosConSubrubros.map((g) => (
+                    <React.Fragment key={g.rubroNombre}>
+                      <tr className="bg-neutral-200 border-t border-b border-neutral-700">
+                        <td
+                          colSpan={5}
+                          className="py-2 px-2 font-extrabold uppercase text-[11px] text-neutral-950 tracking-wide"
+                        >
+                          {g.rubroNombre}
                         </td>
-                        <td className="py-2 px-2 text-right text-neutral-900">
-                          {simboloMoneda(config.moneda)} {pUnitPrint}
+                        <td className="py-2 px-2 text-right font-extrabold text-neutral-950">
+                          {fmtMoney(g.totalRubro)}
                         </td>
-                        <td className="py-2 px-2 text-right font-semibold text-neutral-950">
-                          {fmtMoney(m.subUsd)}
-                        </td>
-                        <td className="py-2 pl-2 text-right text-neutral-700">
-                          {fmtMoney(m.llssUsd)}
+                        <td className="py-2 pl-2 text-right font-bold text-neutral-800">
+                          {fmtMoney(g.llssRubro)}
                         </td>
                       </tr>
-                    );
-                  });
+                      {g.subrubros.map((sr) => {
+                        nroCorrido += 1;
+                        const m = calcularMetricasSubrubro(sr);
+                        const pUnitPrint = (m.pUnitUsd * factorMoneda).toLocaleString('es-UY', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2
+                        });
+                        return (
+                          <tr key={sr.id}>
+                            <td className="py-1.5 pr-2 text-neutral-500">{nroCorrido}</td>
+                            <td className="py-1.5 px-2 font-medium text-neutral-950">{sr.nombre}</td>
+                            <td className="py-1.5 px-2 text-center text-neutral-600">{sr.unidad}</td>
+                            <td className="py-1.5 px-2 text-right text-neutral-900">
+                              {m.cant.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
+                            </td>
+                            <td className="py-1.5 px-2 text-right text-neutral-900">
+                              {simboloMoneda(config.moneda)} {pUnitPrint}
+                            </td>
+                            <td className="py-1.5 px-2 text-right font-semibold text-neutral-950">
+                              {fmtMoney(m.subUsd)}
+                            </td>
+                            <td className="py-1.5 pl-2 text-right text-neutral-700">
+                              {fmtMoney(m.llssUsd)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </React.Fragment>
+                  ));
                 })()}
               </tbody>
-              <tfoot>
-                <tr className="border-t-2 border-neutral-900">
-                  <td colSpan={6} className="pt-3 pb-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
-                    Subtotales
-                  </td>
-                  <td className="pt-3 pb-1.5 px-2 text-right font-bold text-neutral-950">
-                    {fmtMoney(totalesObra.sumaSubtotales)}
-                  </td>
-                  <td className="pt-3 pb-1.5 pl-2 text-right font-semibold text-neutral-700">
-                    {fmtMoney(totalesObra.llssMonto)}
-                  </td>
-                </tr>
-                <tr>
-                  <td colSpan={6} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
-                    Leyes Sociales — LLSS ({config.llssPct || 0}% s/ Mano de Obra)
-                  </td>
-                  <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
-                    {fmtMoney(totalesObra.llssMonto)}
-                  </td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td colSpan={6} className="py-1.5 px-2 text-right uppercase text-[11px] font-semibold text-neutral-600">
-                    IVA ({config.ivaPct || 0}% — {config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'})
-                  </td>
-                  <td className="py-1.5 px-2 text-right font-semibold text-neutral-900">
-                    {fmtMoney(totalesObra.ivaMonto)}
-                  </td>
-                  <td></td>
-                </tr>
-                <tr className="border-t-2 border-neutral-900">
-                  <td colSpan={6} className="py-3 px-2 text-right uppercase text-sm font-extrabold text-neutral-950">
-                    Total Presupuesto de Obra
-                  </td>
-                  <td className="py-3 px-2 text-right text-sm font-extrabold text-neutral-950">
-                    {fmtMoney(totalesObra.totalCostoObra)}
-                  </td>
-                  <td></td>
-                </tr>
-              </tfoot>
             </table>
 
-            <div className="mt-16 pt-6 flex items-end justify-between text-xs">
-              <div className="text-[11px] text-neutral-500">
-                Validez del presupuesto: {config.vigenciaDias || 60} días · Modalidad:{' '}
-                {config.tipoObra === 'ADMINISTRACION' ? 'Por Administración' : 'Por Contrato'}
-              </div>
-              <div className="w-72 border-t border-neutral-900 pt-2 text-center space-y-0.5">
-                {representanteEmpresaImpresion && (
-                  <div className="font-bold text-neutral-950">{representanteEmpresaImpresion}</div>
-                )}
-                <div className="text-[11px] uppercase tracking-wider text-neutral-600">
-                  {nombreEmpresaImpresion}
+            <div className="mt-4 pt-3 border-t-2 border-neutral-900 text-xs break-inside-avoid">
+              <div className="ml-auto max-w-md space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="uppercase text-[11px] font-semibold text-neutral-600">Subtotales</span>
+                  <span className="font-bold text-neutral-950">{fmtMoney(totalesObra.sumaSubtotales)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="uppercase text-[11px] font-semibold text-neutral-600">
+                    Leyes Sociales — LLSS ({config.llssPct || 0}% s/ Mano de Obra)
+                  </span>
+                  <span className="font-semibold text-neutral-900">{fmtMoney(totalesObra.llssMonto)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="uppercase text-[11px] font-semibold text-neutral-600">
+                    IVA ({config.ivaPct || 0}% — {config.tipoObra === 'ADMINISTRACION' ? 'Administración' : 'Contrato'})
+                  </span>
+                  <span className="font-semibold text-neutral-900">{fmtMoney(totalesObra.ivaMonto)}</span>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t-2 border-neutral-900 text-sm font-extrabold text-neutral-950">
+                  <span className="uppercase">Total Presupuesto de Obra</span>
+                  <span>{fmtMoney(totalesObra.totalCostoObra)}</span>
                 </div>
               </div>
             </div>
@@ -5049,7 +5033,7 @@ export default function App() {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end text-xs">
                   <div className="md:col-span-6 relative">
                     <label className="text-[10px] font-bold uppercase text-slate-500">
-                      Buscar sub-rubro ({catalogoSubrubros.length} disponibles — ej: pilares de hierro, vigas, ticholo)
+                      Buscar sub-rubro ({catalogoSubrubros.length} disponibles — ↑/↓ y Enter para elegir)
                     </label>
                     <div className="relative mt-0.5">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
@@ -5059,6 +5043,37 @@ export default function App() {
                         onChange={(e) => {
                           setBusquedaSubrubro(e.target.value);
                           setSubSeleccionadoId('');
+                          setIdxSugSubrubro(0);
+                        }}
+                        onKeyDown={(e) => {
+                          const listaVisible = sugerenciasSubrubrosFiltradas.slice(0, 25);
+                          if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            if (listaVisible.length > 0) {
+                              setIdxSugSubrubro((prev) => (prev + 1) % listaVisible.length);
+                            }
+                          } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            if (listaVisible.length > 0) {
+                              setIdxSugSubrubro((prev) => (prev - 1 + listaVisible.length) % listaVisible.length);
+                            }
+                          } else if (e.key === 'Enter') {
+                            if (busquedaSubrubro.trim().length > 0 && !subSeleccionadoId) {
+                              e.preventDefault();
+                              if (listaVisible.length > 0) {
+                                const elegido = listaVisible[idxSugSubrubro] || listaVisible[0];
+                                if (elegido) seleccionarSubrubroDelBuscador(elegido);
+                              } else {
+                                abrirEditorSubrubroNuevo(busquedaSubrubro);
+                              }
+                            } else if (subSeleccionadoId) {
+                              e.preventDefault();
+                              agregarSubrubroDirectoAlPresupuesto();
+                            }
+                          } else if (e.key === 'Escape') {
+                            setBusquedaSubrubro('');
+                            setSubSeleccionadoId('');
+                          }
                         }}
                         placeholder="Escribí para filtrar sub-rubros..."
                         className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-300 font-medium focus:outline-none focus:border-blue-600"
@@ -5080,12 +5095,15 @@ export default function App() {
                             </button>
                           </div>
                         ) : (
-                          sugerenciasSubrubrosFiltradas.slice(0, 25).map((item) => (
+                          sugerenciasSubrubrosFiltradas.slice(0, 25).map((item, idx) => (
                             <button
                               key={item.recetaId}
                               type="button"
+                              onMouseEnter={() => setIdxSugSubrubro(idx)}
                               onClick={() => seleccionarSubrubroDelBuscador(item)}
-                              className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center justify-between gap-2"
+                              className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition ${
+                                idx === idxSugSubrubro ? 'bg-blue-100' : 'hover:bg-blue-50'
+                              }`}
                             >
                               <div className="min-w-0">
                                 <div className="font-semibold text-slate-900 truncate">{item.nombre}</div>
@@ -6102,49 +6120,85 @@ export default function App() {
                         </div>
                         <div className="relative">
                           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                          <input
-                            type="text"
-                            value={filtroRefNuevoSub}
-                            onFocus={() => setMostrarListaRefNuevoSub(true)}
-                            onBlur={() => setTimeout(() => setMostrarListaRefNuevoSub(false), 180)}
-                            onChange={(e) => {
-                              setFiltroRefNuevoSub(e.target.value);
-                              setMostrarListaRefNuevoSub(true);
-                            }}
-                            placeholder="Buscá un rubro parecido para copiar su lista de materiales y mano de obra (ej: vigas de hierro, muro ticholo)..."
-                            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-indigo-300 bg-white text-xs font-medium"
-                          />
-                          {mostrarListaRefNuevoSub && (
-                            <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-indigo-300 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y">
-                              {recetasEfectivas
-                                .filter((r) => {
-                                  const q = normalizarTexto(filtroRefNuevoSub);
-                                  if (!q) return true;
-                                  return q
-                                    .split(/\s+/)
-                                    .filter(Boolean)
-                                    .every((tok) =>
-                                      normalizarTexto(`${r.codigo} ${r.rubro} ${r.rubroPadre}`).includes(tok)
-                                    );
-                                })
-                                .slice(0, 20)
-                                .map((cand) => (
-                                  <button
-                                    key={cand.id}
-                                    type="button"
-                                    onMouseDown={(e) => {
+                          {(() => {
+                            const listaRefCands = recetasEfectivas
+                              .filter((r) => {
+                                const q = normalizarTexto(filtroRefNuevoSub);
+                                if (!q) return true;
+                                return q
+                                  .split(/\s+/)
+                                  .filter(Boolean)
+                                  .every((tok) =>
+                                    normalizarTexto(`${r.codigo} ${r.rubro} ${r.rubroPadre}`).includes(tok)
+                                  );
+                              })
+                              .slice(0, 20);
+
+                            return (
+                              <>
+                                <input
+                                  type="text"
+                                  value={filtroRefNuevoSub}
+                                  onFocus={() => {
+                                    setMostrarListaRefNuevoSub(true);
+                                    setIdxRefNuevoSub(0);
+                                  }}
+                                  onBlur={() => setTimeout(() => setMostrarListaRefNuevoSub(false), 180)}
+                                  onChange={(e) => {
+                                    setFiltroRefNuevoSub(e.target.value);
+                                    setMostrarListaRefNuevoSub(true);
+                                    setIdxRefNuevoSub(0);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (!mostrarListaRefNuevoSub) return;
+                                    if (e.key === 'ArrowDown') {
                                       e.preventDefault();
-                                      aplicarRubroDeReferenciaEnNuevo(cand);
-                                    }}
-                                    className="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs"
-                                  >
-                                    <span className="font-semibold text-slate-800 truncate">{cand.rubro}</span>
-                                    <span className="text-[10px] font-bold text-indigo-700 shrink-0">
-                                      {cand.unidad} · {(cand.insumos || []).length} ins.
-                                    </span>
-                                  </button>
-                                ))}
-                            </div>
+                                      if (listaRefCands.length > 0) {
+                                        setIdxRefNuevoSub((p) => (p + 1) % listaRefCands.length);
+                                      }
+                                    } else if (e.key === 'ArrowUp') {
+                                      e.preventDefault();
+                                      if (listaRefCands.length > 0) {
+                                        setIdxRefNuevoSub((p) => (p - 1 + listaRefCands.length) % listaRefCands.length);
+                                      }
+                                    } else if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      const elegido = listaRefCands[idxRefNuevoSub] || listaRefCands[0];
+                                      if (elegido) aplicarRubroDeReferenciaEnNuevo(elegido);
+                                    } else if (e.key === 'Escape') {
+                                      setMostrarListaRefNuevoSub(false);
+                                    }
+                                  }}
+                                  placeholder="Buscá un rubro parecido para copiar su lista de materiales y mano de obra (↑/↓ y Enter)..."
+                                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-indigo-300 bg-white text-xs font-medium"
+                                />
+                                {mostrarListaRefNuevoSub && (
+                                  <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-indigo-300 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y">
+                                    {listaRefCands.map((cand, idx) => (
+                                      <button
+                                        key={cand.id}
+                                        type="button"
+                                        onMouseEnter={() => setIdxRefNuevoSub(idx)}
+                                        onMouseDown={(e) => {
+                                          e.preventDefault();
+                                          aplicarRubroDeReferenciaEnNuevo(cand);
+                                        }}
+                                        className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs ${
+                                          idx === idxRefNuevoSub ? 'bg-indigo-100' : 'hover:bg-indigo-50'
+                                        }`}
+                                      >
+                                        <span className="font-semibold text-slate-800 truncate">{cand.rubro}</span>
+                                        <span className="text-[10px] font-bold text-indigo-700 shrink-0">
+                                          {cand.unidad} · {(cand.insumos || []).length} ins.
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
+                        </div>
                           )}
                         </div>
                         {refUsadaNombre && (
@@ -6350,7 +6404,10 @@ export default function App() {
                                         type="text"
                                         autoFocus={editorLineaFocoId === comp.id}
                                         value={comp.filtroTexto}
-                                        onFocus={() => setEditorLineaFocoId(comp.id)}
+                                        onFocus={() => {
+                                          setEditorLineaFocoId(comp.id);
+                                          setIdxMatEditor(0);
+                                        }}
                                         onBlur={() => {
                                           setTimeout(() => {
                                             setEditorLineaFocoId((actual) => (actual === comp.id ? null : actual));
@@ -6359,6 +6416,7 @@ export default function App() {
                                         onChange={(e) => {
                                           const val = e.target.value;
                                           setEditorLineaFocoId(comp.id);
+                                          setIdxMatEditor(0);
                                           setEditorSubForm((p) => ({
                                             ...p,
                                             componentes: p.componentes.map((x) =>
@@ -6367,6 +6425,36 @@ export default function App() {
                                                 : x
                                             )
                                           }));
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (editorLineaFocoId !== comp.id) return;
+                                          if (e.key === 'ArrowDown') {
+                                            e.preventDefault();
+                                            if (coincidenciasMat.length > 0) {
+                                              setIdxMatEditor((p) => (p + 1) % coincidenciasMat.length);
+                                            }
+                                          } else if (e.key === 'ArrowUp') {
+                                            e.preventDefault();
+                                            if (coincidenciasMat.length > 0) {
+                                              setIdxMatEditor((p) => (p - 1 + coincidenciasMat.length) % coincidenciasMat.length);
+                                            }
+                                          } else if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            const elegido = coincidenciasMat[idxMatEditor] || coincidenciasMat[0];
+                                            if (elegido) {
+                                              setEditorSubForm((p) => ({
+                                                ...p,
+                                                componentes: p.componentes.map((x) =>
+                                                  x.id === comp.id
+                                                    ? { ...x, insumoId: elegido.id, filtroTexto: elegido.nombre }
+                                                    : x
+                                                )
+                                              }));
+                                              setEditorLineaFocoId(null);
+                                            }
+                                          } else if (e.key === 'Escape') {
+                                            setEditorLineaFocoId(null);
+                                          }
                                         }}
                                         placeholder="Filtrar material (ej: vidrio 8, perfil, cemento)..."
                                         className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-medium"
@@ -6396,7 +6484,7 @@ export default function App() {
                                               </button>
                                             </div>
                                           ) : (
-                                            coincidenciasMat.map((cand) => {
+                                            coincidenciasMat.map((cand, idxCand) => {
                                               const pCand = Number(
                                                 ((Number(cand.precioEfectivo ?? cand.precio) || 0) * factorEd).toFixed(2)
                                               );
@@ -6404,6 +6492,7 @@ export default function App() {
                                                 <button
                                                   key={cand.id}
                                                   type="button"
+                                                  onMouseEnter={() => setIdxMatEditor(idxCand)}
                                                   onMouseDown={(e) => {
                                                     e.preventDefault();
                                                     setEditorSubForm((p) => ({
@@ -6420,7 +6509,9 @@ export default function App() {
                                                     }));
                                                     setEditorLineaFocoId(null);
                                                   }}
-                                                  className="w-full text-left px-3 py-1.5 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs"
+                                                  className={`w-full text-left px-3 py-1.5 flex items-center justify-between gap-2 text-xs ${
+                                                    idxCand === idxMatEditor ? 'bg-indigo-100' : 'hover:bg-indigo-50'
+                                                  }`}
                                                 >
                                                   <span className="font-medium text-slate-800 truncate">
                                                     {cand.nombre}
@@ -6738,7 +6829,10 @@ export default function App() {
                           <input
                             type="text"
                             value={fila.perfilNombre || ''}
-                            onFocus={() => setCalcPerfilFocoIdx(idx)}
+                            onFocus={() => {
+                              setCalcPerfilFocoIdx(idx);
+                              setIdxPerfilCalc(0);
+                            }}
                             onBlur={() =>
                               setTimeout(() => {
                                 setCalcPerfilFocoIdx((actual) => (actual === idx ? null : actual));
@@ -6747,9 +6841,45 @@ export default function App() {
                             onChange={(e) => {
                               const val = e.target.value;
                               setCalcPerfilFocoIdx(idx);
+                              setIdxPerfilCalc(0);
                               setCalcRefs((p) =>
                                 p.map((r, i) => (i === idx ? { ...r, perfilNombre: val } : r))
                               );
+                            }}
+                            onKeyDown={(e) => {
+                              if (calcPerfilFocoIdx !== idx) return;
+                              if (e.key === 'ArrowDown') {
+                                e.preventDefault();
+                                if (coincidenciasPerfiles.length > 0) {
+                                  setIdxPerfilCalc((p) => (p + 1) % coincidenciasPerfiles.length);
+                                }
+                              } else if (e.key === 'ArrowUp') {
+                                e.preventDefault();
+                                if (coincidenciasPerfiles.length > 0) {
+                                  setIdxPerfilCalc((p) => (p - 1 + coincidenciasPerfiles.length) % coincidenciasPerfiles.length);
+                                }
+                              } else if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const perf = coincidenciasPerfiles[idxPerfilCalc] || coincidenciasPerfiles[0];
+                                if (perf) {
+                                  setCalcRefs((p) =>
+                                    p.map((r, i) =>
+                                      i === idx
+                                        ? {
+                                            ...r,
+                                            perfilNombre: perf.nombre,
+                                            pesoKgM: String(perf.pesoKgM),
+                                            largoBarra: perf.largoBarra,
+                                            tipoPerfil: perf.tipo
+                                          }
+                                        : r
+                                    )
+                                  );
+                                  setCalcPerfilFocoIdx(null);
+                                }
+                              } else if (e.key === 'Escape') {
+                                setCalcPerfilFocoIdx(null);
+                              }
                             }}
                             placeholder="Filtrar: IPN 160, UPN, HEB, Tubo, C Galv..."
                             className="w-full rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5 font-semibold text-slate-900"
@@ -6761,10 +6891,11 @@ export default function App() {
                                   Perfil personalizado: ingresá el peso en <strong>kg/m</strong> al costado.
                                 </div>
                               ) : (
-                                coincidenciasPerfiles.map((perf) => (
+                                coincidenciasPerfiles.map((perf, idxP) => (
                                   <button
                                     key={perf.id}
                                     type="button"
+                                    onMouseEnter={() => setIdxPerfilCalc(idxP)}
                                     onMouseDown={(e) => {
                                       e.preventDefault();
                                       setCalcRefs((p) =>
@@ -6782,7 +6913,9 @@ export default function App() {
                                       );
                                       setCalcPerfilFocoIdx(null);
                                     }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs"
+                                    className={`w-full text-left px-3 py-1.5 flex items-center justify-between gap-2 text-xs ${
+                                      idxP === idxPerfilCalc ? 'bg-indigo-100' : 'hover:bg-indigo-50'
+                                    }`}
                                   >
                                     <span className="font-bold text-slate-800">{perf.nombre}</span>
                                     <span className="text-[11px] font-semibold text-indigo-700 shrink-0">
@@ -7448,33 +7581,33 @@ function PanelAdministradorView({
   onMergeInsumosGlobal,
   onMergeRecetasGlobal,
   onKeepPrivateProposal,
-  onUpdateSystemSettings,
-  onSaveMasterCatalog
-}) {
-  const [clave, setClave] = useState(systemSettings.claveMaestra || 'admin123');
-  const [filtroRendimientos, setFiltroRendimientos] = useState('');
-  const [filtroMateriales, setFiltroMateriales] = useState('');
-  const [csvResumen, setCsvResumen] = useState('');
-
-  // Estados para importación/exportación de Matriz Excel (.xlsx)
-  const [monedaFila2Excel, setMonedaFila2Excel] = useState('URU'); // 'URU' ($) | 'USD'
-  const [tcExcelImport, setTcExcelImport] = useState(42.5);
-  const [procesandoMatrizExcel, setProcesandoMatrizExcel] = useState(false);
-
-  const [vistaAdminExtra, setVistaAdminExtra] = useState(null); // null | 'EMPRESAS' | 'PRESUPUESTOS' | 'DEPURADOR'
-  const [presupuestosEmpresas, setPresupuestosEmpresas] = useState([]);
-  const [cargandoPresupuestos, setCargandoPresupuestos] = useState(false);
-
-  const [editMatId, setEditMatId] = useState(null);
-  const [editMatNombre, setEditMatNombre] = useState('');
-  const [editRecId, setEditRecId] = useState(null);
-  const [editRecNombre, setEditRecNombre] = useState('');
-
-  // Estados del unificador manual y pares ignorados en el Depurador
+  // Estados del unificador manual y pares ignorados en el Depurador (persistidos en nube y local)
   const [tipoFusionManual, setTipoFusionManual] = useState('MATERIAL');
   const [idPrincipalManual, setIdPrincipalManual] = useState('');
   const [idAbsorberManual, setIdAbsorberManual] = useState('');
-  const [paresIgnorados, setParesIgnorados] = useState({});
+  const [paresIgnorados, setParesIgnorados] = useState(() => {
+    let locales = {};
+    try {
+      const raw = localStorage.getItem('presu_pares_ignorados_v1');
+      if (raw) locales = JSON.parse(raw) || {};
+    } catch {}
+    return { ...locales, ...(systemSettings?.paresIgnoradosDepurador || {}) };
+  });
+
+  useEffect(() => {
+    if (systemSettings?.paresIgnoradosDepurador) {
+      setParesIgnorados((prev) => ({ ...prev, ...systemSettings.paresIgnoradosDepurador }));
+    }
+  }, [systemSettings?.paresIgnoradosDepurador]);
+
+  const ignorarParPermanentemente = async (keyPar) => {
+    const next = { ...paresIgnorados, [keyPar]: true };
+    setParesIgnorados(next);
+    try {
+      localStorage.setItem('presu_pares_ignorados_v1', JSON.stringify(next));
+    } catch {}
+    await onUpdateSystemSettings?.({ paresIgnoradosDepurador: next });
+  };
 
   const [insumosEdit, setInsumosEdit] = useState(
     () => asegurarModuloHierroEnCatalogo(masterCatalog).insumos
@@ -7495,8 +7628,9 @@ function PanelAdministradorView({
     const mats = insumosEdit.filter((i) => !esInsumoManoDeObra(i));
     for (let i = 0; i < mats.length; i++) {
       for (let j = i + 1; j < mats.length; j++) {
-        const keyPar = `M_${mats[i].id}_${mats[j].id}`;
-        if (paresIgnorados[keyPar]) continue;
+        const [id1, id2] = [String(mats[i].id), String(mats[j].id)].sort();
+        const keyPar = `M_${id1}_${id2}`;
+        if (paresIgnorados[keyPar] || paresIgnorados[`M_${mats[i].id}_${mats[j].id}`]) continue;
         const sim = calcularSimilitudTextos(mats[i].nombre, mats[j].nombre);
         if (sim >= 0.72) {
           paresMat.push({ keyPar, sim, a: mats[i], b: mats[j] });
@@ -7508,8 +7642,9 @@ function PanelAdministradorView({
     const paresRec = [];
     for (let i = 0; i < recetasEdit.length; i++) {
       for (let j = i + 1; j < recetasEdit.length; j++) {
-        const keyPar = `R_${recetasEdit[i].id}_${recetasEdit[j].id}`;
-        if (paresIgnorados[keyPar]) continue;
+        const [id1, id2] = [String(recetasEdit[i].id), String(recetasEdit[j].id)].sort();
+        const keyPar = `R_${id1}_${id2}`;
+        if (paresIgnorados[keyPar] || paresIgnorados[`R_${recetasEdit[i].id}_${recetasEdit[j].id}`]) continue;
         const sim = calcularSimilitudTextos(recetasEdit[i].rubro, recetasEdit[j].rubro);
         if (sim >= 0.74) {
           paresRec.push({ keyPar, sim, a: recetasEdit[i], b: recetasEdit[j] });
@@ -8131,7 +8266,7 @@ function PanelAdministradorView({
                         <span>Coincidencia {Math.round(par.sim * 100)}%</span>
                         <button
                           type="button"
-                          onClick={() => setParesIgnorados((p) => ({ ...p, [par.keyPar]: true }))}
+                          onClick={() => ignorarParPermanentemente(par.keyPar)}
                           className="text-slate-400 hover:text-slate-700"
                         >
                           Son distintos (ignorar)
@@ -8181,7 +8316,7 @@ function PanelAdministradorView({
                         <span>Coincidencia {Math.round(par.sim * 100)}%</span>
                         <button
                           type="button"
-                          onClick={() => setParesIgnorados((p) => ({ ...p, [par.keyPar]: true }))}
+                          onClick={() => ignorarParPermanentemente(par.keyPar)}
                           className="text-slate-400 hover:text-slate-700"
                         >
                           Son distintos (ignorar)
