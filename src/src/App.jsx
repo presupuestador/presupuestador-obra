@@ -304,6 +304,67 @@ const BIBLIOTECA_PERFILES_METALICOS = [
   { id: 'ang-63x63x6.35', nombre: 'Ángulo Hierro L 63x63x6.35', tipo: 'HIERRO', familia: 'ANGULO', pesoKgM: 5.95, largoBarra: 6, precioRefUsdKg: 2.35 }
 ];
 
+// ============================================================================
+// RENDIMIENTOS POR PIEZA PARA CERCHAS (estimados de taller, ajustables)
+// ============================================================================
+const RINDE_CERCHA = {
+  cordon: { 3: [0.07, 12], 4: [0.12, 18], 6: [0.26, 35] }, // mm: [kg electrodo/m, min herrero/m]
+  armadoMin: 6, peonSobreHerrero: 0.7, pintadoMinM2: 15, antioxidoLtM2: 0.22,
+  cm2PorDiscoCorte: 120, mPorDiscoDesbaste: 10, extraInclinada: 1.15
+};
+const ALAS_MM = {
+  IPN: { 80: 42, 100: 50, 120: 58, 140: 66, 160: 74, 180: 82, 200: 90, 220: 98, 240: 106, 260: 113, 300: 125 },
+  UPN: { 80: 45, 100: 50, 120: 55, 140: 60, 160: 65, 180: 70, 200: 75, 220: 80 },
+  IPE: { 100: 55, 120: 64, 140: 73, 160: 82, 180: 91, 200: 100, 220: 110, 240: 120 }
+};
+
+function consumosCercha(ref) {
+  const perf = BIBLIOTECA_PERFILES_METALICOS.find((q) => q.nombre === ref.perfilNombre);
+  if (!perf) return null;
+  const [a, b, t] = (perf.nombre.match(/\d+(\.\d+)?/g) || []).map(Number);
+  let contorno, mm;
+  if (perf.familia === 'TUBO') { contorno = 2 * (a + b); mm = t >= 3 ? 4 : 3; }
+  else if (perf.familia === 'GALV') { contorno = 2 * (a + 2 * b); mm = 3; }
+  else if (perf.familia === 'ANGULO') { contorno = 4 * a; mm = 4; }
+  else { contorno = 2 * a + 4 * (perf.familia === 'HEB' ? a : ALAS_MM[perf.familia]?.[a] || a / 2); mm = 6; }
+  contorno /= 1000;
+  const R = RINDE_CERCHA;
+  const piezas = parseNumeroSeguro(ref.veces);
+  const cordonM = 2 * contorno * (ref.inclinada ? R.extraInclinada : 1);
+  const m2 = perf.familia === 'GALV' ? cordonM * 0.05 : contorno * parseNumeroSeguro(ref.largo);
+  const [electrodo, minM] = R.cordon[mm];
+  const herreroMin = R.armadoMin + cordonM * minM;
+  return {
+    'ins-electrodos': piezas * cordonM * electrodo,
+    'ins-discos-corte': piezas * ((perf.pesoKgM / 0.785) / R.cm2PorDiscoCorte + cordonM / R.mPorDiscoDesbaste),
+    'ins-antioxido': piezas * m2 * R.antioxidoLtM2,
+    'ins-mo-herrero': (piezas * herreroMin) / 60,
+    'ins-mo-peon': (piezas * (herreroMin * R.peonSobreHerrero + m2 * R.pintadoMinM2)) / 60
+  };
+}
+
+// Receta equivalente por kg: cerchas por pieza y el resto con la receta original
+function recetaConCercha(rec, sr) {
+  const refs = sr?.referenciasCalc || [];
+  if (!rec || !refs.some((r) => r.cercha) || tipoDimensionUnidad(sr.unidad) !== 'KG') return rec;
+  let kgTotal = 0, kgCercha = 0;
+  const suma = {};
+  refs.forEach((r) => {
+    const kg = calcularMetrajeReferencia(r, sr.unidad);
+    kgTotal += kg;
+    const c = r.cercha && consumosCercha(r);
+    if (!c) return;
+    kgCercha += kg;
+    Object.entries(c).forEach(([id, v]) => { suma[id] = (suma[id] || 0) + v; });
+  });
+  if (!kgTotal || !kgCercha) return rec;
+  const base = new Map((rec.insumos || []).map((c) => [c.insumoId, parseNumeroSeguro(c.cantidad)]));
+  Object.entries(suma).forEach(([id, v]) => {
+    base.set(id, ((base.get(id) || 0) * (kgTotal - kgCercha) + v) / kgTotal);
+  });
+  return { ...rec, insumos: [...base].map(([insumoId, cantidad]) => ({ insumoId, cantidad })) };
+}
+
 const INITIAL_RECETAS = [
   // 01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES
   { id: 'rec-capataz', codigo: 'ADM-01', rubroPadre: '01. IMPLANTACIÓN Y TRABAJOS PRELIMINARES', rubro: 'Capataz de Obra (1 jornal por día de trabajo)', unidad: 'jornal', rendimientoHs: 8, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }] },
@@ -2590,7 +2651,7 @@ export default function App() {
     subrubrosObra.forEach((sr) => {
       const cantRubro = parseNumeroSeguro(sr.cantidad);
       if (cantRubro <= 0) return;
-      const rec = sr.recetaId ? recMap.get(sr.recetaId) : null;
+      const rec = recetaConCercha(sr.recetaId ? recMap.get(sr.recetaId) : null, sr);
       if (rec && Array.isArray(rec.insumos)) {
         rec.insumos.forEach((comp) => {
           const prev = acumulado.get(comp.insumoId) || 0;
@@ -2748,7 +2809,7 @@ export default function App() {
     if (sr.precioManualUsd !== undefined && sr.precioManualUsd !== null) {
       return Number(sr.precioManualUsd) || 0;
     }
-    const rec = sr.recetaId ? recMapGlobal.get(sr.recetaId) : null;
+    const rec = recetaConCercha(sr.recetaId ? recMapGlobal.get(sr.recetaId) : null, sr);
     if (rec) {
       return calcularDesgloseUnitarioReceta(rec).unitarioConBeneficio;
     }
@@ -2760,7 +2821,7 @@ export default function App() {
     const pUnitUsd = obtenerPrecioUnitarioUsdSubrubro(sr);
     const subUsd = cant * pUnitUsd;
 
-    const rec = sr.recetaId ? recMapGlobal.get(sr.recetaId) : null;
+    const rec = recetaConCercha(sr.recetaId ? recMapGlobal.get(sr.recetaId) : null, sr);
     const desglose = calcularDesgloseUnitarioReceta(rec);
     const unitSugerido = desglose.unitarioConBeneficio || 1;
     const escalaEdicion = desglose.unitarioConBeneficio > 0 ? pUnitUsd / unitSugerido : 1;
@@ -2962,7 +3023,7 @@ export default function App() {
 
     let acumuladorAutoAlba = 0;
 
-    const tareasSinOrden = subrubrosObra.map((sr, idx) => {
+    const tareasSinOrden = subrubrosObra.filter((sr) => sr.recetaId !== 'rec-capataz' && !normalizarTexto(sr.nombre).includes('capataz')).map((sr, idx) => {
       const m = calcularMetricasSubrubro(sr);
       const jornalesRedondeados = Math.max(1, Math.ceil(m.jornales || 1));
       const planGuardado = ganttPlan[sr.id] || {};
@@ -3204,6 +3265,7 @@ export default function App() {
             metrosNetos: 0,
             kgNetos: 0,
             piezas: 0,
+            cortes: [],
             rubros: new Set()
           });
         }
@@ -3211,6 +3273,7 @@ export default function App() {
         entry.metrosNetos += metrosLinea;
         entry.kgNetos += kgLinea;
         entry.piezas += veces;
+        for (let k = 0; k < Math.round(veces); k++) entry.cortes.push(largo);
         entry.rubros.add(sr.nombre);
       });
     });
@@ -3220,7 +3283,7 @@ export default function App() {
         const metrosConDesp = item.metrosNetos * factorDesperdicioMat;
         const kgConDesp = item.kgNetos * factorDesperdicioMat;
         const barrasNetas = Math.ceil(item.metrosNetos / (item.largoBarra || 12));
-        const barrasConDesp = Math.ceil(metrosConDesp / (item.largoBarra || 12));
+        const barrasConDesp = contarBarras(item.cortes, item.largoBarra || 12);
         return {
           ...item,
           metrosNetos: Number(item.metrosNetos.toFixed(2)),
@@ -4217,7 +4280,7 @@ export default function App() {
     const grupos = new Map();
     let total = 0, mat = 0, mob = 0, llss = 0;
     reconciliarSubrubrosDeObraConCatalogo(extraerSubrubrosDeObraGuardada(obra), [...recs.values()]).forEach((s) => {
-      const r = recs.get(s.recetaId);
+      const r = recetaConCercha(recs.get(s.recetaId), s);
       let m = 0, mo = 0, hs = 0;
       (r?.insumos || []).forEach((c) => {
         const i = ins.get(c.insumoId);
@@ -4261,15 +4324,15 @@ export default function App() {
     if (!w) return mostrarToast('Permití las ventanas emergentes', 'warn');
     w.document.write(`<meta charset="utf-8"><title>Presupuesto ${esc(cfg.codigo)}</title>
 <style>@page{size:A4 portrait;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{font:11px Arial,sans-serif;color:#171717;margin:0}table{width:100%;border-collapse:collapse}
+body{font:9px Arial,sans-serif;color:#171717;margin:0}table{width:100%;border-collapse:collapse}
 td,th{padding:5px 6px;border-bottom:1px solid #ddd;text-align:left}.d{text-align:right;white-space:nowrap}
-th{font-size:9px;text-transform:uppercase;border-bottom:2px solid #111}
+th{font-size:7.5px;text-transform:uppercase;border-bottom:2px solid #111}
 .rubro td{background:#404040;color:#fff;font-weight:bold;text-transform:uppercase}
-.tot td{font-weight:bold;border:0}.fin td{font-size:13px;border-top:2px solid #111}
+.tot td{font-weight:bold;border:0}.fin td{font-size:10.5px;border-top:2px solid #111}
 .cab{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:12px}
 .cli{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px 0;border-bottom:1px solid #bbb;margin-bottom:12px}</style>
-<div class="cab"><div style="display:flex;gap:14px">${logo}<div><b style="font-size:16px;text-transform:uppercase">${esc(dato('empresaNombre') || cuenta.nombre)}</b><br>${dato('empresaRut') ? `RUT: ${esc(dato('empresaRut'))}<br>` : ''}${esc(dato('empresaDireccion'))}<br>${esc(dato('empresaTelefono'))} ${esc(dato('empresaCorreo') || cuenta.email)}</div></div>
-<div class="d">PRESUPUESTO N° ${esc(cfg.codigo)}<br><b style="font-size:14px">${esc(cfg.proyecto)}</b><br>Fecha: ${esc(cfg.fechaPresupuesto)}<br>Moneda: ${etiquetaMonedaCompleta(cfg.moneda)}</div></div>
+<div class="cab"><div style="display:flex;gap:14px">${logo}<div><b style="font-size:12px;text-transform:uppercase">${esc(dato('empresaNombre') || cuenta.nombre)}</b><br>${dato('empresaRut') ? `RUT: ${esc(dato('empresaRut'))}<br>` : ''}${esc(dato('empresaDireccion'))}<br>${esc(dato('empresaTelefono'))} ${esc(dato('empresaCorreo') || cuenta.email)}</div></div>
+<div class="d">PRESUPUESTO N° ${esc(cfg.codigo)}<br><b style="font-size:11px">${esc(cfg.proyecto)}</b><br>Fecha: ${esc(cfg.fechaPresupuesto)}<br>Moneda: ${etiquetaMonedaCompleta(cfg.moneda)}</div></div>
 <div class="cli">${[['Cliente', cfg.comitente], ['Ubicación / Domicilio', cfg.domicilio], ['Teléfono', cfg.telefono], ['Correo', cfg.correo]].map(([t, v]) => `<div>${t}<br><b>${esc(v || '—')}</b></div>`).join('')}</div>
 <table><thead><tr><th>N°</th><th>Sub-rubro</th><th>Unidad</th><th class="d">Cantidad</th><th class="d">Unitario</th><th class="d">Subtotal</th><th class="d">LLSS</th></tr></thead><tbody>${filas}
 ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.llssPct)}% s/ mano de obra)`, $(llss))}${fila(`IVA (${n(cfg.ivaPct)}%)`, $(iva))}
@@ -4551,7 +4614,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
             HOJAS DE IMPRESIÓN DEDICADAS SEGÚN LA PÁGINA ACTIVA
         ==================================================================== */}
         {printMode === 'PRESUPUESTO' && (
-          <div className="hidden print:block w-full max-w-5xl mx-auto p-6 text-neutral-900 bg-white">
+          <div style={{ zoom: 0.8 }} className="hidden print:block w-full max-w-5xl mx-auto p-6 text-neutral-900 bg-white">
             <div className="flex items-start justify-between gap-6 pb-5 border-b-2 border-neutral-900">
               <div className="flex items-start gap-4">
                 {companyProfile.empresaLogo && (
@@ -6026,170 +6089,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
               PESTAÑA "CRONOGRAMA GANTT"
           ==================================================================== */}
           {vistaActiva === 4 && (
-            <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-              <div className="px-4 py-3 border-b bg-slate-50 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div>
-                  <h2 className="font-bold text-slate-900 text-sm">
-                    Cronograma Gantt Automático (Jornales y Cuadrillas A / S / E)
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Definí la fecha de inicio y la cantidad de operarios de albañilería por día. Podés mover cada barra con las flechas.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="flex items-center gap-1.5 font-semibold text-slate-700">
-                    <span>Inicio obra:</span>
-                    <input
-                      type="date"
-                      value={config.fechaInicioObra || HOY_ISO}
-                      onChange={(e) => setConfig((p) => ({ ...p, fechaInicioObra: e.target.value }))}
-                      className="rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold"
-                    />
-                  </label>
-                  <label className="flex items-center gap-1.5 font-semibold text-slate-700">
-                    <span>Gente/día (A):</span>
-                    <DecimalTextInput
-                      value={config.jornalesAlbaDia ?? 3}
-                      onValueChange={(num) => aplicarCapacidadJornalesAlbaDiarios(num)}
-                      className="w-14 text-right rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              {datosGanttCalculados.tareas.length === 0 ? (
-                <div className="p-10 text-center text-xs text-slate-500">
-                  Cargá sub-rubros en <strong>Presupuesto</strong> para generar automáticamente el Cronograma Gantt.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-[11px] border-collapse">
-                    <thead>
-                      <tr className="bg-slate-900 text-white text-[10px] uppercase">
-                        <th className="px-2 py-2 text-left w-8">N°</th>
-                        <th className="px-2 py-2 text-left min-w-[200px]">Sub-rubro</th>
-                        <th className="px-1.5 py-2 text-center w-14">Jorn.</th>
-                        <th className="px-1.5 py-2 text-center w-12">Grem.</th>
-                        <th className="px-1.5 py-2 text-center w-14">Pers/d</th>
-                        <th className="px-1.5 py-2 text-center w-16">Mover</th>
-                        {datosGanttCalculados.semanas.map((sem) => (
-                          <th key={sem} className="px-1 py-2 text-center min-w-[28px] border-l border-slate-700">
-                            S{sem}
-                          </th>
-                        ))}
-                      </tr>
-                      {['A', 'S', 'E'].map((g) => (
-                        <tr key={g} className="bg-slate-100 border-b border-slate-200 text-[10px] font-bold">
-                          <td colSpan={6} className="px-2 py-1 text-right text-slate-700">
-                            Personal/día {g === 'A' ? 'Albañilería (A)' : g === 'S' ? 'Sanitaria (S)' : 'Eléctrica (E)'}
-                          </td>
-                          {datosGanttCalculados.personalPorSemana[g].map((cant, i) => (
-                            <td
-                              key={i}
-                              className={`px-1 py-1 text-center border-l border-slate-200 ${
-                                cant > 0 ? 'text-blue-700 bg-blue-50/60' : 'text-slate-400'
-                              }`}
-                            >
-                              {cant > 0 ? cant : '·'}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {datosGanttCalculados.tareas.map((t) => {
-                        const maxSem = datosGanttCalculados.semanas.length;
-                        const celdas = [];
-                        let s = 1;
-                        while (s <= maxSem) {
-                          if (s === t.semanaInicio) {
-                            const span = Math.min(t.semanasDuracion, maxSem - s + 1);
-                            const colorBar =
-                              t.gremio === 'S'
-                                ? 'bg-cyan-600'
-                                : t.gremio === 'E'
-                                ? 'bg-amber-500'
-                                : 'bg-blue-600';
-                            celdas.push(
-                              <td key={s} colSpan={span} className="px-0.5 py-1 border-l border-slate-100">
-                                <div
-                                  title={`${formatearFechaCorta(t.fechaInicioIso)} al ${formatearFechaCorta(t.fechaFinIso)}`}
-                                  className={`h-5 rounded-md ${colorBar} text-white text-[10px] font-bold flex items-center justify-center shadow-2xs`}
-                                >
-                                  {t.cuadrillaDia}p · {t.diasTrabajo}d
-                                </div>
-                              </td>
-                            );
-                            s += span;
-                          } else {
-                            celdas.push(<td key={s} className="py-1 border-l border-slate-100"></td>);
-                            s += 1;
-                          }
-                        }
-
-                        return (
-                          <tr key={t.id} className="hover:bg-slate-50">
-                            <td className="px-2 py-1.5 text-slate-400 font-bold">{t.numero}</td>
-                            <td className="px-2 py-1.5 font-semibold text-slate-900 truncate max-w-[230px]">
-                              {t.nombre}
-                            </td>
-                            <td className="px-1.5 py-1.5 text-center font-bold text-slate-700">{t.jornales}</td>
-                            <td className="px-1.5 py-1.5 text-center">
-                              <select
-                                value={t.gremio}
-                                onChange={(e) =>
-                                  setGanttPlan((p) => ({
-                                    ...p,
-                                    [t.id]: { ...(p[t.id] || {}), gremio: e.target.value }
-                                  }))
-                                }
-                                className="rounded border border-slate-300 bg-white px-1 py-0.5 font-bold"
-                              >
-                                <option value="A">A</option>
-                                <option value="S">S</option>
-                                <option value="E">E</option>
-                              </select>
-                            </td>
-                            <td className="px-1.5 py-1.5 text-center">
-                              <DecimalTextInput
-                                value={t.cuadrillaDia}
-                                onValueChange={(num) =>
-                                  setGanttPlan((p) => ({
-                                    ...p,
-                                    [t.id]: {
-                                      ...(p[t.id] || {}),
-                                      cuadrillaDia: Math.max(1, Math.round(num || 1))
-                                    }
-                                  }))
-                                }
-                                className="w-10 text-center rounded border border-slate-300 py-0.5 font-bold"
-                              />
-                            </td>
-                            <td className="px-1.5 py-1.5 text-center whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => moverBarraGantt(t, -1)}
-                                className="px-1 py-0.5 rounded border border-slate-300 hover:bg-slate-100 font-bold"
-                              >
-                                ‹
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => moverBarraGantt(t, 1)}
-                                className="px-1 py-0.5 rounded border border-slate-300 hover:bg-slate-100 font-bold ml-0.5"
-                              >
-                                ›
-                              </button>
-                            </td>
-                            {celdas}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
+            <GanttPlanilla datos={datosGanttCalculados} config={config} setConfig={setConfig} setGanttPlan={setGanttPlan} onGente={aplicarCapacidadJornalesAlbaDiarios} mover={moverBarraGantt} />
           )}
 
           {/* ====================================================================
@@ -6967,16 +6867,17 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
             const kgm = parseNumeroSeguro(f.pesoKgM);
             if (!nom || v <= 0 || l <= 0) return;
             const k = `${nom}__${lb}`;
-            if (!mapa.has(k)) mapa.set(k, { nombre: nom, largoBarra: lb, metros: 0, kg: 0 });
+            if (!mapa.has(k)) mapa.set(k, { nombre: nom, largoBarra: lb, metros: 0, kg: 0, cortes: [] });
             const it = mapa.get(k);
             it.metros += v * l;
+            for (let k = 0; k < Math.round(v); k++) it.cortes.push(l);
             it.kg += v * l * kgm;
           });
           return Array.from(mapa.values()).map((it) => ({
             ...it,
             metros: Number(it.metros.toFixed(2)),
             kg: Number(it.kg.toFixed(1)),
-            barras: Math.ceil(it.metros / (it.largoBarra || 12))
+            barras: contarBarras(it.cortes, it.largoBarra || 12)
           }));
         })();
 
@@ -7010,6 +6911,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
 
               {esModoPerfiles ? (
                 <div className="space-y-2 pb-28">
+                  <CerchaForm onAgregar={(filas) => setCalcRefs((p) => [...p.filter((r) => r.referencia !== 'V1 / P1'), ...filas])} />
                   <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-500 px-1">
                     <div className="col-span-2">Referencia</div>
                     <div className="col-span-4">Perfil (Biblioteca Hierro / Galv.)</div>
@@ -8759,5 +8661,179 @@ function PanelAdministradorView({
       </div>
 
       </section>
+  );
+}
+
+// Reparte los cortes en barras (primero los más largos) para aprovechar sobrantes
+function contarBarras(cortes, largoBarra) {
+  let enteras = 0;
+  const libres = [];
+  [...cortes].sort((a, b) => b - a).forEach((largo) => {
+    enteras += Math.floor(largo / largoBarra);
+    const resto = Number((largo % largoBarra).toFixed(3));
+    if (!resto) return;
+    const i = libres.findIndex((l) => l >= resto);
+    if (i >= 0) libres[i] -= resto + 0.003;
+    else libres.push(largoBarra - resto - 0.003);
+  });
+  return enteras + libres.length;
+}
+
+const PARTES_CERCHA = [
+  ['Cordón superior', 'n'], ['Cordón inferior', 'n'], ['Intermedios verticales', 'c'], ['Intermedios inclinados', 'c']
+];
+
+function CerchaForm({ onAgregar }) {
+  const [abierto, setAbierto] = useState(false);
+  const [cantidad, setCantidad] = useState(1);
+  const [partes, setPartes] = useState(PARTES_CERCHA.map(() => ({ n: 1, perfil: '', largo: 0 })));
+  const cambiar = (i, k, v) => setPartes((p) => p.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const caja = 'rounded-lg border border-slate-300 bg-white px-2 py-1';
+
+  const agregar = () => {
+    const marca = Date.now();
+    const filas = partes.flatMap((x, i) => {
+      const perf = BIBLIOTECA_PERFILES_METALICOS.find((q) => q.id === x.perfil);
+      if (!perf || !(x.n > 0) || !(x.largo > 0)) return [];
+      return [{ id: `cercha-${marca}-${i}`, referencia: `Cercha x${cantidad}: ${PARTES_CERCHA[i][0]}`, veces: String(cantidad * x.n), largo: String(x.largo), ancho: '1', alto: '1', perfilNombre: perf.nombre, pesoKgM: String(perf.pesoKgM), largoBarra: perf.largoBarra, tipoPerfil: perf.tipo, cercha: true, inclinada: i === 3 }];
+    });
+    if (filas.length) { onAgregar(filas); setAbierto(false); }
+  };
+
+  return (
+    <div className="border border-indigo-200 bg-indigo-50 rounded-xl p-2 text-xs space-y-2">
+      <button type="button" onClick={() => setAbierto(!abierto)} className="font-bold text-indigo-800">
+        {abierto ? 'Cerrar cercha' : '+ Cercha o reticulado'}
+      </button>
+      {abierto && (
+        <>
+          <label className="flex items-center gap-2 font-semibold">Cantidad de cerchas
+            <DecimalTextInput value={cantidad} onValueChange={setCantidad} className={`${caja} w-16 text-right`} />
+          </label>
+          {PARTES_CERCHA.map(([titulo, tipo], i) => (
+            <div key={titulo} className="grid grid-cols-12 gap-2 items-center">
+              <span className="col-span-3 font-semibold">{titulo}</span>
+              {tipo === 'n' ? (
+                <select value={partes[i].n} onChange={(e) => cambiar(i, 'n', Number(e.target.value))} className={`${caja} col-span-2`}>
+                  <option value={1}>1 perfil</option><option value={2}>2 perfiles</option>
+                </select>
+              ) : (
+                <DecimalTextInput value={partes[i].n} onValueChange={(v) => cambiar(i, 'n', v)} title="Cantidad por cercha" className={`${caja} col-span-2 text-right`} />
+              )}
+              <select value={partes[i].perfil} onChange={(e) => cambiar(i, 'perfil', e.target.value)} className={`${caja} col-span-5`}>
+                <option value="">Tipo de perfil...</option>
+                {BIBLIOTECA_PERFILES_METALICOS.map((q) => <option key={q.id} value={q.id}>{q.nombre}</option>)}
+              </select>
+              <DecimalTextInput value={partes[i].largo} onValueChange={(v) => cambiar(i, 'largo', v)} title="Largo de cada pieza (m)" className={`${caja} col-span-2 text-right`} />
+            </div>
+          ))}
+          <p className="text-slate-500">Cantidad de piezas por cercha y largo de cada una en metros.</p>
+          <button type="button" onClick={agregar} className="px-3 py-1 rounded-lg bg-indigo-600 text-white font-bold">Agregar cercha</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function GanttPlanilla({ datos, config, setConfig, setGanttPlan, onGente, mover }) {
+  const [escala, setEscala] = useState('SEMANA');
+  const [nivel, setNivel] = useState('SUB');
+  const tareas = datos.tareas.map((t) => {
+    const ini = (t.semanaInicio - 1) * 5;
+    return { ...t, tramos: [[ini, ini + t.diasTrabajo]] };
+  });
+  const total = Math.max(20, ...tareas.map((t) => t.tramos[0][1]));
+  const fechas = [];
+  for (let d = 0; fechas.length < total; d++) {
+    const iso = sumarDiasIso(config.fechaInicioObra || HOY_ISO, d);
+    const dia = new Date(`${iso}T00:00:00Z`).getUTCDay();
+    if (dia > 0 && dia < 6) fechas.push(iso);
+  }
+  const columnas = [];
+  fechas.forEach((iso, i) => {
+    const clave = escala === 'DIA' ? iso : escala === 'SEMANA' ? Math.floor(i / 5) : iso.slice(0, 7);
+    const ultima = columnas[columnas.length - 1];
+    if (ultima && ultima.clave === clave) ultima.fin = i + 1;
+    else columnas.push({ clave, ini: i, fin: i + 1, titulo: escala === 'DIA' ? `${iso.slice(8)}/${iso.slice(5, 7)}` : escala === 'SEMANA' ? `S${clave + 1}` : `${iso.slice(5, 7)}/${iso.slice(2, 4)}` });
+  });
+  let filas = tareas;
+  if (nivel === 'RUBRO') {
+    const m = new Map();
+    tareas.forEach((t) => {
+      const r = m.get(t.rubroPadre) || { id: t.rubroPadre, nombre: t.rubroPadre, jornales: 0, tramos: [] };
+      r.jornales += t.jornales;
+      r.tramos.push(...t.tramos);
+      m.set(t.rubroPadre, r);
+    });
+    filas = [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+  }
+  const activa = (t, ini, fin) => t.tramos.some(([a, b]) => a < fin && b > ini);
+  const gente = (g, c) => Math.max(0, ...fechas.slice(c.ini, c.fin).map((_, k) =>
+    tareas.filter((t) => t.gremio === g && activa(t, c.ini + k, c.ini + k + 1)).reduce((a, t) => a + t.cuadrillaDia, 0)));
+  const fija = 'sticky left-0 border-r border-slate-300 px-2 py-1 text-left min-w-[220px] max-w-[260px] truncate';
+  const caja = 'rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold';
+
+  return (
+    <section className="bg-white rounded-2xl border border-slate-200 min-w-0 text-xs">
+      <div className="p-3 flex flex-wrap items-center gap-3 border-b">
+        <h2 className="font-bold text-sm mr-auto">Cronograma Gantt</h2>
+        <select value={escala} onChange={(e) => setEscala(e.target.value)} className={caja}>
+          <option value="DIA">Por día (L a V)</option><option value="SEMANA">Por semana</option><option value="MES">Por mes</option>
+        </select>
+        <select value={nivel} onChange={(e) => setNivel(e.target.value)} className={caja}>
+          <option value="SUB">Sub-rubros</option><option value="RUBRO">Rubros</option>
+        </select>
+        <label>Inicio <input type="date" value={config.fechaInicioObra || HOY_ISO} onChange={(e) => setConfig((p) => ({ ...p, fechaInicioObra: e.target.value }))} className={caja} /></label>
+        <label>Gente/día <DecimalTextInput value={config.jornalesAlbaDia ?? 3} onValueChange={onGente} className={`${caja} w-14 text-right`} /></label>
+      </div>
+      <div className="overflow-auto max-h-[65vh]">
+        <table className="text-[11px] border-separate border-spacing-0">
+          <thead className="sticky top-0 z-20">
+            <tr className="bg-slate-900 text-white">
+              <th className={`${fija} bg-slate-900`}>{nivel === 'SUB' ? 'Sub-rubro' : 'Rubro'}</th>
+              <th className="px-2">Jorn.</th>
+              {nivel === 'SUB' && <><th className="px-1">Grem.</th><th className="px-1">Pers/d</th><th className="px-1">Mover</th></>}
+              {columnas.map((c) => <th key={c.clave} className="px-1 py-2 min-w-[36px]">{c.titulo}</th>)}
+            </tr>
+            {['A', 'S', 'E'].map((g) => (
+              <tr key={g} className="bg-slate-100">
+                <td className={`${fija} bg-slate-100 font-bold`}>Personas/día {g}</td>
+                <td colSpan={nivel === 'SUB' ? 4 : 1}></td>
+                {columnas.map((c) => <td key={c.clave} className="text-center text-blue-700 font-bold">{gente(g, c) || '·'}</td>)}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {filas.map((t) => (
+              <tr key={t.id}>
+                <td title={t.nombre} className={`${fija} z-10 bg-white font-semibold border-b`}>{t.nombre}</td>
+                <td className="text-center border-b">{t.jornales}</td>
+                {nivel === 'SUB' && (
+                  <>
+                    <td className="border-b">
+                      <select value={t.gremio} onChange={(e) => setGanttPlan((p) => ({ ...p, [t.id]: { ...p[t.id], gremio: e.target.value } }))}>
+                        <option>A</option><option>S</option><option>E</option>
+                      </select>
+                    </td>
+                    <td className="border-b">
+                      <DecimalTextInput value={t.cuadrillaDia} onValueChange={(v) => setGanttPlan((p) => ({ ...p, [t.id]: { ...p[t.id], cuadrillaDia: Math.max(1, Math.round(v || 1)) } }))} className="w-9 text-center border rounded" />
+                    </td>
+                    <td className="border-b whitespace-nowrap">
+                      <button type="button" onClick={() => mover(t, -1)} className="px-1.5 border rounded">‹</button>
+                      <button type="button" onClick={() => mover(t, 1)} className="px-1.5 border rounded">›</button>
+                    </td>
+                  </>
+                )}
+                {columnas.map((c) => (
+                  <td key={c.clave} className="border-b border-l border-slate-100 py-1">
+                    {activa(t, c.ini, c.fin) && <div className="h-4 bg-blue-600" />}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
