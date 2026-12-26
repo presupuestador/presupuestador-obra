@@ -416,6 +416,8 @@ const INITIAL_SETTINGS = {
 
 const IDS_INSUMOS_HIERRO_BASE = [
   'ins-mo-herrero',
+  'ins-mo-instalador',
+  'ins-mo-capataz',
   'ins-acero-estructural',
   'ins-acero-galvanizado',
   'ins-electrodos',
@@ -424,6 +426,7 @@ const IDS_INSUMOS_HIERRO_BASE = [
 ];
 
 const IDS_RECETAS_HIERRO_BASE = [
+  'rec-capataz',
   'rec-pilares-hierro',
   'rec-vigas-hierro',
   'rec-vigas-galvanizado'
@@ -434,7 +437,16 @@ function asegurarModuloHierroEnCatalogo(catalogo) {
   const recList = Array.isArray(catalogo?.recetas) ? [...catalogo.recetas] : [];
 
   const insIds = new Set(insList.map((i) => i.id));
+  const tieneCapatazIns = insList.some(
+    (i) => i.id === 'ins-mo-capataz' || i.esCapatazMatriz || normalizarTexto(i.nombre).includes('capataz')
+  );
+  const tieneInstaladorIns = insList.some(
+    (i) => i.id === 'ins-mo-instalador' || i.esInstaladorMatriz || normalizarTexto(i.nombre).includes('instalador')
+  );
+
   INITIAL_INSUMOS.filter((i) => IDS_INSUMOS_HIERRO_BASE.includes(i.id)).forEach((item) => {
+    if (item.id === 'ins-mo-capataz' && tieneCapatazIns) return;
+    if (item.id === 'ins-mo-instalador' && tieneInstaladorIns) return;
     if (!insIds.has(item.id)) {
       insList.push(item);
       insIds.add(item.id);
@@ -442,7 +454,12 @@ function asegurarModuloHierroEnCatalogo(catalogo) {
   });
 
   const recIds = new Set(recList.map((r) => r.id));
+  const tieneCapatazRec = recList.some(
+    (r) => r.id === 'rec-capataz' || normalizarTexto(r.rubro).includes('capataz')
+  );
+
   INITIAL_RECETAS.filter((r) => IDS_RECETAS_HIERRO_BASE.includes(r.id)).forEach((rec) => {
+    if (rec.id === 'rec-capataz' && tieneCapatazRec) return;
     if (!recIds.has(rec.id)) {
       recList.push(rec);
       recIds.add(rec.id);
