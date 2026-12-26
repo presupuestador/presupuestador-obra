@@ -181,9 +181,9 @@ const INITIAL_CONFIG = {
 const INITIAL_INSUMOS = [
   { id: 'ins-mo-peon', codigo: 'MO-PEON', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Peón', unidad: 'hs', precio: 9.8, esPeonMatriz: true, ordenMatriz: 0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-mo-oficial', codigo: 'MO-OFIC', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Oficial', unidad: 'hs', precio: 14.0, esOficialMatriz: true, ordenMatriz: 1, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-mo-instalador', codigo: 'MO-INST', familia: 'Mano de Obra', nombre: 'Jornal Instalador (Vidriero / Marmolero / Carpintero)', unidad: 'jornal', precio: 145.0, esInstaladorMatriz: true, ordenMatriz: 2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-mo-capataz', codigo: 'MO-CAP', familia: 'Mano de Obra', nombre: 'Jornal Capataz de Obra', unidad: 'jornal', precio: 155.0, esCapatazMatriz: true, ordenMatriz: 3, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 25kg', unidad: 'bolsa', precio: 6.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-mo-herrero', codigo: 'MO-HERR', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Oficial Herrero', unidad: 'hs', precio: 17.5, esHerreroMatriz: true, ordenMatriz: 2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-mo-instalador', codigo: 'MO-INST', familia: 'Mano de Obra', nombre: 'Jornal Instalador (Vidriero / Marmolero / Carpintero)', unidad: 'jornal', precio: 145.0, esInstaladorMatriz: true, ordenMatriz: 3, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-mo-capataz', codigo: 'MO-CAP', familia: 'Mano de Obra', nombre: 'Jornal Capataz de Obra', unidad: 'jornal', precio: 155.0, esCapatazMatriz: true, ordenMatriz: 4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-2', codigo: 'MAT-02', familia: 'Hormigones', nombre: 'Hormigón Elaborado H21', unidad: 'm³', precio: 138, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-3', codigo: 'MAT-03', familia: 'Aceros', nombre: 'Hierro ADN 420 Ø12mm', unidad: 'barra', precio: 19.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-4', codigo: 'MAT-04', familia: 'Mampostería', nombre: 'Ticholo cerámico hueco 12x17x25', unidad: 'u', precio: 0.65, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
@@ -225,7 +225,82 @@ const INITIAL_INSUMOS = [
   { id: 'ins-40', codigo: 'MAT-35', familia: 'Sanitaria', nombre: 'Caño PVC desagüe Ø110 / 63mm', unidad: 'ml', precio: 5.4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-41', codigo: 'MAT-36', familia: 'Eléctrica', nombre: 'Kit materiales puesto eléctrico completo', unidad: 'puesto', precio: 28.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-42', codigo: 'MAT-37', familia: 'Pintura', nombre: 'Pintura impermeabilizante exterior x 20L', unidad: 'balde', precio: 96.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-  { id: 'ins-43', codigo: 'MAT-38', familia: 'Pintura', nombre: 'Enduido plástico interior x 20L', unidad: 'balde', precio: 42.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
+  { id: 'ins-43', codigo: 'MAT-38', familia: 'Pintura', nombre: 'Enduido plástico interior x 20L', unidad: 'balde', precio: 42.0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-acero-estructural', codigo: 'MAT-ACERO', familia: 'Aceros', nombre: 'Acero estructural / Perfiles de hierro (kg)', unidad: 'kg', precio: 2.35, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-acero-galvanizado', codigo: 'MAT-GALV', familia: 'Aceros', nombre: 'Perfiles de acero galvanizado C / PGC (kg)', unidad: 'kg', precio: 2.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-electrodos', codigo: 'MAT-ELEC', familia: 'Aceros', nombre: 'Electrodos soldadura E6013 / E7018 (kg)', unidad: 'kg', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-discos-corte', codigo: 'MAT-DISC', familia: 'Aceros', nombre: 'Discos de corte y desbaste para hierro (u)', unidad: 'u', precio: 2.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+  { id: 'ins-antioxido', codigo: 'MAT-ANTI', familia: 'Pintura', nombre: 'Pintura antióxido / fondo convertidor (lt)', unidad: 'lt', precio: 14.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
+];
+
+// ============================================================================
+// BIBLIOTECA DE PERFILES DE HIERRO Y GALVANIZADOS (MEDIDAS, KG/M, LARGO BARRA)
+// Perfiles laminados de hierro: largo comercial 12 m | Tubos y Galvanizados: 6 m
+// ============================================================================
+const BIBLIOTECA_PERFILES_METALICOS = [
+  // PERFILES LAMINADOS IPN (HIERRO - BARRA 12 m)
+  { id: 'ipn-80', nombre: 'IPN 80', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 5.94, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-100', nombre: 'IPN 100', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 8.34, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-120', nombre: 'IPN 120', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 11.1, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-140', nombre: 'IPN 140', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 14.3, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-160', nombre: 'IPN 160', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 17.9, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-180', nombre: 'IPN 180', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 21.9, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-200', nombre: 'IPN 200', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 26.2, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-220', nombre: 'IPN 220', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 31.1, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-240', nombre: 'IPN 240', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 36.2, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-260', nombre: 'IPN 260', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 41.9, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'ipn-300', nombre: 'IPN 300', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 54.2, largoBarra: 12, precioRefUsdKg: 2.35 },
+  // PERFILES LAMINADOS UPN (HIERRO - BARRA 12 m)
+  { id: 'upn-80', nombre: 'UPN 80', tipo: 'HIERRO', familia: 'UPN', pesoKgM: 8.64, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'upn-100', nombre: 'UPN 100', tipo: 'HIERRO', familia: 'UPN', pesoKgM: 10.6, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'upn-120', nombre: 'UPN 120', tipo: 'HIERRO', familia: 'UPN', pesoKgM: 13.4, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'upn-140', nombre: 'UPN 140', tipo: 'HIERRO', familia: 'UPN', pesoKgM: 16.0, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'upn-160', nombre: 'UPN 160', tipo: 'HIERRO', familia: 'UPN', pesoKgM: 18.8, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'upn-180', nombre: 'UPN 180', tipo: 'HIERRO', familia: 'UPN', pesoKgM: 22.0, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'upn-200', nombre: 'UPN 200', tipo: 'HIERRO', familia: 'UPN', pesoKgM: 25.3, largoBarra: 12, precioRefUsdKg: 2.35 },
+  { id: 'upn-220', nombre: 'UPN 220', tipo: 'HIERRO', familia: 'UPN', pesoKgM: 29.4, largoBarra: 12, precioRefUsdKg: 2.35 },
+  // PERFILES LAMINADOS HEB (HIERRO - BARRA 12 m)
+  { id: 'heb-100', nombre: 'HEB 100', tipo: 'HIERRO', familia: 'HEB', pesoKgM: 20.4, largoBarra: 12, precioRefUsdKg: 2.45 },
+  { id: 'heb-120', nombre: 'HEB 120', tipo: 'HIERRO', familia: 'HEB', pesoKgM: 26.7, largoBarra: 12, precioRefUsdKg: 2.45 },
+  { id: 'heb-140', nombre: 'HEB 140', tipo: 'HIERRO', familia: 'HEB', pesoKgM: 33.7, largoBarra: 12, precioRefUsdKg: 2.45 },
+  { id: 'heb-160', nombre: 'HEB 160', tipo: 'HIERRO', familia: 'HEB', pesoKgM: 42.6, largoBarra: 12, precioRefUsdKg: 2.45 },
+  { id: 'heb-180', nombre: 'HEB 180', tipo: 'HIERRO', familia: 'HEB', pesoKgM: 51.2, largoBarra: 12, precioRefUsdKg: 2.45 },
+  { id: 'heb-200', nombre: 'HEB 200', tipo: 'HIERRO', familia: 'HEB', pesoKgM: 61.3, largoBarra: 12, precioRefUsdKg: 2.45 },
+  { id: 'heb-220', nombre: 'HEB 220', tipo: 'HIERRO', familia: 'HEB', pesoKgM: 71.5, largoBarra: 12, precioRefUsdKg: 2.45 },
+  { id: 'heb-240', nombre: 'HEB 240', tipo: 'HIERRO', familia: 'HEB', pesoKgM: 83.2, largoBarra: 12, precioRefUsdKg: 2.45 },
+  // PERFILES LAMINADOS IPE (HIERRO - BARRA 12 m)
+  { id: 'ipe-100', nombre: 'IPE 100', tipo: 'HIERRO', familia: 'IPE', pesoKgM: 8.1, largoBarra: 12, precioRefUsdKg: 2.4 },
+  { id: 'ipe-120', nombre: 'IPE 120', tipo: 'HIERRO', familia: 'IPE', pesoKgM: 10.4, largoBarra: 12, precioRefUsdKg: 2.4 },
+  { id: 'ipe-140', nombre: 'IPE 140', tipo: 'HIERRO', familia: 'IPE', pesoKgM: 12.9, largoBarra: 12, precioRefUsdKg: 2.4 },
+  { id: 'ipe-160', nombre: 'IPE 160', tipo: 'HIERRO', familia: 'IPE', pesoKgM: 15.8, largoBarra: 12, precioRefUsdKg: 2.4 },
+  { id: 'ipe-180', nombre: 'IPE 180', tipo: 'HIERRO', familia: 'IPE', pesoKgM: 18.8, largoBarra: 12, precioRefUsdKg: 2.4 },
+  { id: 'ipe-200', nombre: 'IPE 200', tipo: 'HIERRO', familia: 'IPE', pesoKgM: 22.4, largoBarra: 12, precioRefUsdKg: 2.4 },
+  { id: 'ipe-220', nombre: 'IPE 220', tipo: 'HIERRO', familia: 'IPE', pesoKgM: 26.2, largoBarra: 12, precioRefUsdKg: 2.4 },
+  { id: 'ipe-240', nombre: 'IPE 240', tipo: 'HIERRO', familia: 'IPE', pesoKgM: 30.7, largoBarra: 12, precioRefUsdKg: 2.4 },
+  // TUBOS ESTRUCTURALES DE HIERRO (BARRA 6 m / 12 m)
+  { id: 'tubo-60x60x2', nombre: 'Tubo Estructural 60x60x2.0', tipo: 'HIERRO', familia: 'TUBO', pesoKgM: 3.62, largoBarra: 6, precioRefUsdKg: 2.35 },
+  { id: 'tubo-80x80x2', nombre: 'Tubo Estructural 80x80x2.0', tipo: 'HIERRO', familia: 'TUBO', pesoKgM: 4.88, largoBarra: 6, precioRefUsdKg: 2.35 },
+  { id: 'tubo-100x100x3.2', nombre: 'Tubo Estructural 100x100x3.2', tipo: 'HIERRO', familia: 'TUBO', pesoKgM: 9.65, largoBarra: 6, precioRefUsdKg: 2.35 },
+  { id: 'tubo-120x120x3.2', nombre: 'Tubo Estructural 120x120x3.2', tipo: 'HIERRO', familia: 'TUBO', pesoKgM: 11.66, largoBarra: 6, precioRefUsdKg: 2.35 },
+  { id: 'tubo-150x150x4', nombre: 'Tubo Estructural 150x150x4.0', tipo: 'HIERRO', familia: 'TUBO', pesoKgM: 18.2, largoBarra: 6, precioRefUsdKg: 2.35 },
+  { id: 'tubo-100x50x2', nombre: 'Tubo Rectangular 100x50x2.0', tipo: 'HIERRO', familia: 'TUBO', pesoKgM: 4.56, largoBarra: 6, precioRefUsdKg: 2.35 },
+  { id: 'tubo-120x60x3.2', nombre: 'Tubo Rectangular 120x60x3.2', tipo: 'HIERRO', familia: 'TUBO', pesoKgM: 8.64, largoBarra: 6, precioRefUsdKg: 2.35 },
+  { id: 'tubo-200x100x4', nombre: 'Tubo Rectangular 200x100x4.0', tipo: 'HIERRO', familia: 'TUBO', pesoKgM: 18.2, largoBarra: 6, precioRefUsdKg: 2.35 },
+  // PERFILES C Y PGC GALVANIZADOS (BARRA 6 m)
+  { id: 'c-galv-80x40x1.6', nombre: 'Perfil C Galvanizado 80x40x1.6', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 2.15, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'c-galv-100x50x1.6', nombre: 'Perfil C Galvanizado 100x50x1.6', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 2.65, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'c-galv-100x50x2.0', nombre: 'Perfil C Galvanizado 100x50x2.0', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 3.26, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'c-galv-120x50x2.0', nombre: 'Perfil C Galvanizado 120x50x2.0', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 3.58, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'c-galv-140x50x2.0', nombre: 'Perfil C Galvanizado 140x50x2.0', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 3.9, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'c-galv-160x60x2.0', nombre: 'Perfil C Galvanizado 160x60x2.0', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 4.52, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'c-galv-200x60x2.0', nombre: 'Perfil C Galvanizado 200x60x2.0', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 5.15, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'c-galv-200x60x2.5', nombre: 'Perfil C Galvanizado 200x60x2.5', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 6.38, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'pgc-100x40x0.9', nombre: 'PGC Galvanizado 100x40x0.9', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 1.42, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'pgc-150x40x1.25', nombre: 'PGC Galvanizado 150x40x1.25', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 2.45, largoBarra: 6, precioRefUsdKg: 2.85 },
+  { id: 'pgc-200x40x1.6', nombre: 'PGC Galvanizado 200x40x1.6', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 3.76, largoBarra: 6, precioRefUsdKg: 2.85 },
+  // ÁNGULOS Y PLANCHUELAS DE HIERRO (BARRA 6 m)
+  { id: 'ang-50x50x4.8', nombre: 'Ángulo Hierro L 50x50x4.8', tipo: 'HIERRO', familia: 'ANGULO', pesoKgM: 3.55, largoBarra: 6, precioRefUsdKg: 2.35 },
+  { id: 'ang-63x63x6.35', nombre: 'Ángulo Hierro L 63x63x6.35', tipo: 'HIERRO', familia: 'ANGULO', pesoKgM: 5.95, largoBarra: 6, precioRefUsdKg: 2.35 }
 ];
 
 const INITIAL_RECETAS = [
@@ -241,6 +316,57 @@ const INITIAL_RECETAS = [
   { id: 'rec-204', codigo: 'EST-04', rubroPadre: '02. Cimentaciones y Estructura HºAº', rubro: 'Pilares y columnas HºAº H25 incl. encofrado y hierro', unidad: 'm³', rendimientoHs: 13.0, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-18', cantidad: 1.05 }, { insumoId: 'ins-3', cantidad: 9.0 }, { insumoId: 'ins-23', cantidad: 6.5 }, { insumoId: 'ins-27', cantidad: 7.5 }, { insumoId: 'ins-28', cantidad: 1.6 }, { insumoId: 'ins-6', cantidad: 7.5 }, { insumoId: 'ins-7', cantidad: 5.5 }] },
   { id: 'rec-205', codigo: 'EST-05', rubroPadre: '02. Cimentaciones y Estructura HºAº', rubro: 'Vigas superiores y carreras HºAº H25', unidad: 'm³', rendimientoHs: 12.0, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-18', cantidad: 1.05 }, { insumoId: 'ins-3', cantidad: 8.5 }, { insumoId: 'ins-24', cantidad: 4.0 }, { insumoId: 'ins-27', cantidad: 6.8 }, { insumoId: 'ins-6', cantidad: 7.0 }, { insumoId: 'ins-7', cantidad: 5.0 }] },
   { id: 'rec-206', codigo: 'EST-06', rubroPadre: '02. Cimentaciones y Estructura HºAº', rubro: 'Losa maciza de HºAº esp. 12 cm incl. apuntalamiento', unidad: 'm²', rendimientoHs: 2.35, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-18', cantidad: 0.13 }, { insumoId: 'ins-25', cantidad: 0.9 }, { insumoId: 'ins-24', cantidad: 0.8 }, { insumoId: 'ins-27', cantidad: 0.95 }, { insumoId: 'ins-6', cantidad: 1.35 }, { insumoId: 'ins-7', cantidad: 1.0 }] },
+  {
+    id: 'rec-pilares-hierro',
+    codigo: 'EST-H01',
+    rubroPadre: '02. Cimentaciones y estructura HºAº',
+    rubro: 'Pilares de hierro (perfiles, placas base, soldadura y antióxido)',
+    unidad: 'kg',
+    rendimientoHs: 0.11,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-acero-estructural', cantidad: 1.0 },
+      { insumoId: 'ins-electrodos', cantidad: 0.025 },
+      { insumoId: 'ins-discos-corte', cantidad: 0.015 },
+      { insumoId: 'ins-antioxido', cantidad: 0.014 },
+      { insumoId: 'ins-mo-herrero', cantidad: 0.065 },
+      { insumoId: 'ins-mo-peon', cantidad: 0.045 }
+    ]
+  },
+  {
+    id: 'rec-vigas-hierro',
+    codigo: 'EST-H02',
+    rubroPadre: '02. Cimentaciones y estructura HºAº',
+    rubro: 'Vigas de hierro (perfiles, soldadura, montaje y antióxido)',
+    unidad: 'kg',
+    rendimientoHs: 0.09,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-acero-estructural', cantidad: 1.0 },
+      { insumoId: 'ins-electrodos', cantidad: 0.02 },
+      { insumoId: 'ins-discos-corte', cantidad: 0.012 },
+      { insumoId: 'ins-antioxido', cantidad: 0.012 },
+      { insumoId: 'ins-mo-herrero', cantidad: 0.05 },
+      { insumoId: 'ins-mo-peon', cantidad: 0.04 }
+    ]
+  },
+  {
+    id: 'rec-vigas-galvanizado',
+    codigo: 'EST-H03',
+    rubroPadre: '02. Cimentaciones y estructura HºAº',
+    rubro: 'Correas y vigas perfil C galvanizado (corte, soldadura y montaje)',
+    unidad: 'kg',
+    rendimientoHs: 0.075,
+    scope: 'GLOBAL',
+    insumos: [
+      { insumoId: 'ins-acero-galvanizado', cantidad: 1.0 },
+      { insumoId: 'ins-electrodos', cantidad: 0.012 },
+      { insumoId: 'ins-discos-corte', cantidad: 0.01 },
+      { insumoId: 'ins-antioxido', cantidad: 0.004 },
+      { insumoId: 'ins-mo-herrero', cantidad: 0.045 },
+      { insumoId: 'ins-mo-peon', cantidad: 0.03 }
+    ]
+  },
   // 03. Mampostería y Cerramientos
   { id: 'rec-3', codigo: 'MAMP-01', rubroPadre: '03. Mampostería y Cerramientos', rubro: 'Muro exterior ticholo / cerámico hueco 18 cm', unidad: 'm²', rendimientoHs: 1.75, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-29', cantidad: 16.5 }, { insumoId: 'ins-1', cantidad: 0.35 }, { insumoId: 'ins-12', cantidad: 0.3 }, { insumoId: 'ins-10', cantidad: 0.032 }, { insumoId: 'ins-6', cantidad: 1.0 }, { insumoId: 'ins-7', cantidad: 0.75 }] },
   { id: 'rec-4', codigo: 'MAMP-02', rubroPadre: '03. Mampostería y Cerramientos', rubro: 'Tabique interior ticholo / cerámico hueco 12 cm', unidad: 'm²', rendimientoHs: 1.4, scope: 'GLOBAL', insumos: [{ insumoId: 'ins-4', cantidad: 16.5 }, { insumoId: 'ins-1', cantidad: 0.25 }, { insumoId: 'ins-12', cantidad: 0.22 }, { insumoId: 'ins-10', cantidad: 0.022 }, { insumoId: 'ins-6', cantidad: 0.8 }, { insumoId: 'ins-7', cantidad: 0.6 }] },
@@ -447,6 +573,7 @@ function formatMoney(valUsd, cfgOrMoneda = 'USD', decimals = 0) {
 
 function tipoDimensionUnidad(unidad) {
   const u = normalizarTexto(unidad || 'm²');
+  if (u === 'kg' || u === 'kilo' || u === 'kilos' || u.includes('kg')) return 'KG';
   if (u === 'm3' || u === 'm³' || u.includes('m3') || u.includes('m³')) return 'M3';
   if (u === 'm2' || u === 'm²' || u.includes('m2') || u.includes('m²')) return 'M2';
   if (u === 'ml' || u === 'm' || u.startsWith('metro')) return 'ML';
@@ -456,6 +583,12 @@ function tipoDimensionUnidad(unidad) {
 function guiaMedidaPorUnidad(unidad) {
   const tipo = tipoDimensionUnidad(unidad);
   const uTxt = unidad || 'u';
+  if (tipo === 'KG') {
+    return {
+      instruccion: `Unidad del rubro: ${uTxt} — Buscá el perfil metálico (hierro o galvanizado), ingresá Cantidad y Largo en metros (m). Calcula kg totales y cantidad de barras de 12 m / 6 m.`,
+      medidaLabel: 'm'
+    };
+  }
   if (tipo === 'M3') {
     return {
       instruccion: `Unidad del rubro: ${uTxt} — Ingresar Largo, Ancho y Alto en metros (m). Podés usar punto o coma para decimales.`,
@@ -487,6 +620,10 @@ function calcularMetrajeReferencia(fila, unidad) {
   const ancho = parseNumeroSeguro(fila.ancho);
   const alto = parseNumeroSeguro(fila.alto);
 
+  if (tipo === 'KG') {
+    const pesoKgM = parseNumeroSeguro(fila.pesoKgM);
+    return Number((cant * largo * pesoKgM).toFixed(2));
+  }
   if (tipo === 'M3') return Number((cant * largo * ancho * alto).toFixed(2));
   if (tipo === 'M2') return Number((cant * largo * ancho).toFixed(2));
   if (tipo === 'ML') return Number((cant * largo).toFixed(2));
@@ -702,6 +839,7 @@ function esInsumoManoDeObra(ins) {
   return (
     Boolean(ins.esPeonMatriz) ||
     Boolean(ins.esOficialMatriz) ||
+    Boolean(ins.esHerreroMatriz) ||
     Boolean(ins.esInstaladorMatriz) ||
     Boolean(ins.esCapatazMatriz) ||
     fam.includes('mano de obra') ||
@@ -1404,17 +1542,17 @@ export default function App() {
   const [calcOpen, setCalcOpen] = useState(false);
   const [calcContext, setCalcContext] = useState(null);
   const [calcRefs, setCalcRefs] = useState([
-    { id: 'ref-1', referencia: 'Ref 1', veces: '1', largo: '1', ancho: '1', alto: '0.2' }
+    { id: 'ref-1', referencia: 'Ref 1', veces: '1', largo: '1', ancho: '1', alto: '0.2', perfilNombre: '', pesoKgM: '0', largoBarra: 12, tipoPerfil: 'HIERRO' }
   ]);
+  const [calcPerfilFocoIdx, setCalcPerfilFocoIdx] = useState(null);
 
   // Pantalla independiente UNIFICADA para crear o editar Sub-rubros (Presupuesto y Recetas)
   const [editorSubOpen, setEditorSubOpen] = useState(false);
   const [editorSubModo, setEditorSubModo] = useState('NEW'); // 'NEW' | 'EDIT'
   const [editorSubMoneda, setEditorSubMoneda] = useState('USD'); // 'USD' | 'URU'
-  const [editorSubForm, setEditorSubForm] = useState({
-    recetaId: null,
-    subrubroObraId: null,
-    codigo: 'SUB-01',
+  const [filtroRefNuevoSub, setFiltroRefNuevoSub] = useState('');
+  const [mostrarListaRefNuevoSub, setMostrarListaRefNuevoSub] = useState(false);
+  const [refUsadaNombre, setRefUsadaNombre] = useState('');
     nombre: '',
     rubroPadre: '03. Mampostería y Cerramientos',
     unidad: 'm²',
@@ -2255,12 +2393,29 @@ export default function App() {
       });
     }
 
+    // Garantizar siempre disponibles Oficial Herrero y consumibles/aceros para Vigas y Pilares de Hierro
+    const insumosHierroGarantizados = [
+      { id: 'ins-mo-herrero', codigo: 'MO-HERR', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Oficial Herrero', unidad: 'hs', precio: 17.5, esHerreroMatriz: true, ordenMatriz: 4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+      { id: 'ins-acero-estructural', codigo: 'MAT-ACERO', familia: 'Aceros', nombre: 'Acero estructural / Perfiles de hierro (kg)', unidad: 'kg', precio: 2.35, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+      { id: 'ins-acero-galvanizado', codigo: 'MAT-GALV', familia: 'Aceros', nombre: 'Perfiles de acero galvanizado C / PGC (kg)', unidad: 'kg', precio: 2.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+      { id: 'ins-electrodos', codigo: 'MAT-ELEC', familia: 'Aceros', nombre: 'Electrodos soldadura E6013 / E7018 (kg)', unidad: 'kg', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+      { id: 'ins-discos-corte', codigo: 'MAT-DISC', familia: 'Aceros', nombre: 'Discos de corte y desbaste para hierro (u)', unidad: 'u', precio: 2.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+      { id: 'ins-antioxido', codigo: 'MAT-ANTI', familia: 'Pintura', nombre: 'Pintura antióxido / fondo convertidor (lt)', unidad: 'lt', precio: 14.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
+    ];
+    insumosHierroGarantizados.forEach((itemGar) => {
+      if (!mapa.has(itemGar.id)) {
+        mapa.set(itemGar.id, itemGar);
+      }
+    });
+
     return Array.from(mapa.values()).map((ins) => {
       const esMatrizHoras =
         Boolean(ins.esPeonMatriz) ||
         Boolean(ins.esOficialMatriz) ||
+        Boolean(ins.esHerreroMatriz) ||
         ins.id === 'ins-mo-peon' ||
-        ins.id === 'ins-mo-oficial';
+        ins.id === 'ins-mo-oficial' ||
+        ins.id === 'ins-mo-herrero';
       return {
         ...ins,
         unidad: esMatrizHoras ? 'hs' : ins.unidad,
@@ -2299,6 +2454,21 @@ export default function App() {
         insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }]
       });
     }
+
+    // Garantizar rubros completos de Pilares de Hierro, Vigas de Hierro y Perfiles Galvanizados
+    const recetasHierroGarantizadas = INITIAL_RECETAS.filter((r) =>
+      ['rec-pilares-hierro', 'rec-vigas-hierro', 'rec-vigas-galvanizado'].includes(r.id)
+    );
+    recetasHierroGarantizadas.forEach((recGar) => {
+      if (!mapa.has(recGar.id)) {
+        mapa.set(recGar.id, {
+          ...recGar,
+          rubro: formatearTextoOracion(recGar.rubro),
+          rubroPadre: inferirRubroPadre(recGar)
+        });
+      }
+    });
+
     return Array.from(mapa.values());
   }, [masterCatalog.recetas, customRecetasExtra, currentAccount, isAdminSession]);
 
@@ -2892,67 +3062,67 @@ export default function App() {
     return lista;
   }, [insumosEfectivos, insumosVinculadosMap, factorDesperdicioMat]);
 
-  const dispararImpresion = (modo = 'PRESUPUESTO') => {
-    setPrintMode(modo);
-    setTimeout(() => {
-      window.print();
-    }, 90);
-  };
+  // Listado detallado de Perfiles Metálicos a pedir (calculando barras de 12 m para hierro y 6 m para tubos/galvanizados)
+  const listaPerfilesPedidoObra = useMemo(() => {
+    const acum = new Map();
 
-  const imprimirVistaActiva = () => {
-    if (vistaActiva === 4) {
-      dispararImpresion('GANTT');
-    } else if (vistaActiva === 2) {
-      dispararImpresion('MATERIALES');
-    } else if (vistaActiva === 3) {
-      dispararImpresion('RECETAS');
-    } else {
-      dispararImpresion('PRESUPUESTO');
-    }
-  };
+    subrubrosObra.forEach((sr) => {
+      if (tipoDimensionUnidad(sr.unidad) !== 'KG') return;
+      const refs = Array.isArray(sr.referenciasCalc) ? sr.referenciasCalc : [];
+      refs.forEach((ref) => {
+        const nombrePerfil = String(ref.perfilNombre || '').trim();
+        const pesoKgM = parseNumeroSeguro(ref.pesoKgM);
+        const veces = parseNumeroSeguro(ref.veces ?? 1);
+        const largo = parseNumeroSeguro(ref.largo);
+        if (!nombrePerfil || veces <= 0 || largo <= 0) return;
 
-  // Actualizar precio de insumo (si es empresa genera propuesta de cambio de precio para validar; si es Admin actualiza catálogo)
-  const actualizarPrecioInsumoConValidacion = async (insObj, nuevoPrecioUsd) => {
-    const precioLimpio = Number(Math.max(0, Number(nuevoPrecioUsd) || 0).toFixed(4));
-    setCustomInsumoPrices((prev) => ({
-      ...prev,
-      [insObj.id]: precioLimpio
-    }));
+        const tipoPerfil = ref.tipoPerfil || (normalizarTexto(nombrePerfil).includes('galv') || normalizarTexto(nombrePerfil).includes('pgc') ? 'GALVANIZADO' : 'HIERRO');
+        const largoBarra = parseNumeroSeguro(ref.largoBarra) || (tipoPerfil === 'HIERRO' ? 12 : 6);
+        const clave = `${normalizarTexto(nombrePerfil)}__${largoBarra}`;
 
-    if (isAdminSession) {
-      const nextInsumos = (masterCatalog.insumos || []).map((i) =>
-        i.id === insObj.id ? { ...i, precio: precioLimpio, actualizado: HOY_ISO } : i
-      );
-      await persistirCatalogoMaestroGlobal({
-        insumos: nextInsumos,
-        recetas: masterCatalog.recetas || []
+        const metrosLinea = veces * largo;
+        const kgLinea = metrosLinea * pesoKgM;
+
+        if (!acum.has(clave)) {
+          acum.set(clave, {
+            clave,
+            perfilNombre: nombrePerfil,
+            tipoPerfil,
+            pesoKgM,
+            largoBarra,
+            metrosNetos: 0,
+            kgNetos: 0,
+            piezas: 0,
+            rubros: new Set()
+          });
+        }
+        const entry = acum.get(clave);
+        entry.metrosNetos += metrosLinea;
+        entry.kgNetos += kgLinea;
+        entry.piezas += veces;
+        entry.rubros.add(sr.nombre);
       });
-      return;
-    }
+    });
 
-    if (Math.abs(precioLimpio - (Number(insObj.precio) || 0)) > 0.005) {
-      const propId = `prop-precio-${insObj.id}-${currentAccount?.id || 'emp'}`;
-      const propPrecio = {
-        id: propId,
-        tipoPropuesta: 'PRECIO_INSUMO',
-        status: 'PENDIENTE',
-        insumoId: insObj.id,
-        insumoNombre: insObj.nombre,
-        insumoUnidad: insObj.unidad,
-        precioAnteriorUsd: Number(insObj.precio) || 0,
-        precioNuevoUsd: precioLimpio,
-        ownerId: currentAccount?.id || 'anon',
-        ownerEmail: currentAccount?.email || '',
-        ownerNombre: config.empresaNombre || currentAccount?.nombre || 'Empresa',
-        createdAt: new Date().toISOString()
-      };
-
-      setProposals((prev) => {
-        const resto = prev.filter((p) => p.id !== propId);
-        return [propPrecio, ...resto];
-      });
-
-      if (db) {
+    return Array.from(acum.values())
+      .map((item) => {
+        const metrosConDesp = item.metrosNetos * factorDesperdicioMat;
+        const kgConDesp = item.kgNetos * factorDesperdicioMat;
+        const barrasNetas = Math.ceil(item.metrosNetos / (item.largoBarra || 12));
+        const barrasConDesp = Math.ceil(metrosConDesp / (item.largoBarra || 12));
+        return {
+          ...item,
+          metrosNetos: Number(item.metrosNetos.toFixed(2)),
+          metrosConDesp: Number(metrosConDesp.toFixed(2)),
+          kgNetos: Number(item.kgNetos.toFixed(2)),
+          kgConDesp: Number(kgConDesp.toFixed(2)),
+          barrasNetas,
+          barrasConDesp,
+          rubrosTexto: Array.from(item.rubros).join(', ')
+        };
+      })
+      .sort((a, b) => a.perfilNombre.localeCompare(b.perfilNombre, 'es', { numeric: true }));
+  }, [subrubrosObra, factorDesperdicioMat]);
         try {
           await setDoc(
             doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', propId),
@@ -3052,11 +3222,80 @@ export default function App() {
       const peso = (ins) => {
         const t = normalizarTexto(ins.nombre || '');
         if (ins.esOficialMatriz || t.includes('oficial')) return 0;
-        if (ins.esPeonMatriz || t.includes('peon')) return 1;
-        if (ins.esInstaladorMatriz || t.includes('instalador')) return 2;
-        if (ins.esCapatazMatriz || t.includes('capataz')) return 3;
-        return 4;
+        if (ins.esHerreroMatriz || t.includes('herrero')) return 1;
+        if (ins.esPeonMatriz || t.includes('peon')) return 2;
+        if (ins.esInstaladorMatriz || t.includes('instalador')) return 3;
+        if (ins.esCapatazMatriz || t.includes('capataz')) return 4;
+        return 5;
       };
+      return peso(a) - peso(b);
+    });
+  }, [insumosEfectivos]);
+
+  const abrirEditorSubrubroNuevo = (nombreInicial = '') => {
+    setEditorSubModo('NEW');
+    setEditorSubMoneda(config.moneda === 'URU' ? 'URU' : 'USD');
+    setFiltroRefNuevoSub('');
+    setMostrarListaRefNuevoSub(false);
+    setRefUsadaNombre('');
+    setEditorSubForm({
+      recetaId: null,
+      subrubroObraId: null,
+      codigo: `SUB-${recetasEfectivas.length + 1}`,
+      nombre: String(nombreInicial || '').trim(),
+      rubroPadre: '03. Mampostería y Cerramientos',
+      unidad: 'm²',
+      cantidadRubro: 1,
+      modoCarga: 'UNIDAD',
+      componentes: []
+    });
+    setEditorLineaFocoId(null);
+    setEditorNuevoInsumoOpen(false);
+    setEditorNuevoInsumoForm({ nombre: '', unidad: 'u', precio: 10, cantidad: 1 });
+    setEditorSubOpen(true);
+  };
+
+  // Carga los materiales y mano de obra de un rubro existente como punto de partida para crear uno nuevo
+  const aplicarRubroDeReferenciaEnNuevo = (recRef) => {
+    if (!recRef) return;
+    const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
+    const buscarInsumo = (insId) => {
+      if (!insId) return null;
+      if (insMap.has(insId)) return insMap.get(insId);
+      return (
+        insumosEfectivos.find(
+          (i) => Array.isArray(i.idsAnteriores) && i.idsAnteriores.includes(insId)
+        ) || null
+      );
+    };
+
+    const cantRef = Math.max(0.0001, parseNumeroSeguro(editorSubForm.cantidadRubro) || 1);
+    const compsCopiados = (recRef.insumos || []).map((linea, idx) => {
+      const ins = buscarInsumo(linea.insumoId);
+      const esMO = esInsumoManoDeObra(ins);
+      const cantUnit = parseNumeroSeguro(linea.cantidad);
+      return {
+        id: `comp-ref-${Date.now()}-${idx}`,
+        tipo: esMO ? 'MO' : 'MAT',
+        insumoId: ins?.id || linea.insumoId || '',
+        filtroTexto: ins?.nombre || '',
+        cantPorUnidad: cantUnit,
+        cantTotal: Number((cantUnit * cantRef).toFixed(4))
+      };
+    });
+
+    setEditorSubForm((prev) => ({
+      ...prev,
+      nombre: prev.nombre?.trim() ? prev.nombre : `${recRef.rubro} (variante)`,
+      rubroPadre: recRef.rubroPadre || inferirRubroPadre(recRef),
+      unidad: recRef.unidad || 'm²',
+      componentes: compsCopiados
+    }));
+    setRefUsadaNombre(recRef.rubro);
+    setFiltroRefNuevoSub(recRef.rubro);
+    setMostrarListaRefNuevoSub(false);
+    mostrarToast(`Referencia cargada: "${recRef.rubro}". Corregí el material diferente y tocá Terminar.`);
+  };
       return peso(a) - peso(b);
     });
   }, [insumosEfectivos]);
@@ -3512,6 +3751,10 @@ export default function App() {
       subSeleccionadoId === itemCat.recetaId && precioSeleccionadoDisplay > 0
         ? precioSeleccionadoDisplay / (factorMoneda || 1)
         : Number(itemCat.unitarioConBeneficio.toFixed(4));
+    const esGalv = normalizarTexto(itemCat.nombre).includes('galvaniz');
+    const perfilDefault = esGalv
+      ? BIBLIOTECA_PERFILES_METALICOS.find((p) => p.id === 'c-galv-120x50x2.0')
+      : BIBLIOTECA_PERFILES_METALICOS.find((p) => p.id === 'ipn-160');
 
     setCalcContext({
       mode: 'NEW',
@@ -3523,11 +3766,30 @@ export default function App() {
       precioUnitario: pUnitUsd,
       scope: itemCat.scope || 'GLOBAL'
     });
-    setCalcRefs([{ id: 'ref-' + Date.now(), referencia: 'Ref 1', veces: '1', largo: '1', ancho: '1', alto: '0.2' }]);
+    setCalcPerfilFocoIdx(null);
+    setCalcRefs([
+      {
+        id: 'ref-' + Date.now(),
+        referencia: tipoDimensionUnidad(itemCat.unidad) === 'KG' ? 'V1 / P1' : 'Ref 1',
+        veces: '1',
+        largo: tipoDimensionUnidad(itemCat.unidad) === 'KG' ? '4' : '1',
+        ancho: '1',
+        alto: '0.2',
+        perfilNombre: perfilDefault?.nombre || '',
+        pesoKgM: String(perfilDefault?.pesoKgM ?? 17.9),
+        largoBarra: perfilDefault?.largoBarra || 12,
+        tipoPerfil: perfilDefault?.tipo || 'HIERRO'
+      }
+    ]);
     setCalcOpen(true);
   };
 
   const abrirCalculadoraParaSubrubroCargado = (sr) => {
+    const esGalv = normalizarTexto(sr.nombre).includes('galvaniz');
+    const perfilDefault = esGalv
+      ? BIBLIOTECA_PERFILES_METALICOS.find((p) => p.id === 'c-galv-120x50x2.0')
+      : BIBLIOTECA_PERFILES_METALICOS.find((p) => p.id === 'ipn-160');
+
     setCalcContext({
       mode: 'EDIT',
       subrubroObraId: sr.id,
@@ -3539,6 +3801,7 @@ export default function App() {
       precioUnitario: obtenerPrecioUnitarioUsdSubrubro(sr),
       scope: sr.scope || 'GLOBAL'
     });
+    setCalcPerfilFocoIdx(null);
     if (Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0) {
       setCalcRefs(
         sr.referenciasCalc.map((r) => ({
@@ -3546,7 +3809,11 @@ export default function App() {
           veces: String(r.veces ?? '1'),
           largo: String(r.largo ?? '1'),
           ancho: String(r.ancho ?? '1'),
-          alto: String(r.alto ?? '1')
+          alto: String(r.alto ?? '1'),
+          perfilNombre: r.perfilNombre ?? '',
+          pesoKgM: String(r.pesoKgM ?? '0'),
+          largoBarra: parseNumeroSeguro(r.largoBarra) || 12,
+          tipoPerfil: r.tipoPerfil || 'HIERRO'
         }))
       );
     } else {
@@ -3556,9 +3823,13 @@ export default function App() {
           id: 'ref-' + Date.now(),
           referencia: sr.nombre,
           veces: tipo === 'U' ? String(sr.cantidad ?? '1') : '1',
-          largo: tipo === 'U' ? '1' : String(sr.cantidad ?? '1'),
+          largo: tipo === 'U' ? '1' : tipo === 'KG' ? '4' : String(sr.cantidad ?? '1'),
           ancho: '1',
-          alto: '1'
+          alto: '1',
+          perfilNombre: tipo === 'KG' ? perfilDefault?.nombre || '' : '',
+          pesoKgM: tipo === 'KG' ? String(perfilDefault?.pesoKgM ?? 17.9) : '0',
+          largoBarra: tipo === 'KG' ? perfilDefault?.largoBarra || 12 : 12,
+          tipoPerfil: tipo === 'KG' ? perfilDefault?.tipo || 'HIERRO' : 'HIERRO'
         }
       ]);
     }
@@ -4308,50 +4579,58 @@ export default function App() {
               <thead>
                 <tr className="border-b-2 border-neutral-900 text-[10px] uppercase tracking-wider text-neutral-600">
                   <th className="py-2 pr-2 text-left w-10 font-semibold">N°</th>
-                  <th className="py-2 px-2 text-left font-semibold">Rubro / Sub-rubro</th>
+                  <th className="py-2 px-2 text-left font-semibold">Material / Insumo</th>
                   <th className="py-2 px-2 text-center w-20 font-semibold">Unidad</th>
-                  <th className="py-2 pl-2 text-right w-32 font-semibold">Unitario</th>
+                  <th className="py-2 pl-2 text-right w-32 font-semibold">Cantidad a Pedir</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
-                {(() => {
-                  const mapaPrintRec = new Map();
-                  recetasEfectivas.forEach((rec) => {
-                    const padre = rec.rubroPadre || inferirRubroPadre(rec);
-                    if (!mapaPrintRec.has(padre)) mapaPrintRec.set(padre, []);
-                    mapaPrintRec.get(padre).push(rec);
-                  });
-                  const gruposPrintRec = Array.from(mapaPrintRec.entries()).sort(([a], [b]) =>
-                    a.localeCompare(b, 'es', { numeric: true })
-                  );
-                  let nroPrint = 0;
-
-                  return gruposPrintRec.map(([rubroNombre, lista]) => (
-                    <React.Fragment key={rubroNombre}>
-                      <tr className="bg-neutral-100 border-t border-b border-neutral-400">
-                        <td colSpan={4} className="py-1.5 px-2 font-bold text-neutral-950">
-                          {rubroNombre}
-                        </td>
-                      </tr>
-                      {lista.map((rec) => {
-                        nroPrint += 1;
-                        const desglose = calcularDesgloseUnitarioReceta(rec);
-                        return (
-                          <tr key={rec.id}>
-                            <td className="py-1.5 pr-2 text-neutral-500">{nroPrint}</td>
-                            <td className="py-1.5 px-2 pl-4 font-medium text-neutral-950">{rec.rubro}</td>
-                            <td className="py-1.5 px-2 text-center text-neutral-600">{rec.unidad}</td>
-                            <td className="py-1.5 pl-2 text-right font-semibold text-neutral-950">
-                              {fmtMoney(desglose.unitarioConBeneficio, 2)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </React.Fragment>
-                  ));
-                })()}
+                {listaMaterialesImpresion.map((mat, idx) => (
+                  <tr key={mat.id}>
+                    <td className="py-1.5 pr-2 text-neutral-500">{idx + 1}</td>
+                    <td className="py-1.5 px-2 font-medium text-neutral-950">{mat.nombre}</td>
+                    <td className="py-1.5 px-2 text-center text-neutral-600">{mat.unidad}</td>
+                    <td className="py-1.5 pl-2 text-right font-semibold text-neutral-950">
+                      {mat.cantidadObra.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
+
+            {listaPerfilesPedidoObra.length > 0 && (
+              <div className="mt-6">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-neutral-900 border-b-2 border-neutral-900 pb-1">
+                  Detalle de Perfiles Metálicos a Pedir (Barras de 12 m / 6 m)
+                </div>
+                <table className="w-full text-xs mt-2 border-collapse">
+                  <thead>
+                    <tr className="border-b border-neutral-400 text-[10px] uppercase text-neutral-600">
+                      <th className="py-1.5 text-left font-semibold">Perfil</th>
+                      <th className="py-1.5 text-center w-20 font-semibold">Tipo</th>
+                      <th className="py-1.5 text-right w-20 font-semibold">Metros</th>
+                      <th className="py-1.5 text-right w-20 font-semibold">Peso (kg)</th>
+                      <th className="py-1.5 text-center w-20 font-semibold">Largo Barra</th>
+                      <th className="py-1.5 text-right w-28 font-semibold">Cant. Barras</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200">
+                    {listaPerfilesPedidoObra.map((p) => (
+                      <tr key={p.clave}>
+                        <td className="py-1.5 font-semibold text-neutral-950">{p.perfilNombre}</td>
+                        <td className="py-1.5 text-center text-neutral-600">{p.tipoPerfil}</td>
+                        <td className="py-1.5 text-right text-neutral-800">{p.metrosConDesp} m</td>
+                        <td className="py-1.5 text-right text-neutral-800">{p.kgConDesp} kg</td>
+                        <td className="py-1.5 text-center text-neutral-700">{p.largoBarra} m</td>
+                        <td className="py-1.5 text-right font-extrabold text-neutral-950">
+                          {p.barrasConDesp} {p.barrasConDesp === 1 ? 'barra' : 'barras'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 
@@ -4922,990 +5201,60 @@ export default function App() {
                   );
                 })()}
               </div>
-            </section>
-          )}
 
-          {/* ====================================================================
-              PESTAÑA "RECETAS"
-          ==================================================================== */}
-          {vistaActiva === 3 && (
-            <section className="space-y-2.5">
-              {isAdminSession &&
-                proposals.filter((p) => p.tipoPropuesta !== 'PRECIO_INSUMO' && p.status === 'PENDIENTE' && p.receta)
-                  .length > 0 && (
-                <div className="bg-amber-50 border border-amber-400 rounded-xl p-3 space-y-2 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase text-amber-950">
-                      Rubros de Empresas Pendientes para Validar (Solo Admin)
+              {!isAdminSession && listaPerfilesPedidoObra.length > 0 && (
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                  <div className="px-4 py-2.5 border-b bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold text-xs sm:text-sm">
+                        Detalle de Perfiles de Hierro y Galvanizados a Pedir (Barras Comerciales)
+                      </h3>
+                      <p className="text-[11px] text-slate-300">
+                        Calculado automáticamente desde las referencias de Pilares y Vigas (incl. +{config.desperdicioMatPct ?? 5}% desperdicio · 12 m para hierro laminado / 6 m para tubos y galvanizados).
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-blue-300">
+                      Total acero: {listaPerfilesPedidoObra.reduce((a, p) => a + p.kgConDesp, 0).toLocaleString('es-UY', { maximumFractionDigits: 1 })} kg
                     </span>
                   </div>
-
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {proposals
-                      .filter((p) => p.tipoPropuesta !== 'PRECIO_INSUMO' && p.status === 'PENDIENTE' && p.receta)
-                      .map((prop) => {
-                        const editandoProp = propuestaEditId === prop.id && propuestaRecetaDraft;
-                        const recMostrar = editandoProp ? propuestaRecetaDraft : prop.receta;
-
-                        return (
-                          <div key={prop.id} className="bg-white rounded-lg border border-amber-200 p-2.5 space-y-2 text-xs">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div>
-                                <span className="font-bold text-slate-900">{recMostrar?.rubro}</span>
-                                <span className="ml-2 text-slate-500 font-semibold">
-                                  ({recMostrar?.unidad || 'm²'})
-                                </span>
-                                <span className="ml-2 text-[11px] text-slate-400">
-                                  · {prop.ownerNombre || prop.ownerEmail || 'Empresa'}
-                                </span>
-                              </div>
-
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (editandoProp) {
-                                      guardarBorradorPropuestaAdmin(prop.id, propuestaRecetaDraft);
-                                    } else {
-                                      setPropuestaEditId(prop.id);
-                                      setPropuestaRecetaDraft({
-                                        ...prop.receta,
-                                        insumos: [...(prop.receta?.insumos || [])]
-                                      });
-                                    }
-                                  }}
-                                  className={`px-2.5 py-1 rounded-lg font-bold ${
-                                    editandoProp
-                                      ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                                      : 'border border-indigo-300 bg-indigo-50 text-indigo-800'
-                                  }`}
-                                >
-                                  {editandoProp ? 'Guardar' : 'Editar'}
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    aprobarPropuestaAdmin(prop, editandoProp ? propuestaRecetaDraft : null)
-                                  }
-                                  className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                                >
-                                  Validar
-                                </button>
-                              </div>
-                            </div>
-
-                            {editandoProp && (
-                              <div className="pt-2 border-t border-amber-100 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                                <div className="sm:col-span-5">
-                                  <label className="text-[10px] font-bold uppercase text-slate-500">Nombre Sub-rubro</label>
-                                  <input
-                                    type="text"
-                                    value={propuestaRecetaDraft.rubro || ''}
-                                    onChange={(e) =>
-                                      setPropuestaRecetaDraft((p) => ({ ...p, rubro: e.target.value }))
-                                    }
-                                    className="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1"
-                                  />
-                                </div>
-                                <div className="sm:col-span-5">
-                                  <label className="text-[10px] font-bold uppercase text-slate-500">Rubro Principal</label>
-                                  <input
-                                    type="text"
-                                    list="lista-rubros-prop"
-                                    value={propuestaRecetaDraft.rubroPadre || ''}
-                                    onChange={(e) =>
-                                      setPropuestaRecetaDraft((p) => ({ ...p, rubroPadre: e.target.value }))
-                                    }
-                                    className="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1"
-                                  />
-                                  <datalist id="lista-rubros-prop">
-                                    {rubrosPadreDisponibles.map((rp) => (
-                                      <option key={rp} value={rp} />
-                                    ))}
-                                  </datalist>
-                                </div>
-                                <div className="sm:col-span-2">
-                                  <label className="text-[10px] font-bold uppercase text-slate-500">Unidad</label>
-                                  <input
-                                    type="text"
-                                    value={propuestaRecetaDraft.unidad || 'm²'}
-                                    onChange={(e) =>
-                                      setPropuestaRecetaDraft((p) => ({ ...p, unidad: e.target.value }))
-                                    }
-                                    className="mt-0.5 w-full rounded-lg border border-slate-300 px-2 py-1 text-center font-bold"
-                                  />
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
-
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-                <div className="p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
-                  <div className="relative flex-1 min-w-[240px]">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                    <input
-                      type="text"
-                      value={filtroRecetasCliente}
-                      onChange={(e) => setFiltroRecetasCliente(e.target.value)}
-                      placeholder="Filtrar sub-rubro..."
-                      className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-xs"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CurrencySwitcher moneda={config.moneda} onChange={cambiarMonedaActiva} />
-                    <button
-                      type="button"
-                      onClick={() => abrirEditorSubrubroNuevo('')}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
-                    >
-                      + Nuevo Sub-rubro
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-12 gap-2 px-4 py-2 bg-slate-100 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-600">
-                  <div className="col-span-1">N°</div>
-                  <div className="col-span-6">Rubro / Sub-rubro (doble clic renombra o unifica)</div>
-                  <div className="col-span-1 text-center">Unidad</div>
-                  <div className="col-span-2 text-right">Unitario ({simboloMoneda(config.moneda)})</div>
-                  <div className="col-span-2 text-right">Acciones</div>
-                </div>
-
-                <div className="divide-y divide-slate-100 max-h-[calc(100vh-250px)] overflow-y-auto">
-                  {(() => {
-                    const q = normalizarTexto(filtroRecetasCliente);
-                    const filtradas = recetasEfectivas.filter((rec) => {
-                      if (!q) return true;
-                      return normalizarTexto(
-                        `${rec.rubroPadre || ''} ${rec.rubro} ${rec.codigo} ${rec.detalle || ''}`
-                      ).includes(q);
-                    });
-
-                    const mapaGrupos = new Map();
-                    filtradas.forEach((rec) => {
-                      const padre = rec.rubroPadre || inferirRubroPadre(rec);
-                      if (!mapaGrupos.has(padre)) mapaGrupos.set(padre, []);
-                      mapaGrupos.get(padre).push(rec);
-                    });
-
-                    const gruposOrdenados = Array.from(mapaGrupos.entries()).sort(([a], [b]) =>
-                      a.localeCompare(b, 'es', { numeric: true })
-                    );
-
-                    if (gruposOrdenados.length === 0) {
-                      return (
-                        <div className="p-8 text-center text-xs text-slate-500">
-                          No se encontraron sub-rubros para "{filtroRecetasCliente}".
-                        </div>
-                      );
-                    }
-
-                    let nroGlobal = 0;
-
-                    return gruposOrdenados.map(([rubroNombre, listaRecetas]) => (
-                      <React.Fragment key={rubroNombre}>
-                        <div className="bg-slate-900 text-white px-4 py-1.5 flex items-center justify-between sticky top-0 z-10">
-                          <span className="font-bold text-xs tracking-tight">{rubroNombre}</span>
-                          <span className="text-[10px] font-normal text-blue-300">
-                            ({listaRecetas.length} {listaRecetas.length === 1 ? 'sub-rubro' : 'sub-rubros'})
-                          </span>
-                        </div>
-
-                        {listaRecetas.map((rec) => {
-                          nroGlobal += 1;
-                          const desglose = calcularDesgloseUnitarioReceta(rec);
-
-                          return (
-                            <div key={rec.id} className="px-4 py-2 hover:bg-slate-50/70 transition">
-                              <div className="grid grid-cols-12 gap-2 items-center text-xs">
-                                <div className="col-span-1 text-slate-400 font-semibold">{nroGlobal}</div>
-                                <div className="col-span-6 font-semibold text-slate-800 min-w-0 pl-2">
-                                  {editingRecetaId === rec.id ? (
-                                    <input
-                                      autoFocus
-                                      type="text"
-                                      value={editingRecetaNombre}
-                                      onChange={(e) => setEditingRecetaNombre(e.target.value)}
-                                      onBlur={() => guardarRenombradoRecetaGlobal(rec, editingRecetaNombre)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') guardarRenombradoRecetaGlobal(rec, editingRecetaNombre);
-                                        if (e.key === 'Escape') setEditingRecetaId(null);
-                                      }}
-                                      className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-0.5 font-bold text-slate-900"
-                                    />
-                                  ) : (
-                                    <div
-                                      onDoubleClick={() => {
-                                        setEditingRecetaId(rec.id);
-                                        setEditingRecetaNombre(rec.rubro);
-                                      }}
-                                      title="Doble clic para corregir nombre o unificar si coincide con otro sub-rubro"
-                                      className="truncate cursor-pointer hover:text-blue-700 select-none"
-                                    >
-                                      {rec.rubro}
-                                    </div>
-                                  )}
-                                </div>
-                                <div className="col-span-1 text-center text-slate-600 font-semibold">
-                                  {rec.unidad}
-                                </div>
-                                <div className="col-span-2 text-right font-bold text-slate-900">
-                                  {fmtMoney(desglose.unitarioConBeneficio, 2)}
-                                </div>
-                                <div className="col-span-2 flex items-center justify-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => abrirEditorSubrubroExistente(rec)}
-                                    className="px-2 py-1 rounded-md border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-[11px]"
-                                  >
-                                    Editar
-                                  </button>
-
-                                  {!isAdminSession && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        abrirCalculadoraParaCatalogo({
-                                          recetaId: rec.id,
-                                          codigo: rec.codigo,
-                                          nombre: rec.rubro,
-                                          rubroPadre: rec.rubroPadre,
-                                          unidad: rec.unidad,
-                                          unitarioConBeneficio: desglose.unitarioConBeneficio,
-                                          scope: rec.scope
-                                        });
-                                      }}
-                                      title="Calcular y cargar al presupuesto"
-                                      className="px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] inline-flex items-center gap-1"
-                                    >
-                                      <Calculator className="w-3 h-3" />
-                                      <span>Cargar</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </React.Fragment>
-                    ));
-                  })()}
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* ====================================================================
-              PESTAÑA "PRESUPUESTO"
-          ==================================================================== */}
-          {vistaActiva === 0 && (
-            <section className="space-y-2.5">
-              {/* BUSCADOR DE RUBROS COMPACTO + MONEDA / OBRAS EMPRESA / CSV */}
-              <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 space-y-2 shadow-2xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    Buscador de Rubros ({catalogoSubrubros.length})
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <CurrencySwitcher moneda={config.moneda} onChange={cambiarMonedaActiva} />
-                    <button
-                      type="button"
-                      onClick={() => setModalMisObrasOpen(true)}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1"
-                    >
-                      <FolderOpen className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Obras Empresa ({userWorks.length})</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={exportarCSV}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1"
-                    >
-                      <Download className="w-3.5 h-3.5 text-slate-600" />
-                      <span>CSV</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={cargarOActualizarCapatazEnRubro01}
-                      title="Agrega o actualiza el Capataz en 01. Implantación, Administración y Trabajos Preliminares (total jornales ÷ gente/día, con LLSS)"
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 border ${
-                        capatazCargadoEnObra
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                          : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
-                      }`}
-                    >
-                      <span>
-                        {capatazCargadoEnObra
-                          ? `Capataz (${diasTrabajoParaCapataz || capatazCargadoEnObra.cantidad} d)`
-                          : `+ Capataz (${diasTrabajoParaCapataz || 1} d)`}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => abrirEditorSubrubroNuevo('')}
-                      className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-bold inline-flex items-center gap-1"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>Sub-rubro nuevo</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-1.5 items-end text-xs">
-                  <div className="md:col-span-5 relative">
-                    <input
-                      value={busquedaSubrubro}
-                      onChange={(e) => {
-                        setBusquedaSubrubro(e.target.value);
-                        if (subSeleccionadoObj && e.target.value !== subSeleccionadoObj.nombre) {
-                          setSubSeleccionadoId('');
-                        }
-                      }}
-                      placeholder="Buscar sub-rubro (ej: patines, viga, ticholo, revoque, porcelanato)..."
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium"
-                    />
-                  </div>
-
-                  <div className="md:col-span-1">
-                    <input
-                      readOnly
-                      value={subSeleccionadoObj?.unidad || 'Unid.'}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-100 px-1.5 py-1.5 text-center font-bold text-slate-600"
-                    />
-                  </div>
-
-                  <div className="md:col-span-1">
-                    <DecimalTextInput
-                      value={cantidadSeleccionada}
-                      onValueChange={(num) => setCantidadSeleccionada(num)}
-                      title="Cantidad"
-                      className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-right font-bold"
-                    />
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <DecimalTextInput
-                      value={precioSeleccionadoDisplay}
-                      onValueChange={(num) => setPrecioSeleccionadoDisplay(num)}
-                      title={`Unitario (${simboloMoneda(config.moneda)})`}
-                      className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-right font-semibold"
-                    />
-                  </div>
-
-                  <div className="md:col-span-1">
-                    <div className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-right font-extrabold text-slate-900 truncate">
-                      {simboloMoneda(config.moneda)}{' '}
-                      {(
-                        parseNumeroSeguro(cantidadSeleccionada) *
-                        parseNumeroSeguro(precioSeleccionadoDisplay)
-                      ).toLocaleString('es-UY', {
-                        maximumFractionDigits: 0
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="md:col-span-2 flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={!subSeleccionadoObj}
-                      onClick={() => subSeleccionadoObj && abrirCalculadoraParaCatalogo(subSeleccionadoObj)}
-                      className="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold inline-flex items-center justify-center gap-1"
-                      title="Abrir calculadora central"
-                    >
-                      <Calculator className="w-3.5 h-3.5" />
-                      <span>Calc.</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!subSeleccionadoObj}
-                      onClick={agregarSubrubroDirectoAlPresupuesto}
-                      className="flex-1 py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-bold"
-                    >
-                      + Cargar
-                    </button>
-                  </div>
-                </div>
-
-                {busquedaSubrubro.trim().length > 0 && !subSeleccionadoObj && (
-                  <div className="border border-slate-200 rounded-xl bg-slate-50 p-1.5 space-y-1 max-h-52 overflow-y-auto">
-                    {sugerenciasSubrubrosFiltradas.length === 0 ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs">
-                        <span className="text-amber-950 font-medium">
-                          <strong>"{busquedaSubrubro}"</strong> no existe. ¿Cargar rubro nuevo?
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => abrirEditorSubrubroNuevo(busquedaSubrubro)}
-                          className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
-                        >
-                          Cargar sub-rubro nuevo
-                        </button>
-                      </div>
-                    ) : (
-                      sugerenciasSubrubrosFiltradas.map((item) => (
-                        <div
-                          key={item.recetaId}
-                          className="flex flex-wrap items-center justify-between gap-2 bg-white hover:bg-blue-50/70 border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-xs transition"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => seleccionarSubrubroDelBuscador(item)}
-                            className="flex-1 text-left min-w-[200px]"
-                          >
-                            <div className="font-bold text-slate-800">{item.nombre}</div>
-                            <div className="text-[10px] text-slate-500">
-                              {item.rubroPadre} · Unidad: <strong>{item.unidad}</strong> ·{' '}
-                              <strong>{fmtMoney(item.unitarioConBeneficio, 2)}</strong>
-                            </div>
-                          </button>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => seleccionarSubrubroDelBuscador(item)}
-                              className="px-2 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 font-semibold"
-                            >
-                              Elegir
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => abrirCalculadoraParaCatalogo(item)}
-                              className="px-2 py-0.5 rounded bg-emerald-600 text-white font-semibold inline-flex items-center gap-1"
-                            >
-                              <Calculator className="w-3 h-3" />
-                              <span>Calcular</span>
-                            </button>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* PLANILLA DE PRESUPUESTO CON TÍTULO COMPACTO Y CABECERA DE TABLA FIJA */}
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-                <div className="px-3 py-1.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
-                  <h2 className="font-bold text-slate-700 text-xs">
-                    Presupuesto de Obra por Rubros y Sub-rubros
-                  </h2>
-                  {subrubrosObra.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubrubrosObra([]);
-                        mostrarToast('Listado de sub-rubros vaciado');
-                      }}
-                      className="px-2 py-0.5 rounded border border-slate-300 hover:bg-white text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Vaciar</span>
-                    </button>
-                  )}
-                </div>
-
-                {rubrosActivosConSubrubros.length === 0 ? (
-                  <div className="p-8 text-center space-y-1.5">
-                    <div className="text-xs font-bold text-slate-700">
-                      Aún no hay sub-rubros cargados en esta obra
-                    </div>
-                    <p className="text-xs text-slate-500 max-w-md mx-auto">
-                      Usá el <strong>Buscador de Rubros</strong> de arriba para elegir tareas o calcular metrajes.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto max-h-[calc(100vh-270px)] overflow-y-auto">
+                  <div className="overflow-x-auto">
                     <table className="w-full text-xs">
-                      <thead className="bg-slate-100 text-slate-600 text-[10px] uppercase border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+                      <thead className="bg-slate-100 text-[10px] uppercase text-slate-600 border-b">
                         <tr>
-                          <th className="text-left px-4 py-2 bg-slate-100">Rubro / Sub-rubros Cargados</th>
-                          <th className="text-center px-2 py-2 w-16 bg-slate-100">Unidad</th>
-                          <th className="text-right px-2 py-2 w-24 bg-slate-100">Cantidad</th>
-                          <th className="text-right px-2 py-2 w-28 bg-slate-100">
-                            Precio Unit. ({simboloMoneda(config.moneda)})
-                          </th>
-                          <th className="text-right px-4 py-2 w-32 bg-slate-100">Subtotal</th>
-                          <th className="text-center px-2 py-2 w-28 bg-slate-100">Acciones</th>
+                          <th className="text-left px-3 py-2">Perfil</th>
+                          <th className="text-left px-3 py-2">Aplicado en</th>
+                          <th className="text-center px-2 py-2 w-20">Tipo</th>
+                          <th className="text-right px-3 py-2 w-24">Metros (+desp)</th>
+                          <th className="text-right px-3 py-2 w-24">Peso (+desp)</th>
+                          <th className="text-center px-2 py-2 w-24">Largo Barra</th>
+                          <th className="text-right px-4 py-2 w-32">Pedido Barras</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {rubrosActivosConSubrubros.map((grupo) => (
-                          <React.Fragment key={grupo.rubroNombre}>
-                            <tr className="bg-slate-900">
-                              <td colSpan={4} className="px-4 py-1.5 font-bold text-xs tracking-tight text-white">
-                                <span>{grupo.rubroNombre}</span>
-                                <span className="ml-2 text-[10px] font-normal text-blue-300">
-                                  ({grupo.subrubros.length} {grupo.subrubros.length === 1 ? 'sub-rubro' : 'sub-rubros'} · {grupo.jornalesRubro} jorn.)
-                                </span>
-                              </td>
-                              <td className="px-4 py-1.5 text-right font-extrabold text-blue-300">
-                                {fmtMoney(grupo.totalRubro)}
-                              </td>
-                              <td className="bg-slate-900"></td>
-                            </tr>
-
-                            {grupo.subrubros.map((sr) => {
-                              const pUnitUsd = obtenerPrecioUnitarioUsdSubrubro(sr);
-                              const pUnitDisplay = Number((pUnitUsd * factorMoneda).toFixed(2));
-                              const subUsd = parseNumeroSeguro(sr.cantidad) * pUnitUsd;
-                              const tieneRefs = Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0;
-
-                              return (
-                                <tr key={sr.id} className="hover:bg-slate-50">
-                                  <td className="px-4 py-1.5 pl-6">
-                                    <div className="flex items-center gap-1.5">
-                                      <input
-                                        value={sr.nombre}
-                                        onChange={(e) =>
-                                          setSubrubrosObra((prev) =>
-                                            prev.map((x) => (x.id === sr.id ? { ...x, nombre: e.target.value } : x))
-                                          )
-                                        }
-                                        onBlur={() =>
-                                          setSubrubrosObra((prev) => unificarSubrubrosDuplicados(prev).lista)
-                                        }
-                                        className="flex-1 min-w-0 bg-transparent border-b border-transparent focus:border-slate-300 focus:bg-white px-1 py-0.5 font-medium text-slate-800"
-                                      />
-                                      {tieneRefs && (
-                                        <button
-                                          type="button"
-                                          onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
-                                          title="Ver o editar referencias en calculadora"
-                                          className="text-[11px] font-semibold text-blue-600 hover:underline whitespace-nowrap shrink-0"
-                                        >
-                                          ({sr.referenciasCalc.length} ref.)
-                                        </button>
-                                      )}
-                                      {sr.scope === 'PRIVATE' && (
-                                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold shrink-0">
-                                          Nuevo
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="px-2 py-1.5 text-center text-slate-500 font-medium">{sr.unidad}</td>
-                                  <td className="px-2 py-1.5">
-                                    <DecimalTextInput
-                                      value={sr.cantidad}
-                                      onValueChange={(num) =>
-                                        setSubrubrosObra((prev) =>
-                                          prev.map((x) =>
-                                            x.id === sr.id ? { ...x, cantidad: num } : x
-                                          )
-                                        )
-                                      }
-                                      className="w-full text-right rounded-lg border border-slate-200 px-2 py-1 font-semibold"
-                                    />
-                                  </td>
-                                  <td className="px-2 py-1.5">
-                                    <DecimalTextInput
-                                      value={pUnitDisplay}
-                                      onValueChange={(num) => {
-                                        const nuevoUsd = num / (factorMoneda || 1);
-                                        setSubrubrosObra((prev) =>
-                                          prev.map((x) =>
-                                            x.id === sr.id
-                                              ? { ...x, precioUnitario: nuevoUsd, precioManualUsd: nuevoUsd }
-                                              : x
-                                          )
-                                        );
-                                      }}
-                                      className="w-full text-right rounded-lg border border-slate-200 px-2 py-1"
-                                    />
-                                  </td>
-                                  <td className="px-4 py-1.5 text-right font-bold text-slate-900">
-                                    {fmtMoney(subUsd)}
-                                  </td>
-                                  <td className="px-2 py-1.5 text-center whitespace-nowrap">
-                                    <button
-                                      type="button"
-                                      onClick={() => abrirCalculadoraParaSubrubroCargado(sr)}
-                                      className={`p-1 rounded-lg ${
-                                        tieneRefs
-                                          ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                                          : 'text-emerald-600 hover:bg-emerald-50'
-                                      }`}
-                                      title="Abrir calculadora central"
-                                    >
-                                      <Calculator className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setSubrubrosObra((prev) => prev.filter((x) => x.id !== sr.id))
-                                      }
-                                      className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg ml-0.5"
-                                      title="Quitar sub-rubro"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => abrirEditorDesdePresupuesto(sr)}
-                                      className="p-1 text-indigo-600 hover:bg-indigo-50 rounded-lg ml-0.5"
-                                      title="Editar composición y rendimientos del sub-rubro"
-                                    >
-                                      <Pencil className="w-3.5 h-3.5" />
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </React.Fragment>
+                        {listaPerfilesPedidoObra.map((p) => (
+                          <tr key={p.clave} className="hover:bg-slate-50">
+                            <td className="px-3 py-2 font-bold text-slate-900">{p.perfilNombre}</td>
+                            <td className="px-3 py-2 text-slate-500 truncate max-w-[220px]">{p.rubrosTexto}</td>
+                            <td className="px-2 py-2 text-center">
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${p.tipoPerfil === 'GALVANIZADO' ? 'bg-sky-100 text-sky-800' : 'bg-slate-200 text-slate-800'}`}>
+                                {p.tipoPerfil}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-right font-medium text-slate-700">
+                              {p.metrosConDesp.toLocaleString('es-UY', { maximumFractionDigits: 2 })} m
+                            </td>
+                            <td className="px-3 py-2 text-right font-semibold text-slate-800">
+                              {p.kgConDesp.toLocaleString('es-UY', { maximumFractionDigits: 1 })} kg
+                            </td>
+                            <td className="px-2 py-2 text-center font-semibold text-slate-600">{p.largoBarra} m</td>
+                            <td className="px-4 py-2 text-right font-extrabold text-blue-700">
+                              {p.barrasConDesp} {p.barrasConDesp === 1 ? 'barra' : 'barras'} de {p.largoBarra}m
+                            </td>
+                          </tr>
                         ))}
                       </tbody>
-
-                      <tfoot className="bg-slate-900 text-xs">
-                        <tr className="border-t-2 border-slate-800">
-                          <td colSpan={4} className="px-4 py-2 text-right font-semibold text-white">
-                            SUBTOTALES <span className="text-blue-300 font-normal">(Suma de todos los sub-rubros)</span>
-                          </td>
-                          <td className="px-4 py-2 text-right font-bold text-blue-300">
-                            {fmtMoney(totalesObra.sumaSubtotales)}
-                          </td>
-                          <td></td>
-                        </tr>
-                        <tr className="border-t border-slate-800">
-                          <td colSpan={4} className="px-4 py-1.5 text-right font-semibold text-white">
-                            LLSS — Leyes Sociales{' '}
-                            <span className="text-blue-300 font-normal">
-                              ({config.llssPct || 0}% sobre Mano de Obra: {fmtMoney(totalesObra.totalManoObra)})
-                            </span>
-                          </td>
-                          <td className="px-4 py-1.5 text-right font-bold text-blue-300">
-                            {fmtMoney(totalesObra.llssMonto)}
-                          </td>
-                          <td></td>
-                        </tr>
-                        <tr className="border-t border-slate-800">
-                          <td colSpan={4} className="px-4 py-1.5 text-right font-semibold text-white">
-                            IVA{' '}
-                            <span className="text-blue-300 font-normal">
-                              ({config.ivaPct || 0}% —{' '}
-                              {config.tipoObra === 'ADMINISTRACION'
-                                ? 'Por Administración: solo Materiales'
-                                : 'Por Contrato: Materiales + MO + Beneficio'}
-                              )
-                            </span>
-                          </td>
-                          <td className="px-4 py-1.5 text-right font-bold text-blue-300">
-                            {fmtMoney(totalesObra.ivaMonto)}
-                          </td>
-                          <td></td>
-                        </tr>
-                        <tr className="border-t-2 border-blue-400/50 bg-slate-950">
-                          <td colSpan={4} className="px-4 py-2.5 text-right font-extrabold text-sm text-white">
-                            TOTAL DE COSTO DE LA OBRA
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-extrabold text-sm text-blue-300">
-                            {fmtMoney(totalesObra.totalCostoObra)}
-                          </td>
-                          <td></td>
-                        </tr>
-                      </tfoot>
                     </table>
                   </div>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* ====================================================================
-              PESTAÑA "CRONOGRAMA GANTT":
-              - ARRIBA DE LA BARRA DE SEMANAS (FIJO): FECHA ESTIMADA / JORNALES DIARIOS ALBAÑILERÍA / RECALCULAR AUTOMÁTICO
-              - SCROLL VERTICAL SOLO DEBAJO DE LOS TÍTULOS DE SEMANA
-              - SCROLL HORIZONTAL MUEVE SOLO LA GRILLA DE BARRAS (RUBROS Y FECHAS FIJOS)
-          ==================================================================== */}
-          {vistaActiva === 4 && (
-            <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-              <div className="px-4 py-2.5 bg-slate-900 text-white border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <label className="font-bold text-blue-300 uppercase text-[11px]">
-                      Fecha estimada:
-                    </label>
-                    <input
-                      type="date"
-                      value={config.fechaInicioObra || config.fechaPresupuesto || HOY_ISO}
-                      onChange={(e) => setConfig((prev) => ({ ...prev, fechaInicioObra: e.target.value }))}
-                      className="rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-1 text-xs font-semibold"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <label className="font-bold text-blue-300 uppercase text-[11px]">
-                      Jornales diarios Albañilería:
-                    </label>
-                    <DecimalTextInput
-                      value={
-                        config.jornalesAlbaDia ??
-                        Math.max(1, Math.round((parseNumeroSeguro(config.jornalesAlbaSemana) || 15) / 5))
-                      }
-                      onValueChange={(num) => aplicarCapacidadJornalesAlbaDiarios(num || 3)}
-                      className="w-16 text-center rounded-lg border border-slate-700 bg-slate-800 text-white px-2 py-1 text-xs font-extrabold"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      aplicarCapacidadJornalesAlbaDiarios(
-                        config.jornalesAlbaDia ??
-                          Math.max(1, Math.round((parseNumeroSeguro(config.jornalesAlbaSemana) || 15) / 5))
-                      )
-                    }
-                    className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold"
-                  >
-                    Recalcular automático
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700">
-                    A: Albañilería
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">
-                    S: Sanitaria
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">
-                    E: Eléctrica
-                  </span>
-                </div>
-              </div>
-
-              {datosGanttCalculados.tareas.length === 0 ? (
-                <div className="p-10 text-center text-xs text-slate-500">
-                  Cargá sub-rubros en la pestaña <strong>Presupuesto</strong> para calcular automáticamente sus jornales y planificar las barras por semana.
-                </div>
-              ) : (
-                <div className="overflow-auto max-h-[calc(100vh-220px)] relative">
-                  <table className="w-max min-w-full text-xs border-separate border-spacing-0">
-                    <thead className="sticky top-0 z-30">
-                      <tr className="bg-slate-900 text-white text-[10px] uppercase">
-                        <th className="w-[32px] min-w-[32px] max-w-[32px] text-center px-1 py-2 sticky left-0 bg-slate-900 z-40 border-b border-slate-800">
-                          N°
-                        </th>
-                        <th className="w-[190px] min-w-[190px] max-w-[190px] text-left px-2 py-2 sticky left-[32px] bg-slate-900 z-40 border-b border-slate-800">
-                          Sub-rubro
-                        </th>
-                        <th className="w-[46px] min-w-[46px] max-w-[46px] text-right px-1.5 py-2 sticky left-[222px] bg-slate-900 z-40 border-b border-slate-800">
-                          Jorn.
-                        </th>
-                        <th className="w-[38px] min-w-[38px] max-w-[38px] text-center px-1 py-2 sticky left-[268px] bg-slate-900 z-40 border-b border-slate-800">
-                          Gr.
-                        </th>
-                        <th
-                          className="w-[44px] min-w-[44px] max-w-[44px] text-center px-1 py-2 sticky left-[306px] bg-slate-900 z-40 border-b border-slate-800"
-                          title="Cantidad de gente por día"
-                        >
-                          Cuad.
-                        </th>
-                        <th
-                          className="w-[44px] min-w-[44px] max-w-[44px] text-center px-1 py-2 sticky left-[350px] bg-slate-900 z-40 border-b border-slate-800"
-                          title="Semana de comienzo"
-                        >
-                          Sem.
-                        </th>
-                        <th className="w-[74px] min-w-[74px] max-w-[74px] text-center px-1 py-2 sticky left-[394px] bg-slate-900 z-40 border-b border-slate-800">
-                          Inicio
-                        </th>
-                        <th className="w-[74px] min-w-[74px] max-w-[74px] text-center px-1 py-2 sticky left-[468px] bg-slate-900 z-40 border-b border-slate-800 border-r border-r-slate-700">
-                          Fin
-                        </th>
-                        {datosGanttCalculados.semanas.map((sem) => (
-                          <th
-                            key={sem}
-                            className="text-center px-0.5 py-2 min-w-[34px] bg-slate-900 border-b border-l border-slate-800"
-                          >
-                            S{sem}
-                          </th>
-                        ))}
-                      </tr>
-
-                      <tr className="bg-blue-50 text-blue-950 font-bold text-[10px]">
-                        <td
-                          colSpan={8}
-                          className="w-[542px] min-w-[542px] max-w-[542px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-blue-50 z-40 border-b border-blue-200 border-r border-r-blue-200"
-                        >
-                          Gente / día — Albañilería (A)
-                        </td>
-                        {datosGanttCalculados.personalPorSemana.A.map((cant, i) => (
-                          <td
-                            key={i}
-                            className={`text-center py-1 border-b border-l border-blue-200 ${
-                              cant > 0 ? 'bg-blue-600 text-white font-extrabold' : 'bg-blue-50 text-blue-300'
-                            }`}
-                          >
-                            {cant > 0 ? cant : '·'}
-                          </td>
-                        ))}
-                      </tr>
-
-                      <tr className="bg-emerald-50 text-emerald-950 font-bold text-[10px]">
-                        <td
-                          colSpan={8}
-                          className="w-[542px] min-w-[542px] max-w-[542px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-emerald-50 z-40 border-b border-emerald-200 border-r border-r-emerald-200"
-                        >
-                          Gente / día — Sanitaria (S)
-                        </td>
-                        {datosGanttCalculados.personalPorSemana.S.map((cant, i) => (
-                          <td
-                            key={i}
-                            className={`text-center py-1 border-b border-l border-emerald-200 ${
-                              cant > 0 ? 'bg-emerald-600 text-white font-extrabold' : 'bg-emerald-50 text-emerald-300'
-                            }`}
-                          >
-                            {cant > 0 ? cant : '·'}
-                          </td>
-                        ))}
-                      </tr>
-
-                      <tr className="bg-amber-50 text-amber-950 font-bold text-[10px]">
-                        <td
-                          colSpan={8}
-                          className="w-[542px] min-w-[542px] max-w-[542px] px-2 py-1 text-right uppercase tracking-wide sticky left-0 bg-amber-50 z-40 border-b-2 border-slate-300 border-r border-r-amber-200"
-                        >
-                          Gente / día — Eléctrica (E)
-                        </td>
-                        {datosGanttCalculados.personalPorSemana.E.map((cant, i) => (
-                          <td
-                            key={i}
-                            className={`text-center py-1 border-b-2 border-slate-300 border-l border-l-amber-200 ${
-                              cant > 0 ? 'bg-amber-500 text-white font-extrabold' : 'bg-amber-50 text-amber-300'
-                            }`}
-                          >
-                            {cant > 0 ? cant : '·'}
-                          </td>
-                        ))}
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {datosGanttCalculados.tareas.map((tarea) => {
-                        const maxSem = datosGanttCalculados.semanas.length;
-                        const celdasSemanas = [];
-                        let s = 1;
-                        while (s <= maxSem) {
-                          if (s === tarea.semanaInicio) {
-                            const span = Math.min(tarea.semanasDuracion, maxSem - s + 1);
-                            celdasSemanas.push(
-                              <td
-                                key={s}
-                                colSpan={span}
-                                className="px-0.5 py-1.5 border-b border-l border-slate-100"
-                              >
-                                <div className="h-6 rounded-md bg-blue-600 text-white text-[11px] font-extrabold flex items-center justify-between px-1 shadow-2xs select-none">
-                                  <button
-                                    type="button"
-                                    onClick={() => moverBarraGantt(tarea, -1)}
-                                    title="Mover barra 1 semana atrás"
-                                    className="hover:bg-blue-700 rounded p-0.5 transition"
-                                  >
-                                    <ChevronLeft className="w-3.5 h-3.5" />
-                                  </button>
-                                  <span>{tarea.cuadrillaDia}</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => moverBarraGantt(tarea, 1)}
-                                    title="Mover barra 1 semana adelante"
-                                    className="hover:bg-blue-700 rounded p-0.5 transition"
-                                  >
-                                    <ChevronRight className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </td>
-                            );
-                            s += span;
-                          } else {
-                            celdasSemanas.push(
-                              <td key={s} className="px-0.5 py-1.5 border-b border-l border-slate-100"></td>
-                            );
-                            s += 1;
-                          }
-                        }
-
-                        return (
-                          <tr key={tarea.id} className="hover:bg-slate-50">
-                            <td className="w-[32px] min-w-[32px] max-w-[32px] px-1 py-1.5 text-center font-bold text-slate-500 sticky left-0 bg-white z-10 border-b border-slate-100">
-                              {tarea.numero}
-                            </td>
-                            <td className="w-[190px] min-w-[190px] max-w-[190px] px-2 py-1.5 font-semibold text-slate-800 truncate sticky left-[32px] bg-white z-10 border-b border-slate-100">
-                              {tarea.nombre}
-                            </td>
-                            <td className="w-[46px] min-w-[46px] max-w-[46px] px-1.5 py-1.5 text-right font-extrabold text-slate-800 sticky left-[222px] bg-white z-10 border-b border-slate-100">
-                              {tarea.jornales}
-                            </td>
-                            <td className="w-[38px] min-w-[38px] max-w-[38px] px-0.5 py-1.5 text-center sticky left-[268px] bg-white z-10 border-b border-slate-100">
-                              <input
-                                type="text"
-                                maxLength={1}
-                                value={tarea.gremio}
-                                onChange={(e) => {
-                                  const v = e.target.value.toUpperCase().replace(/[^ASE]/g, '');
-                                  setGanttPlan((prev) => ({
-                                    ...prev,
-                                    [tarea.id]: {
-                                      ...(prev[tarea.id] || {}),
-                                      gremio: v || 'A',
-                                      cuadrillaDia: tarea.cuadrillaDia,
-                                      semanaInicio: tarea.semanaInicio
-                                    }
-                                  }));
-                                }}
-                                className="w-7 text-center font-extrabold uppercase rounded border border-slate-300 py-0.5 bg-white"
-                              />
-                            </td>
-                            <td className="w-[44px] min-w-[44px] max-w-[44px] px-0.5 py-1.5 text-center sticky left-[306px] bg-white z-10 border-b border-slate-100">
-                              <DecimalTextInput
-                                value={tarea.cuadrillaDia}
-                                onValueChange={(num) =>
-                                  setGanttPlan((prev) => ({
-                                    ...prev,
-                                    [tarea.id]: {
-                                      ...(prev[tarea.id] || {}),
-                                      gremio: tarea.gremio,
-                                      cuadrillaDia: Math.max(1, Math.round(num || 1)),
-                                      semanaInicio: tarea.semanaInicio
-                                    }
-                                  }))
-                                }
-                                className="w-9 text-center font-bold rounded border border-slate-300 py-0.5 bg-white"
-                              />
-                            </td>
-                            <td className="w-[44px] min-w-[44px] max-w-[44px] px-0.5 py-1.5 text-center sticky left-[350px] bg-white z-10 border-b border-slate-100">
-                              <DecimalTextInput
-                                value={tarea.semanaInicio}
-                                onValueChange={(num) =>
-                                  setGanttPlan((prev) => ({
-                                    ...prev,
-                                    [tarea.id]: {
-                                      ...(prev[tarea.id] || {}),
-                                      gremio: tarea.gremio,
-                                      cuadrillaDia: tarea.cuadrillaDia,
-                                      semanaInicio: Math.max(1, Math.round(num || 1))
-                                    }
-                                  }))
-                                }
-                                className="w-9 text-center font-bold rounded border border-slate-300 py-0.5 bg-white"
-                              />
-                            </td>
-                            <td className="w-[74px] min-w-[74px] max-w-[74px] px-1 py-1.5 text-center text-[11px] text-slate-600 sticky left-[394px] bg-white z-10 border-b border-slate-100">
-                              {formatearFechaCorta(tarea.fechaInicioIso)}
-                            </td>
-                            <td className="w-[74px] min-w-[74px] max-w-[74px] px-1 py-1.5 text-center text-[11px] text-slate-600 sticky left-[468px] bg-white z-10 border-b border-slate-100 border-r border-r-slate-300">
-                              {formatearFechaCorta(tarea.fechaFinIso)}
-                            </td>
-                            {celdasSemanas}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
                 </div>
               )}
             </section>
@@ -6036,6 +5385,82 @@ export default function App() {
 
                   {/* CUERPO SCROLLABLE */}
                   <div className="p-5 pb-48 space-y-4 overflow-y-auto flex-1 text-xs">
+                    {/* OPCIÓN: TOMAR OTRO SUB-RUBRO DE REFERENCIA AL CREAR UNO NUEVO */}
+                    {editorSubModo === 'NEW' && (
+                      <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-2 relative">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-indigo-950 text-[11px] uppercase">
+                            ¿Querés tomar otro sub-rubro de referencia? (Opcional)
+                          </span>
+                          {refUsadaNombre && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRefUsadaNombre('');
+                                setFiltroRefNuevoSub('');
+                                setEditorSubForm((p) => ({ ...p, componentes: [] }));
+                              }}
+                              className="text-[11px] font-semibold text-rose-600 hover:underline"
+                            >
+                              Quitar referencia
+                            </button>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                          <input
+                            type="text"
+                            value={filtroRefNuevoSub}
+                            onFocus={() => setMostrarListaRefNuevoSub(true)}
+                            onBlur={() => setTimeout(() => setMostrarListaRefNuevoSub(false), 180)}
+                            onChange={(e) => {
+                              setFiltroRefNuevoSub(e.target.value);
+                              setMostrarListaRefNuevoSub(true);
+                            }}
+                            placeholder="Buscá un rubro parecido para copiar su lista de materiales y mano de obra (ej: vigas de hierro, muro ticholo)..."
+                            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-indigo-300 bg-white text-xs font-medium"
+                          />
+                          {mostrarListaRefNuevoSub && (
+                            <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-indigo-300 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y">
+                              {recetasEfectivas
+                                .filter((r) => {
+                                  const q = normalizarTexto(filtroRefNuevoSub);
+                                  if (!q) return true;
+                                  return q
+                                    .split(/\s+/)
+                                    .filter(Boolean)
+                                    .every((tok) =>
+                                      normalizarTexto(`${r.codigo} ${r.rubro} ${r.rubroPadre}`).includes(tok)
+                                    );
+                                })
+                                .slice(0, 20)
+                                .map((cand) => (
+                                  <button
+                                    key={cand.id}
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      aplicarRubroDeReferenciaEnNuevo(cand);
+                                    }}
+                                    className="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs"
+                                  >
+                                    <span className="font-semibold text-slate-800 truncate">{cand.rubro}</span>
+                                    <span className="text-[10px] font-bold text-indigo-700 shrink-0">
+                                      {cand.unidad} · {(cand.insumos || []).length} ins.
+                                    </span>
+                                  </button>
+                                ))}
+                            </div>
+                          )}
+                        </div>
+                        {refUsadaNombre && (
+                          <div className="text-[11px] text-indigo-800">
+                            Referencia cargada: <strong>{refUsadaNombre}</strong>. Escribí el nuevo nombre abajo, corregí el material que difiere y tocá <strong>Terminar</strong>.
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* DATOS PRINCIPALES: RUBRO, SUB-RUBRO, UNIDAD, CANTIDAD */}
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                       <div className="sm:col-span-5">
@@ -6512,188 +5937,408 @@ export default function App() {
 
       {/* ====================================================================
           MODAL CENTRAL DE CALCULADORA (+ref / Guardar)
+          SOPORTA M3, M2, ML, U Y MODO PERFILES METÁLICOS (KG) CON BIBLIOTECA
       ==================================================================== */}
-      {calcOpen && calcContext && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 print:hidden">
-          <div className="bg-white rounded-2xl max-w-3xl w-full p-5 space-y-4 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                  Calculadora de Metrajes ({calcContext.unidad})
-                </span>
-                <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
-                  {calcContext.nombre}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {guiaMedidaPorUnidad(calcContext.unidad).instruccion}
-                </p>
+      {calcOpen && calcContext && (() => {
+        const tipoDim = tipoDimensionUnidad(calcContext.unidad);
+        const esModoPerfiles = tipoDim === 'KG';
+        const guia = guiaMedidaPorUnidad(calcContext.unidad);
+        const sumaTotal = calcRefs.reduce(
+          (s, r) => s + calcularMetrajeReferencia(r, calcContext.unidad),
+          0
+        );
+
+        // Resumen instantáneo de barras a pedir cuando se computan perfiles en kg
+        const resumenBarrasCalc = (() => {
+          if (!esModoPerfiles) return [];
+          const mapa = new Map();
+          calcRefs.forEach((f) => {
+            const nom = String(f.perfilNombre || '').trim();
+            const v = parseNumeroSeguro(f.veces ?? 1);
+            const l = parseNumeroSeguro(f.largo);
+            const lb = parseNumeroSeguro(f.largoBarra) || 12;
+            const kgm = parseNumeroSeguro(f.pesoKgM);
+            if (!nom || v <= 0 || l <= 0) return;
+            const k = `${nom}__${lb}`;
+            if (!mapa.has(k)) mapa.set(k, { nombre: nom, largoBarra: lb, metros: 0, kg: 0 });
+            const it = mapa.get(k);
+            it.metros += v * l;
+            it.kg += v * l * kgm;
+          });
+          return Array.from(mapa.values()).map((it) => ({
+            ...it,
+            metros: Number(it.metros.toFixed(2)),
+            kg: Number(it.kg.toFixed(1)),
+            barras: Math.ceil(it.metros / (it.largoBarra || 12))
+          }));
+        })();
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 print:hidden">
+            <div
+              className={`bg-white rounded-2xl w-full p-5 space-y-4 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto ${
+                esModoPerfiles ? 'max-w-5xl' : 'max-w-3xl'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                    {esModoPerfiles
+                      ? 'Calculadora de Perfiles Metálicos (Hierro 12m / Galvanizado 6m)'
+                      : `Calculadora de Metrajes (${calcContext.unidad})`}
+                  </span>
+                  <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
+                    {calcContext.nombre}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{guia.instruccion}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCalcOpen(false)}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setCalcOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            {(() => {
-              const tipoDim = tipoDimensionUnidad(calcContext.unidad);
-              const guia = guiaMedidaPorUnidad(calcContext.unidad);
-              const sumaTotal = calcRefs.reduce(
-                (s, r) => s + calcularMetrajeReferencia(r, calcContext.unidad),
-                0
-              );
+              {esModoPerfiles ? (
+                <div className="space-y-2 pb-28">
+                  <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-500 px-1">
+                    <div className="col-span-2">Referencia</div>
+                    <div className="col-span-4">Perfil (Biblioteca Hierro / Galv.)</div>
+                    <div className="col-span-1 text-right">Cant.</div>
+                    <div className="col-span-1 text-right">Largo (m)</div>
+                    <div className="col-span-1 text-right">kg/m</div>
+                    <div className="col-span-1 text-center">Barra</div>
+                    <div className="col-span-2 text-right">Parcial (kg)</div>
+                  </div>
 
-              return (
-                <>
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-500 px-1">
-                      <div className="col-span-4">Referencia</div>
-                      <div className="col-span-2 text-right">
-                        {tipoDim === 'U' ? `Cant. (${guia.medidaLabel})` : 'Veces'}
-                      </div>
-                      {tipoDim !== 'U' && (
-                        <div className="col-span-2 text-right">Largo ({guia.medidaLabel})</div>
-                      )}
-                      {(tipoDim === 'M2' || tipoDim === 'M3') && (
-                        <div className="col-span-2 text-right">Ancho ({guia.medidaLabel})</div>
-                      )}
-                      {tipoDim === 'M3' && (
-                        <div className="col-span-1 text-right">Alto ({guia.medidaLabel})</div>
-                      )}
-                      <div className={`${tipoDim === 'M3' ? 'col-span-1' : 'col-span-2'} text-right`}>
-                        Parcial
-                      </div>
-                    </div>
+                  {calcRefs.map((fila, idx) => {
+                    const parcial = calcularMetrajeReferencia(fila, calcContext.unidad);
+                    const coincidenciasPerfiles = BIBLIOTECA_PERFILES_METALICOS.filter((p) => {
+                      const q = normalizarTexto(fila.perfilNombre);
+                      if (!q) return true;
+                      return q
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .every((tok) =>
+                          normalizarTexto(`${p.nombre} ${p.tipo} ${p.familia}`).includes(tok)
+                        );
+                    }).slice(0, 18);
 
-                    {calcRefs.map((fila, idx) => {
-                      const parcial = calcularMetrajeReferencia(fila, calcContext.unidad);
-                      return (
-                        <div key={fila.id} className="grid grid-cols-12 gap-2 items-center text-xs">
+                    return (
+                      <div key={fila.id} className="grid grid-cols-12 gap-2 items-center text-xs relative">
+                        <input
+                          type="text"
+                          value={fila.referencia}
+                          onChange={(e) =>
+                            setCalcRefs((p) =>
+                              p.map((r, i) => (i === idx ? { ...r, referencia: e.target.value } : r))
+                            )
+                          }
+                          placeholder="Ej: Viga V1"
+                          className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5"
+                        />
+
+                        <div className="col-span-4 relative">
                           <input
                             type="text"
-                            value={fila.referencia}
-                            onChange={(e) =>
-                              setCalcRefs((p) =>
-                                p.map((r, i) => (i === idx ? { ...r, referencia: e.target.value } : r))
-                              )
+                            value={fila.perfilNombre || ''}
+                            onFocus={() => setCalcPerfilFocoIdx(idx)}
+                            onBlur={() =>
+                              setTimeout(() => {
+                                setCalcPerfilFocoIdx((actual) => (actual === idx ? null : actual));
+                              }, 170)
                             }
-                            placeholder="Ej: Muro Norte / Viga V1"
-                            className="col-span-4 rounded-lg border border-slate-300 px-2.5 py-1.5"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setCalcPerfilFocoIdx(idx);
+                              setCalcRefs((p) =>
+                                p.map((r, i) => (i === idx ? { ...r, perfilNombre: val } : r))
+                              );
+                            }}
+                            placeholder="Filtrar: IPN 160, UPN, HEB, Tubo, C Galv..."
+                            className="w-full rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5 font-semibold text-slate-900"
                           />
+                          {calcPerfilFocoIdx === idx && (
+                            <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-xl shadow-2xl max-h-56 overflow-y-auto divide-y">
+                              {coincidenciasPerfiles.length === 0 ? (
+                                <div className="p-2.5 text-[11px] text-slate-500">
+                                  Perfil personalizado: ingresá el peso en <strong>kg/m</strong> al costado.
+                                </div>
+                              ) : (
+                                coincidenciasPerfiles.map((perf) => (
+                                  <button
+                                    key={perf.id}
+                                    type="button"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      setCalcRefs((p) =>
+                                        p.map((r, i) =>
+                                          i === idx
+                                            ? {
+                                                ...r,
+                                                perfilNombre: perf.nombre,
+                                                pesoKgM: String(perf.pesoKgM),
+                                                largoBarra: perf.largoBarra,
+                                                tipoPerfil: perf.tipo
+                                              }
+                                            : r
+                                        )
+                                      );
+                                      setCalcPerfilFocoIdx(null);
+                                    }}
+                                    className="w-full text-left px-3 py-1.5 hover:bg-indigo-50 flex items-center justify-between gap-2 text-xs"
+                                  >
+                                    <span className="font-bold text-slate-800">{perf.nombre}</span>
+                                    <span className="text-[11px] font-semibold text-indigo-700 shrink-0">
+                                      {perf.pesoKgM} kg/m · {perf.largoBarra}m · {perf.tipo}
+                                    </span>
+                                  </button>
+                                ))
+                              )}
+                            </div>
+                          )}
+                        </div>
 
+                        <DecimalTextInput
+                          value={fila.veces ?? '1'}
+                          onValueChange={(_num, txt) =>
+                            setCalcRefs((p) =>
+                              p.map((r, i) => (i === idx ? { ...r, veces: txt } : r))
+                            )
+                          }
+                          className="col-span-1 rounded-lg border border-slate-300 px-2 py-1.5 text-right font-semibold"
+                        />
+
+                        <DecimalTextInput
+                          value={fila.largo}
+                          onValueChange={(_num, txt) =>
+                            setCalcRefs((p) =>
+                              p.map((r, i) => (i === idx ? { ...r, largo: txt } : r))
+                            )
+                          }
+                          className="col-span-1 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
+                        />
+
+                        <DecimalTextInput
+                          value={fila.pesoKgM ?? '0'}
+                          onValueChange={(_num, txt) =>
+                            setCalcRefs((p) =>
+                              p.map((r, i) => (i === idx ? { ...r, pesoKgM: txt } : r))
+                            )
+                          }
+                          className="col-span-1 rounded-lg border border-slate-300 px-2 py-1.5 text-right font-bold text-indigo-700"
+                        />
+
+                        <select
+                          value={fila.largoBarra || 12}
+                          onChange={(e) =>
+                            setCalcRefs((p) =>
+                              p.map((r, i) =>
+                                i === idx ? { ...r, largoBarra: Number(e.target.value) || 12 } : r
+                              )
+                            )
+                          }
+                          className="col-span-1 rounded-lg border border-slate-300 px-1 py-1.5 text-center font-semibold bg-slate-50"
+                        >
+                          <option value={12}>12m</option>
+                          <option value={6}>6m</option>
+                        </select>
+
+                        <div className="col-span-2 flex items-center justify-end gap-1.5">
+                          <span className="font-extrabold text-slate-900">
+                            {parcial.toLocaleString('es-UY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kg
+                          </span>
+                          {calcRefs.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setCalcRefs((p) => p.filter((_, i) => i !== idx))}
+                              className="text-rose-500 hover:text-rose-700 p-0.5"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {resumenBarrasCalc.length > 0 && (
+                    <div className="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-slate-600">
+                        Resumen de Pedido a Barraca (barras comerciales)
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {resumenBarrasCalc.map((b) => (
+                          <span
+                            key={`${b.nombre}-${b.largoBarra}`}
+                            className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-800"
+                          >
+                            <strong>{b.nombre}:</strong> {b.metros} m ({b.kg} kg) →{' '}
+                            <strong className="text-blue-700">
+                              {b.barras} {b.barras === 1 ? 'barra' : 'barras'} de {b.largoBarra} m
+                            </strong>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-500 px-1">
+                    <div className="col-span-4">Referencia</div>
+                    <div className="col-span-2 text-right">
+                      {tipoDim === 'U' ? `Cant. (${guia.medidaLabel})` : 'Veces'}
+                    </div>
+                    {tipoDim !== 'U' && (
+                      <div className="col-span-2 text-right">Largo ({guia.medidaLabel})</div>
+                    )}
+                    {(tipoDim === 'M2' || tipoDim === 'M3') && (
+                      <div className="col-span-2 text-right">Ancho ({guia.medidaLabel})</div>
+                    )}
+                    {tipoDim === 'M3' && (
+                      <div className="col-span-1 text-right">Alto ({guia.medidaLabel})</div>
+                    )}
+                    <div className={`${tipoDim === 'M3' ? 'col-span-1' : 'col-span-2'} text-right`}>
+                      Parcial
+                    </div>
+                  </div>
+
+                  {calcRefs.map((fila, idx) => {
+                    const parcial = calcularMetrajeReferencia(fila, calcContext.unidad);
+                    return (
+                      <div key={fila.id} className="grid grid-cols-12 gap-2 items-center text-xs">
+                        <input
+                          type="text"
+                          value={fila.referencia}
+                          onChange={(e) =>
+                            setCalcRefs((p) =>
+                              p.map((r, i) => (i === idx ? { ...r, referencia: e.target.value } : r))
+                            )
+                          }
+                          placeholder="Ej: Muro Norte / Viga V1"
+                          className="col-span-4 rounded-lg border border-slate-300 px-2.5 py-1.5"
+                        />
+
+                        <DecimalTextInput
+                          value={fila.veces ?? '1'}
+                          onValueChange={(_num, txt) =>
+                            setCalcRefs((p) =>
+                              p.map((r, i) => (i === idx ? { ...r, veces: txt } : r))
+                            )
+                          }
+                          className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5 text-right font-semibold"
+                        />
+
+                        {tipoDim !== 'U' && (
                           <DecimalTextInput
-                            value={fila.veces ?? '1'}
+                            value={fila.largo}
                             onValueChange={(_num, txt) =>
                               setCalcRefs((p) =>
-                                p.map((r, i) => (i === idx ? { ...r, veces: txt } : r))
+                                p.map((r, i) => (i === idx ? { ...r, largo: txt } : r))
                               )
                             }
-                            className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5 text-right font-semibold"
+                            className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
                           />
+                        )}
 
-                          {tipoDim !== 'U' && (
-                            <DecimalTextInput
-                              value={fila.largo}
-                              onValueChange={(_num, txt) =>
-                                setCalcRefs((p) =>
-                                  p.map((r, i) => (i === idx ? { ...r, largo: txt } : r))
-                                )
-                              }
-                              className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
-                            />
-                          )}
-
-                          {(tipoDim === 'M2' || tipoDim === 'M3') && (
-                            <DecimalTextInput
-                              value={fila.ancho}
-                              onValueChange={(_num, txt) =>
-                                setCalcRefs((p) =>
-                                  p.map((r, i) => (i === idx ? { ...r, ancho: txt } : r))
-                                )
-                              }
-                              className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
-                            />
-                          )}
-
-                          {tipoDim === 'M3' && (
-                            <DecimalTextInput
-                              value={fila.alto}
-                              onValueChange={(_num, txt) =>
-                                setCalcRefs((p) =>
-                                  p.map((r, i) => (i === idx ? { ...r, alto: txt } : r))
-                                )
-                              }
-                              className="col-span-1 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
-                            />
-                          )}
-
-                          <div
-                            className={`${
-                              tipoDim === 'M3' ? 'col-span-1' : 'col-span-2'
-                            } flex items-center justify-end gap-1`}
-                          >
-                            <span className="font-bold text-slate-900 truncate">
-                              {parcial.toFixed(2)}
-                            </span>
-                            {calcRefs.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCalcRefs((p) => p.filter((_, i) => i !== idx))
-                                }
-                                className="text-rose-500 hover:text-rose-700 p-0.5"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 text-xs">
-                    <div className="font-extrabold text-slate-900 text-sm">
-                      Total: {sumaTotal.toFixed(2)} {calcContext.unidad}{' '}
-                      <span className="text-emerald-700 ml-2">
-                        ({fmtMoney(sumaTotal * (Number(calcContext.precioUnitario) || 0))})
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCalcRefs((p) => [
-                            ...p,
-                            {
-                              id: 'ref-' + Date.now(),
-                              referencia: `Ref ${p.length + 1}`,
-                              veces: '1',
-                              largo: '1',
-                              ancho: '1',
-                              alto: '0.2'
+                        {(tipoDim === 'M2' || tipoDim === 'M3') && (
+                          <DecimalTextInput
+                            value={fila.ancho}
+                            onValueChange={(_num, txt) =>
+                              setCalcRefs((p) =>
+                                p.map((r, i) => (i === idx ? { ...r, ancho: txt } : r))
+                              )
                             }
-                          ])
+                            className="col-span-2 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
+                          />
+                        )}
+
+                        {tipoDim === 'M3' && (
+                          <DecimalTextInput
+                            value={fila.alto}
+                            onValueChange={(_num, txt) =>
+                              setCalcRefs((p) =>
+                                p.map((r, i) => (i === idx ? { ...r, alto: txt } : r))
+                              )
+                            }
+                            className="col-span-1 rounded-lg border border-slate-300 px-2 py-1.5 text-right"
+                          />
+                        )}
+
+                        <div
+                          className={`${
+                            tipoDim === 'M3' ? 'col-span-1' : 'col-span-2'
+                          } flex items-center justify-end gap-1`}
+                        >
+                          <span className="font-bold text-slate-900 truncate">
+                            {parcial.toFixed(2)}
+                          </span>
+                          {calcRefs.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCalcRefs((p) => p.filter((_, i) => i !== idx))
+                              }
+                              className="text-rose-500 hover:text-rose-700 p-0.5"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 text-xs">
+                <div className="font-extrabold text-slate-900 text-sm">
+                  Total: {sumaTotal.toLocaleString('es-UY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {calcContext.unidad}{' '}
+                  <span className="text-emerald-700 ml-2">
+                    ({fmtMoney(sumaTotal * (Number(calcContext.precioUnitario) || 0))})
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCalcRefs((p) => [
+                        ...p,
+                        {
+                          id: 'ref-' + Date.now(),
+                          referencia: esModoPerfiles ? `V${p.length + 1} / P${p.length + 1}` : `Ref ${p.length + 1}`,
+                          veces: '1',
+                          largo: esModoPerfiles ? '4' : '1',
+                          ancho: '1',
+                          alto: '0.2',
+                          perfilNombre: esModoPerfiles ? p[p.length - 1]?.perfilNombre || '' : '',
+                          pesoKgM: esModoPerfiles ? p[p.length - 1]?.pesoKgM || '0' : '0',
+                          largoBarra: esModoPerfiles ? p[p.length - 1]?.largoBarra || 12 : 12,
+                          tipoPerfil: esModoPerfiles ? p[p.length - 1]?.tipoPerfil || 'HIERRO' : 'HIERRO'
                         }
-                        className="px-3.5 py-1.5 rounded-xl border border-emerald-600 text-emerald-800 hover:bg-emerald-50 font-bold"
-                      >
-                        +ref
-                      </button>
-                      <button
-                        type="button"
-                        onClick={guardarCalculadoraEnPresupuesto}
-                        className="px-5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
-                      >
-                        Guardar
-                      </button>
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
+                      ])
+                    }
+                    className="px-3.5 py-1.5 rounded-xl border border-emerald-600 text-emerald-800 hover:bg-emerald-50 font-bold"
+                  >
+                    +ref
+                  </button>
+                  <button
+                    type="button"
+                    onClick={guardarCalculadoraEnPresupuesto}
+                    className="px-5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+                  >
+                    Guardar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
           </div>
         </div>
       )}
