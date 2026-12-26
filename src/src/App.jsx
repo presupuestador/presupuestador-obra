@@ -3106,11 +3106,7 @@ export default function App() {
       }
     });
 
-    return {
-      tareas,
-      semanas,
-      personalPorSemana
-    };
+    return armarGantt(tareas, ganttPlan, config);
   }, [
     subrubrosObra,
     ganttPlan,
@@ -3118,6 +3114,8 @@ export default function App() {
     config.fechaPresupuesto,
     config.jornalesAlbaDia,
     config.jornalesAlbaSemana,
+    config.genteS,
+    config.genteE,
     recMapGlobal,
     calcularDesgloseUnitarioReceta,
     factorLLSS
@@ -4844,7 +4842,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                       const span = Math.min(tarea.semanasDuracion, maxSem - s + 1);
                       celdas.push(
                         <td key={s} colSpan={span} className="px-0.5 py-1.5 border-l border-neutral-200">
-                          <div className="h-5 rounded bg-neutral-800 text-white text-[10px] font-bold flex items-center justify-center">
+                          <div style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }} className="h-4 rounded-full bg-blue-200 text-neutral-800 text-[9px] font-bold flex items-center justify-center">
                             {tarea.cuadrillaDia}
                           </div>
                         </td>
@@ -6089,7 +6087,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
               PESTAÑA "CRONOGRAMA GANTT"
           ==================================================================== */}
           {vistaActiva === 4 && (
-            <GanttPlanilla datos={datosGanttCalculados} config={config} setConfig={setConfig} setGanttPlan={setGanttPlan} onGente={aplicarCapacidadJornalesAlbaDiarios} mover={moverBarraGantt} />
+            <GanttPlanilla datos={datosGanttCalculados} config={config} setConfig={setConfig} setGanttPlan={setGanttPlan} />
           )}
 
           {/* ====================================================================
@@ -8735,20 +8733,80 @@ function CerchaForm({ onAgregar }) {
   );
 }
 
-function GanttPlanilla({ datos, config, setConfig, setGanttPlan, onGente, mover }) {
-  const [escala, setEscala] = useState('SEMANA');
-  const [nivel, setNivel] = useState('SUB');
-  const tareas = datos.tareas.map((t) => {
-    const ini = (t.semanaInicio - 1) * 5;
-    return { ...t, tramos: [[ini, ini + t.diasTrabajo]] };
-  });
-  const total = Math.max(20, ...tareas.map((t) => t.tramos[0][1]));
+function diasHabiles(base, cantidad) {
   const fechas = [];
-  for (let d = 0; fechas.length < total; d++) {
-    const iso = sumarDiasIso(config.fechaInicioObra || HOY_ISO, d);
+  for (let d = 0; fechas.length < cantidad; d++) {
+    const iso = sumarDiasIso(base, d);
     const dia = new Date(`${iso}T00:00:00Z`).getUTCDay();
     if (dia > 0 && dia < 6) fechas.push(iso);
   }
+  return fechas;
+}
+
+const capacidadGremios = (config) => ({
+  A: Math.max(1, Math.round(parseNumeroSeguro(config.jornalesAlbaDia) || 3)),
+  S: Math.max(1, Math.round(parseNumeroSeguro(config.genteS) || 2)),
+  E: Math.max(1, Math.round(parseNumeroSeguro(config.genteE) || 2))
+});
+
+// Divide en etapas, aplica el orden elegido y calcula plazos (días hábiles)
+function armarGantt(tareas, plan, config) {
+  const cap = capacidadGremios(config);
+  const filas = [...tareas]
+    .sort((a, b) => a.rubroPadre.localeCompare(b.rubroPadre, 'es', { numeric: true }) || a.ordenOriginal - b.ordenOriginal)
+    .flatMap((t) => {
+      const etapas = Math.min(8, Math.max(1, plan[t.id]?.etapas || 1));
+      const jornales = Math.ceil(t.jornales / etapas);
+      const cuadrillaDia = Math.min(t.cuadrillaDia, cap[t.gremio]);
+      const diasTrabajo = Math.max(1, Math.ceil(jornales / cuadrillaDia));
+      return Array.from({ length: etapas }, (_, k) => {
+        const id = k ? `${t.id}#${k}` : t.id;
+        return {
+          ...t, id, base: t.id, etapa: k, etapas, jornales, cuadrillaDia, diasTrabajo,
+          nombre: etapas > 1 ? `${t.nombre} (etapa ${k + 1}/${etapas})` : t.nombre,
+          inicio: plan[id]?.inicio ?? (t.semanaInicio - 1) * 5 + k * diasTrabajo
+        };
+      });
+    });
+  const orden = plan.__orden || [];
+  const pos = (f) => { const i = orden.indexOf(f.id); return i < 0 ? orden.length : i; };
+  filas.sort((a, b) => pos(a) - pos(b));
+  const fechas = diasHabiles(config.fechaInicioObra || config.fechaPresupuesto || HOY_ISO, Math.max(20, ...filas.map((f) => f.inicio + f.diasTrabajo)));
+  const listas = filas.map((f, i) => {
+    const semanaInicio = Math.floor(f.inicio / 5) + 1;
+    return {
+      ...f, numero: i + 1, semanaInicio,
+      semanasDuracion: Math.ceil((f.inicio + f.diasTrabajo) / 5) - semanaInicio + 1,
+      fechaInicioIso: fechas[f.inicio], fechaFinIso: fechas[f.inicio + f.diasTrabajo - 1]
+    };
+  });
+  return { tareas: listas, fechas, semanas: Array.from({ length: Math.ceil(fechas.length / 5) }, (_, i) => i + 1) };
+}
+
+// Ubica cada tarea, en el orden de la lista, en el primer hueco con gente libre
+function organizarPlazos(tareas, cap) {
+  const uso = { A: [], S: [], E: [] };
+  const finBase = {};
+  const inicios = {};
+  let ultimoInicio = 0;
+  tareas.forEach((t) => {
+    let d = Math.max(ultimoInicio, finBase[t.base] || 0);
+    const libre = (desde) => Array.from({ length: t.diasTrabajo }).every((_, k) => (uso[t.gremio][desde + k] || 0) + t.cuadrillaDia <= cap[t.gremio]);
+    while (!libre(d)) d++;
+    for (let k = d; k < d + t.diasTrabajo; k++) uso[t.gremio][k] = (uso[t.gremio][k] || 0) + t.cuadrillaDia;
+    inicios[t.id] = d;
+    finBase[t.base] = d + t.diasTrabajo;
+    ultimoInicio = d;
+  });
+  return inicios;
+}
+
+function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
+  const [escala, setEscala] = useState('SEMANA');
+  const [nivel, setNivel] = useState('SUB');
+  const { tareas, fechas } = datos;
+  const cap = capacidadGremios(config);
+  const guardar = (id, cambio) => setGanttPlan((p) => ({ ...p, [id]: { ...p[id], ...cambio } }));
   const columnas = [];
   fechas.forEach((iso, i) => {
     const clave = escala === 'DIA' ? iso : escala === 'SEMANA' ? Math.floor(i / 5) : iso.slice(0, 7);
@@ -8756,21 +8814,33 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan, onGente, mover 
     if (ultima && ultima.clave === clave) ultima.fin = i + 1;
     else columnas.push({ clave, ini: i, fin: i + 1, titulo: escala === 'DIA' ? `${iso.slice(8)}/${iso.slice(5, 7)}` : escala === 'SEMANA' ? `S${clave + 1}` : `${iso.slice(5, 7)}/${iso.slice(2, 4)}` });
   });
-  let filas = tareas;
-  if (nivel === 'RUBRO') {
-    const m = new Map();
-    tareas.forEach((t) => {
-      const r = m.get(t.rubroPadre) || { id: t.rubroPadre, nombre: t.rubroPadre, jornales: 0, tramos: [] };
-      r.jornales += t.jornales;
-      r.tramos.push(...t.tramos);
-      m.set(t.rubroPadre, r);
+  const rubros = [...new Set(tareas.map((t) => t.rubroPadre))];
+  const filas = nivel === 'SUB'
+    ? tareas.map((t) => ({ ...t, items: [t] }))
+    : rubros.map((r) => {
+        const items = tareas.filter((t) => t.rubroPadre === r);
+        return { id: r, nombre: r, gremio: items[0].gremio, jornales: items.reduce((a, t) => a + t.jornales, 0), items };
+      });
+  const subir = (i, delta) => {
+    const bloques = filas.map((f) => f.items.map((t) => t.id));
+    const j = i + delta;
+    if (j < 0 || j >= bloques.length) return;
+    [bloques[i], bloques[j]] = [bloques[j], bloques[i]];
+    setGanttPlan((p) => ({ ...p, __orden: bloques.flat() }));
+  };
+  const organizar = () => {
+    const inicios = organizarPlazos(tareas, cap);
+    setGanttPlan((p) => {
+      const nuevo = { ...p, __orden: tareas.map((t) => t.id) };
+      Object.entries(inicios).forEach(([id, inicio]) => { nuevo[id] = { ...nuevo[id], inicio }; });
+      return nuevo;
     });
-    filas = [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
-  }
-  const activa = (t, ini, fin) => t.tramos.some(([a, b]) => a < fin && b > ini);
-  const gente = (g, c) => Math.max(0, ...fechas.slice(c.ini, c.fin).map((_, k) =>
-    tareas.filter((t) => t.gremio === g && activa(t, c.ini + k, c.ini + k + 1)).reduce((a, t) => a + t.cuadrillaDia, 0)));
-  const fija = 'sticky left-0 border-r border-slate-300 px-2 py-1 text-left min-w-[220px] max-w-[260px] truncate';
+  };
+  const activa = (f, c) => !!c && f.items.some((t) => t.inicio < c.fin && t.inicio + t.diasTrabajo > c.ini);
+  const gente = (g, c) => Math.max(0, ...Array.from({ length: c.fin - c.ini }, (_, k) =>
+    tareas.filter((t) => t.gremio === g && t.inicio <= c.ini + k && t.inicio + t.diasTrabajo > c.ini + k).reduce((a, t) => a + t.cuadrillaDia, 0)));
+  const colores = { A: 'bg-blue-300', S: 'bg-teal-300', E: 'bg-amber-300' };
+  const fija = 'sticky left-0 border-r border-slate-300 px-2 py-1 text-left min-w-[250px] max-w-[290px] truncate';
   const caja = 'rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold';
 
   return (
@@ -8784,49 +8854,64 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan, onGente, mover 
           <option value="SUB">Sub-rubros</option><option value="RUBRO">Rubros</option>
         </select>
         <label>Inicio <input type="date" value={config.fechaInicioObra || HOY_ISO} onChange={(e) => setConfig((p) => ({ ...p, fechaInicioObra: e.target.value }))} className={caja} /></label>
-        <label>Gente/día <DecimalTextInput value={config.jornalesAlbaDia ?? 3} onValueChange={onGente} className={`${caja} w-14 text-right`} /></label>
+        {[['A', 'jornalesAlbaDia', 'Albañiles'], ['S', 'genteS', 'Sanitarios'], ['E', 'genteE', 'Electricistas']].map(([g, campo, titulo]) => (
+          <label key={g}>{titulo}/día <DecimalTextInput value={cap[g]} onValueChange={(v) => setConfig((p) => ({ ...p, [campo]: v }))} className={`${caja} w-12 text-right`} /></label>
+        ))}
+        <button type="button" onClick={organizar} className="rounded-lg bg-blue-600 text-white font-bold px-3 py-1.5">Organizar plazos</button>
       </div>
       <div className="overflow-auto max-h-[65vh]">
         <table className="text-[11px] border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
-            <tr className="bg-slate-900 text-white">
-              <th className={`${fija} bg-slate-900`}>{nivel === 'SUB' ? 'Sub-rubro' : 'Rubro'}</th>
+            <tr className="bg-slate-700 text-white">
+              <th className={`${fija} bg-slate-700`}>Orden y {nivel === 'SUB' ? 'sub-rubro' : 'rubro'}</th>
               <th className="px-2">Jorn.</th>
-              {nivel === 'SUB' && <><th className="px-1">Grem.</th><th className="px-1">Pers/d</th><th className="px-1">Mover</th></>}
+              {nivel === 'SUB' && <><th>Grem.</th><th>Pers/d</th><th>Etapas</th><th>Mover</th></>}
               {columnas.map((c) => <th key={c.clave} className="px-1 py-2 min-w-[36px]">{c.titulo}</th>)}
             </tr>
             {['A', 'S', 'E'].map((g) => (
               <tr key={g} className="bg-slate-100">
                 <td className={`${fija} bg-slate-100 font-bold`}>Personas/día {g}</td>
-                <td colSpan={nivel === 'SUB' ? 4 : 1}></td>
-                {columnas.map((c) => <td key={c.clave} className="text-center text-blue-700 font-bold">{gente(g, c) || '·'}</td>)}
+                <td colSpan={nivel === 'SUB' ? 5 : 1}></td>
+                {columnas.map((c) => {
+                  const n = gente(g, c);
+                  return <td key={c.clave} className={`text-center font-bold ${n > cap[g] ? 'text-rose-600' : 'text-slate-600'}`}>{n || '·'}</td>;
+                })}
               </tr>
             ))}
           </thead>
           <tbody>
-            {filas.map((t) => (
-              <tr key={t.id}>
-                <td title={t.nombre} className={`${fija} z-10 bg-white font-semibold border-b`}>{t.nombre}</td>
-                <td className="text-center border-b">{t.jornales}</td>
+            {filas.map((f, i) => (
+              <tr key={f.id}>
+                <td title={f.nombre} className={`${fija} z-10 bg-white border-b`}>
+                  <button type="button" onClick={() => subir(i, -1)} aria-label="Subir" className="px-1 text-slate-500">▲</button>
+                  <button type="button" onClick={() => subir(i, 1)} aria-label="Bajar" className="px-1 mr-1 text-slate-500">▼</button>
+                  {f.nombre}
+                </td>
+                <td className="text-center border-b">{f.jornales}</td>
                 {nivel === 'SUB' && (
                   <>
                     <td className="border-b">
-                      <select value={t.gremio} onChange={(e) => setGanttPlan((p) => ({ ...p, [t.id]: { ...p[t.id], gremio: e.target.value } }))}>
+                      <select value={f.gremio} onChange={(e) => guardar(f.base, { gremio: e.target.value })}>
                         <option>A</option><option>S</option><option>E</option>
                       </select>
                     </td>
                     <td className="border-b">
-                      <DecimalTextInput value={t.cuadrillaDia} onValueChange={(v) => setGanttPlan((p) => ({ ...p, [t.id]: { ...p[t.id], cuadrillaDia: Math.max(1, Math.round(v || 1)) } }))} className="w-9 text-center border rounded" />
+                      <DecimalTextInput value={f.cuadrillaDia} onValueChange={(v) => guardar(f.base, { cuadrillaDia: Math.max(1, Math.round(v || 1)) })} className="w-9 text-center border rounded" />
+                    </td>
+                    <td className="border-b text-center">
+                      <select value={f.etapas} onChange={(e) => guardar(f.base, { etapas: Number(e.target.value) })}>
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n}>{n}</option>)}
+                      </select>
                     </td>
                     <td className="border-b whitespace-nowrap">
-                      <button type="button" onClick={() => mover(t, -1)} className="px-1.5 border rounded">‹</button>
-                      <button type="button" onClick={() => mover(t, 1)} className="px-1.5 border rounded">›</button>
+                      <button type="button" onClick={() => guardar(f.id, { inicio: Math.max(0, f.inicio - (escala === 'DIA' ? 1 : 5)) })} className="px-1.5 border rounded">‹</button>
+                      <button type="button" onClick={() => guardar(f.id, { inicio: f.inicio + (escala === 'DIA' ? 1 : 5) })} className="px-1.5 border rounded">›</button>
                     </td>
                   </>
                 )}
-                {columnas.map((c) => (
-                  <td key={c.clave} className="border-b border-l border-slate-100 py-1">
-                    {activa(t, c.ini, c.fin) && <div className="h-4 bg-blue-600" />}
+                {columnas.map((c, k) => (
+                  <td key={c.clave} className="border-b p-0">
+                    {activa(f, c) && <div className={`h-3.5 ${colores[f.gremio]} ${activa(f, columnas[k - 1]) ? '' : 'rounded-l-full'} ${activa(f, columnas[k + 1]) ? '' : 'rounded-r-full'}`} />}
                   </td>
                 ))}
               </tr>
