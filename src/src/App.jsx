@@ -8606,6 +8606,87 @@ function PanelAdministradorView({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="border rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-bold text-sm text-slate-800">
+              1) Sub-rubros / Rendimientos ({recetasEdit.length})
+            </h3>
+            <button
+              type="button"
+              onClick={() => onOpenNewSubrubro?.()}
+              className="text-xs font-bold text-blue-600 hover:underline"
+            >
+              + Nuevo sub-rubro
+            </button>
+          </div>
+          <input
+            value={filtroRendimientos}
+            onChange={(e) => setFiltroRendimientos(e.target.value)}
+            placeholder="Filtrar sub-rubros (doble clic renombra o unifica)..."
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+          />
+          <div className="divide-y max-h-96 overflow-y-auto text-xs">
+            {recetasFiltradas.map((r) => (
+              <div key={r.id} className="py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-semibold text-slate-400 truncate uppercase">
+                    {r.rubroPadre || '01. Implantación y trabajos preliminares'}
+                  </div>
+                  {editRecId === r.id ? (
+                    <input
+                      autoFocus
+                      type="text"
+                      value={editRecNombre}
+                      onChange={(e) => setEditRecNombre(e.target.value)}
+                      onBlur={() => {
+                        onRenameRecetaGlobal?.(r, editRecNombre);
+                        setEditRecId(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          onRenameRecetaGlobal?.(r, editRecNombre);
+                          setEditRecId(null);
+                        }
+                        if (e.key === 'Escape') setEditRecId(null);
+                      }}
+                      className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-1 font-bold"
+                    />
+                  ) : (
+                    <div
+                      onDoubleClick={() => {
+                        setEditRecId(r.id);
+                        setEditRecNombre(r.rubro);
+                      }}
+                      title="Doble clic para renombrar o unificar con otro sub-rubro existente"
+                      className="font-semibold text-slate-800 truncate cursor-pointer hover:text-blue-700 select-none"
+                    >
+                      <span className="text-blue-600 font-bold mr-1.5">{r.codigo}</span>
+                      <span>{r.rubro}</span>
+                    </div>
+                  )}
+                </div>
+                <span className="text-slate-500 font-medium whitespace-nowrap">
+                  {Number(r.rendimientoHs || 0)} hs/{r.unidad || 'u'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onEditReceta?.(r)}
+                  className="text-indigo-600 font-semibold hover:underline"
+                >
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecetasEdit((p) => p.filter((x) => x.id !== r.id))}
+                  className="text-rose-600 hover:underline"
+                >
+                  Quitar
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="border rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold text-sm text-slate-800">2) Materiales y Mano de Obra ({insumosEdit.length})</h3>
             <div className="flex items-center gap-2">
@@ -8752,95 +8833,6 @@ function PanelAdministradorView({
                 );
               });
             })()}
-          </div>
-        </div>
-
-        <div className="border rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-sm text-slate-800">2) Materiales y Mano de Obra ({insumosEdit.length})</h3>
-            <button
-              type="button"
-              onClick={() =>
-                setInsumosEdit((p) => [
-                  ...p,
-                  {
-                    id: 'ins-adm-' + Date.now(),
-                    codigo: `MAT-${p.length + 1}`,
-                    familia: 'Materiales',
-                    nombre: 'Nuevo material',
-                    unidad: 'u',
-                    precio: 10,
-                    ordenMatriz: p.length + 2,
-                    vigenciaDias: 60,
-                    actualizado: HOY_ISO,
-                    scope: 'GLOBAL'
-                  }
-                ])
-              }
-              className="text-xs font-bold text-blue-600 hover:underline"
-            >
-              + Nuevo material
-            </button>
-          </div>
-          <input
-            value={filtroMateriales}
-            onChange={(e) => setFiltroMateriales(e.target.value)}
-            placeholder="Filtrar materiales o mano de obra (doble clic renombra o unifica)..."
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-          />
-          <div className="divide-y max-h-96 overflow-y-auto text-xs">
-            {materialesFiltrados.map((m) => (
-              <div key={m.id} className="py-2 flex items-center justify-between gap-2">
-                {editMatId === m.id ? (
-                  <input
-                    autoFocus
-                    type="text"
-                    value={editMatNombre}
-                    onChange={(e) => setEditMatNombre(e.target.value)}
-                    onBlur={() => {
-                      onRenameInsumoGlobal?.(m, editMatNombre);
-                      setEditMatId(null);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        onRenameInsumoGlobal?.(m, editMatNombre);
-                        setEditMatId(null);
-                      }
-                      if (e.key === 'Escape') setEditMatId(null);
-                    }}
-                    className="flex-1 rounded border border-blue-500 bg-blue-50 px-2 py-1 font-bold"
-                  />
-                ) : (
-                  <div
-                    onDoubleClick={() => {
-                      setEditMatId(m.id);
-                      setEditMatNombre(m.nombre);
-                    }}
-                    title="Doble clic para renombrar o unificar con otro material existente"
-                    className="font-semibold text-slate-800 truncate flex-1 cursor-pointer hover:text-blue-700 select-none"
-                  >
-                    {m.nombre}
-                  </div>
-                )}
-                <span className="text-slate-400 w-12 text-center">{m.unidad}</span>
-                <DecimalTextInput
-                  value={m.precio}
-                  onValueChange={(num) =>
-                    setInsumosEdit((p) =>
-                      p.map((x) => (x.id === m.id ? { ...x, precio: num } : x))
-                    )
-                  }
-                  className="w-20 rounded border px-2 py-1 text-right"
-                />
-                <button
-                  type="button"
-                  onClick={() => setInsumosEdit((p) => p.filter((x) => x.id !== m.id))}
-                  className="text-rose-600 hover:underline"
-                >
-                  Quitar
-                </button>
-              </div>
-            ))}
           </div>
         </div>
       </div>
