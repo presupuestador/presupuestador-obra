@@ -3315,6 +3315,19 @@ export default function App() {
         : 'PRESUPUESTO';
     setPrintMode(modo);
     setTimeout(() => {
+      const tituloPrevio = document.title;
+      const tipo = { PRESUPUESTO: 'presupuesto', GANTT: 'cronograma', MATERIALES: 'materiales', RECETAS: 'recetas' }[modo];
+      document.title = nombrePdf(tipo, config);
+      window.addEventListener('afterprint', () => {
+        document.title = tituloPrevio;
+        if (modo !== 'PRESUPUESTO') return;
+        setTimeout(() => {
+          const version = Number(config.versionPdf) || 1;
+          if (window.confirm(`¿Guardaste el PDF V${String(version).padStart(2, '0')}? Aceptar: el próximo será la V${String(version + 1).padStart(2, '0')}.`)) {
+            setConfig((p) => ({ ...p, versionPdf: version + 1 }));
+          }
+        }, 200);
+      }, { once: true });
       window.print();
     }, 120);
   };
@@ -4167,6 +4180,7 @@ export default function App() {
       config: {
         ...(obra.config || INITIAL_CONFIG),
         codigo: nuevoCodigo,
+        versionPdf: 1,
         proyecto: `${obra.config?.proyecto || 'OBRA'} (COPIA)`,
         fechaPresupuesto: HOY_ISO
       },
@@ -4328,7 +4342,7 @@ export default function App() {
     const logo = perfil.empresaLogo ? `<img src="${esc(perfil.empresaLogo)}" style="max-height:60px;max-width:160px">` : '';
     const w = window.open('', '_blank');
     if (!w) return mostrarToast('Permití las ventanas emergentes', 'warn');
-    w.document.write(`<meta charset="utf-8"><title>Presupuesto ${esc(cfg.codigo)}</title>
+    w.document.write(`<meta charset="utf-8"><title>${esc(nombrePdf('presupuesto', cfg))}</title>
 <style>@page{size:A4 portrait;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font:9px Arial,sans-serif;color:#171717;margin:0}table{width:100%;border-collapse:collapse}
 td,th{padding:5px 6px;border-bottom:1px solid #ddd;text-align:left}.d{text-align:right;white-space:nowrap}
@@ -4821,7 +4835,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 </div>
                 <div className="text-sm font-bold uppercase text-neutral-950">{config.proyecto || 'Obra'}</div>
                 <div className="text-xs text-neutral-600">
-                  Inicio estimado: <strong>{formatearFechaCorta(config.fechaInicioObra || HOY_ISO)}</strong>
+                  Inicio estimado: <strong>{formatearFechaCorta(config.fechaInicioObra || HOY_ISO)}</strong> · Fecha final: <strong>{formatearFechaCorta(resumenPlazo(datosGanttCalculados.tareas).fin)}</strong> · {resumenPlazo(datosGanttCalculados.tareas).dias} días laborables
                 </div>
               </div>
             </div>
@@ -5255,6 +5269,15 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <DecimalTextInput
                       value={config.superficie ?? 120}
                       onValueChange={(num) => setConfig({ ...config, superficie: num })}
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Versión PDF</label>
+                    <DecimalTextInput
+                      value={config.versionPdf ?? 1}
+                      onValueChange={(num) => setConfig({ ...config, versionPdf: Math.max(1, Math.round(num || 1)) })}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -8783,10 +8806,32 @@ const capacidadGremios = (config) => ({
   E: Math.max(1, Math.round(parseNumeroSeguro(config.genteE) || 2))
 });
 
+const resumenPlazo = (tareas) => ({
+  dias: Math.max(0, ...tareas.map((t) => t.inicio + t.diasTrabajo)),
+  fin: tareas.map((t) => t.fechaFinIso).sort().pop()
+});
+
+const nombrePdf = (tipo, cfg) =>
+  `${tipo} obra_${String(cfg.proyecto || 'obra').replace(/[\\/:*?"<>|]/g, '-').trim()}_V${String(cfg.versionPdf || 1).padStart(2, '0')}`;
+
+// En el Gantt las aberturas se juntan en un renglón por tipo
+function resumirAberturas(tareas) {
+  const grupos = new Map();
+  const resto = [];
+  tareas.forEach((t) => {
+    const d = / m$/.test(t.nombre) && normalizarTexto(t.nombre).match(/^(ventana|puerta|porton)/);
+    if (!d) return resto.push(t);
+    const g = grupos.get(d[1]);
+    if (g) g.jornales += t.jornales;
+    else grupos.set(d[1], { ...t, id: `abert-${d[1]}`, nombre: { ventana: 'Ventanas', puerta: 'Puertas', porton: 'Portones' }[d[1]] });
+  });
+  return [...resto, ...grupos.values()];
+}
+
 // Divide en etapas, aplica el orden elegido y calcula plazos (días hábiles)
 function armarGantt(tareas, plan, config) {
   const cap = capacidadGremios(config);
-  const filas = [...tareas]
+  const filas = resumirAberturas(tareas)
     .sort((a, b) => a.rubroPadre.localeCompare(b.rubroPadre, 'es', { numeric: true }) || a.ordenOriginal - b.ordenOriginal)
     .flatMap((t) => {
       const etapas = Math.min(8, Math.max(1, plan[t.id]?.etapas || 1));
@@ -8840,6 +8885,7 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
   const [nivel, setNivel] = useState('SUB');
   const { tareas, fechas } = datos;
   const cap = capacidadGremios(config);
+  const plazo = resumenPlazo(tareas);
   const guardar = (id, cambio) => setGanttPlan((p) => ({ ...p, [id]: { ...p[id], ...cambio } }));
   const columnas = [];
   fechas.forEach((iso, i) => {
@@ -8881,7 +8927,10 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
   return (
     <section className="bg-white rounded-2xl border border-slate-200 min-w-0 text-xs">
       <div className="p-3 flex flex-wrap items-center gap-3 border-b">
-        <h2 className="font-bold text-sm mr-auto">Cronograma Gantt</h2>
+        <div className="mr-auto">
+          <h2 className="font-bold text-sm">Cronograma Gantt</h2>
+          <div className="font-semibold text-slate-600">Fecha final: {formatearFechaCorta(plazo.fin)} · {plazo.dias} días laborables</div>
+        </div>
         <select value={escala} onChange={(e) => setEscala(e.target.value)} className={caja}>
           <option value="DIA">Por día (L a V)</option><option value="SEMANA">Por semana</option><option value="MES">Por mes</option>
         </select>
