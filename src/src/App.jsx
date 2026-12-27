@@ -1695,6 +1695,7 @@ export default function App() {
   const [ganttPlan, setGanttPlan] = useState({});
 
   // Buscador inteligente en Presupuesto
+  const [aberturasOpen, setAberturasOpen] = useState(false);
   const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
   const [subSeleccionadoId, setSubSeleccionadoId] = useState('');
   const [idxSugSubrubro, setIdxSugSubrubro] = useState(0);
@@ -2776,10 +2777,11 @@ export default function App() {
 
   const sugerenciasSubrubrosFiltradas = useMemo(() => {
     const q = normalizarTexto(busquedaSubrubro);
-    if (!q) return catalogoSubrubros.slice(0, 15);
-    return catalogoSubrubros.filter((s) =>
-      normalizarTexto(`${s.codigo} ${s.nombre} ${s.rubroPadre}`).includes(q)
-    );
+    const resto = catalogoSubrubros.filter((x) => !esAbertura(x));
+    const opcion = { recetaId: 'ABERTURAS', nombre: 'ABERTURAS', rubroPadre: 'Configurar puerta, ventana o portón', unidad: 'u', unitarioConBeneficio: 0 };
+    if (!q) return [opcion, ...resto.slice(0, 15)];
+    const lista = resto.filter((x) => normalizarTexto(`${x.codigo} ${x.nombre} ${x.rubroPadre}`).includes(q));
+    return /abert|puerta|ventan|porton|carpint/.test(q) ? [opcion, ...lista] : lista;
   }, [catalogoSubrubros, busquedaSubrubro]);
 
   const subSeleccionadoObj = useMemo(
@@ -2794,6 +2796,11 @@ export default function App() {
   }, [factorMoneda, subSeleccionadoObj]);
 
   const seleccionarSubrubroDelBuscador = (itemCat) => {
+    if (itemCat.recetaId === 'ABERTURAS') {
+      setAberturasOpen(true);
+      setBusquedaSubrubro('');
+      return;
+    }
     setSubSeleccionadoId(itemCat.recetaId);
     setBusquedaSubrubro(itemCat.nombre);
     setCantidadSeleccionada(1);
@@ -2836,8 +2843,8 @@ export default function App() {
       horasMO = desglose.horasUnit * cant;
     } else {
       const directoLinea = subUsd / (factorBeneficio || 1);
-      matUsd = directoLinea * 0.6;
-      moUsd = directoLinea * 0.4;
+      matUsd = directoLinea * (1 - (sr.moPct ?? 0.4));
+      moUsd = directoLinea * (sr.moPct ?? 0.4);
       horasMO = moUsd / 14;
     }
 
@@ -4300,7 +4307,7 @@ export default function App() {
         const escala = calc > 0 ? unit / calc : 1;
         matL = m * cant * escala; moL = mo * cant * escala;
       } else {
-        matL = (importe / fBen) * 0.6; moL = (importe / fBen) * 0.4;
+        matL = (importe / fBen) * (1 - (s.moPct ?? 0.4)); moL = (importe / fBen) * (s.moPct ?? 0.4);
       }
       total += importe; mat += matL; mob += moL; llss += moL * fLl;
       const rubro = normalizarRubroPadre(s.rubroPadre) || '13. Equipamiento y exteriores';
@@ -4926,6 +4933,8 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
               </tbody>
             </table>
 
+            <TablaAberturas subrubros={subrubrosObra} />
+
             {listaPerfilesPedidoObra.length > 0 && (
               <div className="mt-6">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-neutral-900 border-b-2 border-neutral-900 pb-1">
@@ -5281,6 +5290,9 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                         ? `Capataz: ${diasTrabajoParaCapataz} días`
                         : '+ Capataz automático'}
                     </button>
+                    <button type="button" onClick={() => setAberturasOpen(true)} className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold">
+                      + Aberturas
+                    </button>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -5385,7 +5397,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                               </div>
                               <div className="text-right shrink-0">
                                 <span className="text-[10px] font-bold text-blue-700 block">
-                                  {fmtMoney(item.unitarioConBeneficio, 2)} / {item.unidad}
+                                  {item.recetaId === 'ABERTURAS' ? 'Abrir' : `${fmtMoney(item.unitarioConBeneficio, 2)} / ${item.unidad}`}
                                 </span>
                               </div>
                             </button>
@@ -5887,6 +5899,8 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                   );
                 })()}
               </div>
+
+              {!isAdminSession && <TablaAberturas subrubros={subrubrosObra} />}
 
               {!isAdminSession && listaPerfilesPedidoObra.length > 0 && (
                 <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
@@ -7288,6 +7302,20 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
           </div>
         );
       })()}
+
+      {aberturasOpen && (
+        <AberturasModal
+          catalogo={catalogoSubrubros.filter(esAbertura)}
+          factor={factorMoneda}
+          simbolo={simboloMoneda(config.moneda)}
+          onClose={() => setAberturasOpen(false)}
+          onAgregar={(item) => {
+            setSubrubrosObra((prev) => unificarSubrubrosDuplicados([...prev, item]).lista);
+            setAberturasOpen(false);
+            mostrarToast('Abertura agregada al presupuesto');
+          }}
+        />
+      )}
 
       {/* MODAL OBRAS EMPRESA */}
       {modalMisObrasOpen && (
@@ -8920,5 +8948,148 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
         </table>
       </div>
     </section>
+  );
+}
+
+// ============================================================================
+// ABERTURAS: precio por m² según combinación
+// ============================================================================
+const esAbertura = (x) => /carpinter|abertura/.test(normalizarTexto(x.rubroPadre)) || /^(puerta|ventana|porton|abertura)/.test(normalizarTexto(x.nombre));
+
+// [etiqueta, factor]. Valores orientativos, ajustables
+const OPCIONES_ABERTURA = {
+  material: ['Material', [['Aluminio', 220], ['Madera', 200], ['Hierro', 180], ['Vidrio', 260]]],
+  tipo: ['Tipo', [['Ventana', 1], ['Puerta', 1.15], ['Portón', 1.2]]],
+  apertura: ['Apertura', [['Batiente', 1], ['Corrediza', 1], ['Tabaquera', 1.05], ['Guillotina', 1.2], ['Basculante', 1.25], ['Oscilobatiente', 1.35], ['Fija', 0.7]]],
+  vidrio: ['Vidrio', [['Simple', 1], ['DVH', 1.25], ['Esmerilado', 1.08], ['Sin vidrio', 0.85]]],
+  linea: ['Armado', [['Simple', 1], ['Monoblock', 1.2]]]
+};
+const factorDe = (campo, valor) => OPCIONES_ABERTURA[campo][1].find(([n]) => n === valor)[1];
+const factorCombinado = (c) => ['tipo', 'apertura', 'vidrio', 'linea'].reduce((f, k) => f * factorDe(k, c[k]), 1);
+
+// Busca en el catálogo la abertura más parecida y ajusta su precio a la combinación pedida
+function precioRecomendado(catalogo, sel) {
+  let mejor = null;
+  catalogo.forEach((x) => {
+    const nombre = normalizarTexto(x.nombre);
+    if (!nombre.includes(normalizarTexto(sel.material))) return;
+    let area = 1;
+    if (tipoDimensionUnidad(x.unidad) !== 'M2') {
+      const d = nombre.replace(/,/g, '.').match(/(\d+\.\d+)\s*x\s*(\d+\.\d+)/);
+      if (!d) return;
+      area = Number(d[1]) * Number(d[2]);
+    }
+    const ref = { tipo: 'Ventana', apertura: 'Batiente', vidrio: 'Simple', linea: 'Simple' };
+    let puntos = 0;
+    Object.keys(ref).forEach((k) => {
+      const hallado = OPCIONES_ABERTURA[k][1].find(([n]) => n !== 'Simple' && nombre.includes(normalizarTexto(n)));
+      if (!hallado) return;
+      ref[k] = hallado[0];
+      puntos += hallado[0] === sel[k] ? 2 : -1;
+    });
+    if (area > 0 && x.unitarioConBeneficio > 0 && (!mejor || puntos > mejor.puntos)) {
+      const mo = x.moUnit / (x.matUnit + x.moUnit);
+      mejor = { puntos, precio: (x.unitarioConBeneficio / area) * (factorCombinado(sel) / factorCombinado(ref)), origen: x.nombre, moPct: mo >= 0 ? mo : 0.1, rubroPadre: x.rubroPadre };
+    }
+  });
+  return mejor || { precio: factorDe('material', sel.material) * factorCombinado(sel), origen: null, moPct: 0.1, rubroPadre: '09. Carpinterías y aberturas' };
+}
+
+function AberturasModal({ catalogo, factor, simbolo, onClose, onAgregar }) {
+  const [sel, setSel] = useState({ material: 'Aluminio', tipo: 'Ventana', apertura: 'Corrediza', vidrio: 'Simple', linea: 'Simple' });
+  const [medidas, setMedidas] = useState({ cantidad: 1, ancho: 1.2, alto: 1.2 });
+  const [manual, setManual] = useState(null);
+  const rec = precioRecomendado(catalogo, sel);
+  const m2 = manual ?? Number((rec.precio * factor).toFixed(2));
+  const unitario = m2 * medidas.ancho * medidas.alto;
+  const caja = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-semibold';
+
+  const agregar = () => {
+    if (!(unitario > 0) || !(medidas.cantidad > 0)) return;
+    const usd = Number((unitario / factor).toFixed(4));
+    onAgregar({
+      id: 'sr-' + Date.now(), codigo: '', recetaId: null, referenciasCalc: [], scope: 'PRIVATE',
+      nombre: `${sel.tipo} ${sel.material.toLowerCase()} ${sel.apertura.toLowerCase()}, vidrio: ${sel.vidrio.toLowerCase()}, ${sel.linea.toLowerCase()} ${medidas.ancho}x${medidas.alto} m`,
+      rubroPadre: rec.rubroPadre, unidad: 'u', cantidad: medidas.cantidad, precioUnitario: usd, precioManualUsd: usd, moPct: rec.moPct
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 print:hidden">
+      <div className="bg-white rounded-2xl w-full max-w-xl p-5 space-y-3 text-xs shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="flex justify-between">
+          <h3 className="font-extrabold text-base">Aberturas</h3>
+          <button type="button" onClick={onClose} aria-label="Cerrar"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {Object.entries(OPCIONES_ABERTURA).map(([campo, [titulo, lista]]) => (
+            <label key={campo} className="font-bold text-slate-600">{titulo}
+              <select value={sel[campo]} onChange={(e) => { setSel({ ...sel, [campo]: e.target.value }); setManual(null); }} className={caja}>
+                {lista.map(([n]) => <option key={n}>{n}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+        <div className="grid grid-cols-4 gap-2">
+          {[['cantidad', 'Cantidad'], ['ancho', 'Ancho (m)'], ['alto', 'Alto (m)']].map(([campo, titulo]) => (
+            <label key={campo} className="font-bold text-slate-600">{titulo}
+              <DecimalTextInput value={medidas[campo]} onValueChange={(v) => setMedidas((p) => ({ ...p, [campo]: v }))} className={`${caja} text-right`} />
+            </label>
+          ))}
+          <label className="font-bold text-slate-600">{simbolo} por m²
+            <DecimalTextInput value={m2} onValueChange={(v) => setManual(v)} className={`${caja} text-right`} />
+          </label>
+        </div>
+        <p className={rec.origen ? 'text-emerald-700' : 'text-amber-700 font-bold'}>
+          {rec.origen ? `Precio recomendado a partir de: ${rec.origen}` : 'Sin referencia en el catálogo: precio orientativo, verificalo.'}
+        </p>
+        <div className="flex justify-between items-center border-t pt-3">
+          <div>Cada una: <b>{simbolo} {unitario.toFixed(2)}</b>. Total: <b>{simbolo} {(unitario * medidas.cantidad).toFixed(2)}</b></div>
+          <button type="button" onClick={agregar} className="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Agregar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TablaAberturas({ subrubros }) {
+  const grupos = new Map();
+  subrubros.forEach((sr) => {
+    const d = String(sr.nombre).match(/^(.*) (\d+(?:\.\d+)?)x(\d+(?:\.\d+)?) m$/i);
+    if (!d) return;
+    const g = grupos.get(sr.nombre) || { nombre: d[1], ancho: Number(d[2]), alto: Number(d[3]), cantidad: 0 };
+    g.cantidad += parseNumeroSeguro(sr.cantidad);
+    grupos.set(sr.nombre, g);
+  });
+  if (!grupos.size) return null;
+  const lista = [...grupos.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const num = (v) => v.toLocaleString('es-UY', { maximumFractionDigits: 2 });
+
+  return (
+    <div className="mt-4 bg-white rounded-2xl border border-slate-200 overflow-x-auto p-3">
+      <h3 className="font-extrabold uppercase text-xs border-b-2 border-slate-900 pb-1">Aberturas a pedir</h3>
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="text-[10px] uppercase text-slate-600 border-b">
+            <th className="text-left py-1.5">Tipo</th>
+            <th className="text-right px-2">Ancho (m)</th>
+            <th className="text-right px-2">Alto (m)</th>
+            <th className="text-right px-2">Cantidad</th>
+            <th className="text-right">Total m²</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-200">
+          {lista.map((g) => (
+            <tr key={`${g.nombre}-${g.ancho}-${g.alto}`}>
+              <td className="py-1.5 font-semibold">{g.nombre}</td>
+              <td className="text-right px-2">{num(g.ancho)}</td>
+              <td className="text-right px-2">{num(g.alto)}</td>
+              <td className="text-right px-2 font-bold">{num(g.cantidad)}</td>
+              <td className="text-right">{num(g.ancho * g.alto * g.cantidad)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
