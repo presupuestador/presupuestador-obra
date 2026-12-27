@@ -3960,6 +3960,38 @@ export default function App() {
     return lista;
   }, [insumosEfectivos, insumosVinculadosMap, factorDesperdicioMat]);
 
+  // Hoja "Imprimir Recetas": la composición de cada sub-rubro cargado en la obra, por unidad
+  const recetasImpresion = useMemo(() => {
+    if (printMode !== 'RECETAS') return [];
+    const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
+    return rubrosActivosConSubrubros.flatMap((g) =>
+      g.subrubros.flatMap((sr) => {
+        const rec = recetaConCercha(sr.recetaId ? recMapGlobal.get(sr.recetaId) : null, sr);
+        if (!rec) return [];
+        return [{
+          id: sr.id,
+          nombre: sr.nombre,
+          rubroPadre: g.rubroNombre,
+          unidad: sr.unidad,
+          unitario: obtenerPrecioUnitarioUsdSubrubro(sr),
+          precioAMano: (sr.precioManualUsd ?? null) !== null || recetaOverrides[rec.id] !== undefined,
+          componentes: (rec.insumos || [])
+            .map((c) => ({ ins: insMap.get(c.insumoId), cantidad: parseNumeroSeguro(c.cantidad) }))
+            .filter((c) => c.ins && c.cantidad > 0)
+            .map(({ ins, cantidad }, i) => ({
+              id: `${ins.id}-${i}`,
+              nombre: ins.nombre,
+              unidad: ins.unidad,
+              cantidad,
+              precio: Number(ins.precioEfectivo ?? ins.precio) || 0,
+              esMO: esInsumoManoDeObra(ins)
+            }))
+            .sort((a, b) => a.esMO - b.esMO)
+        }];
+      })
+    );
+  }, [printMode, rubrosActivosConSubrubros, insumosEfectivos, recMapGlobal, recetaOverrides, calcularDesgloseUnitarioReceta]);
+
   // Listado detallado de Perfiles Metálicos a pedir (calculando barras de 12 m para hierro y 6 m para tubos/galvanizados)
   const listaPerfilesPedidoObra = useMemo(() => {
     const acum = new Map();
@@ -5717,6 +5749,87 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {printMode === 'RECETAS' && (
+          <div className="hidden print:block w-full max-w-4xl mx-auto p-6 text-neutral-900 bg-white">
+            <div className="flex items-start justify-between gap-6 pb-4 border-b-2 border-neutral-900">
+              <div className="flex items-start gap-4">
+                {companyProfile.empresaLogo && (
+                  <img
+                    src={companyProfile.empresaLogo}
+                    alt="Logo Empresa"
+                    className="max-h-14 max-w-[140px] object-contain shrink-0"
+                  />
+                )}
+                <div>
+                  <div className="text-base font-bold uppercase text-neutral-950">{nombreEmpresaImpresion}</div>
+                  <div className="text-xs text-neutral-600">
+                    Obra: <strong>{config.proyecto || '—'}</strong> · Cliente: {config.comitente || '—'}
+                  </div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
+                  Recetas · Presupuesto N° {config.codigo || '—'}
+                </div>
+                <div className="text-xs text-neutral-600">
+                  Fecha: <strong>{config.fechaPresupuesto || HOY_ISO}</strong> · Moneda: {etiquetaMonedaCompleta(config.moneda)}
+                </div>
+              </div>
+            </div>
+
+            {recetasImpresion.length === 0 ? (
+              <p className="text-sm mt-6">Este presupuesto todavía no tiene sub-rubros con receta.</p>
+            ) : (
+              <p className="text-xs text-neutral-600 mt-3">
+                Materiales y mano de obra para una unidad de cada sub-rubro del presupuesto. El unitario suma{' '}
+                {config.desperdicioMatPct ?? 5}% de desperdicio, el rendimiento de mano de obra ({config.rendimientoMoPct ?? 90}%) y el beneficio.
+              </p>
+            )}
+
+            {recetasImpresion.map((r) => (
+              <table key={r.id} className="w-full text-xs mt-4 border-collapse break-inside-avoid">
+                <thead>
+                  <tr className="border-b-2 border-neutral-900">
+                    <th colSpan={3} className="py-1.5 pr-2 text-left font-bold text-neutral-950">
+                      <span className="block text-[10px] font-semibold text-neutral-500">{r.rubroPadre}</span>
+                      {r.nombre}
+                    </th>
+                    <th colSpan={2} className="py-1.5 pl-2 text-right align-bottom font-bold text-neutral-950 whitespace-nowrap">
+                      {fmtMoney(r.unitario, 2)} / {r.unidad}
+                      {r.precioAMano && <span className="block text-[10px] font-semibold text-neutral-500">Precio cargado a mano</span>}
+                    </th>
+                  </tr>
+                  <tr className="border-b border-neutral-400 text-[10px] uppercase text-neutral-600">
+                    <th className="py-1 text-left font-semibold">Material / Mano de obra</th>
+                    <th className="py-1 px-2 text-center w-20 font-semibold">Unidad</th>
+                    <th className="py-1 px-2 text-right w-20 font-semibold">Cantidad</th>
+                    <th className="py-1 px-2 text-right w-24 font-semibold">Precio</th>
+                    <th className="py-1 pl-2 text-right w-24 font-semibold">Importe</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200">
+                  {r.componentes.map((c) => (
+                    <tr key={c.id}>
+                      <td className="py-1 font-medium text-neutral-950">{c.nombre}</td>
+                      <td className="py-1 px-2 text-center text-neutral-600">{c.unidad}</td>
+                      <td className="py-1 px-2 text-right text-neutral-900">
+                        {c.cantidad.toLocaleString('es-UY', { maximumFractionDigits: 4 })}
+                      </td>
+                      <td className="py-1 px-2 text-right text-neutral-900">{fmtMoney(c.precio, 2)}</td>
+                      <td className="py-1 pl-2 text-right font-semibold text-neutral-950">{fmtMoney(c.cantidad * c.precio, 2)}</td>
+                    </tr>
+                  ))}
+                  {r.componentes.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-1 text-neutral-600">Sin materiales ni mano de obra detallados.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            ))}
           </div>
         )}
 
