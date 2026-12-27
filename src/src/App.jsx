@@ -1095,6 +1095,17 @@ function inferirGremioPorRubro(rubroPadre = '', nombreSub = '') {
   return 'A';
 }
 
+// A: Albañilería | S: Sanitaria | E: Eléctrica | I: Instaladores
+const GREMIOS_GANTT = ['A', 'S', 'E', 'I'];
+
+// Carpintero, vidriero, marmolero y otras instalaciones: no son trabajo del albañil
+function esTareaDeInstalador(rubroPadre = '', nombreSub = '') {
+  return (
+    /carpinter|abertura|instalacion/.test(normalizarTexto(rubroPadre)) ||
+    /^(puerta|ventana|porton|abertura|mampara|vidrio|marmol|mesada|placard|aire acondicionado|calefaccion)/.test(normalizarTexto(nombreSub))
+  );
+}
+
 function esInsumoManoDeObra(ins) {
   if (!ins) return false;
   if (typeof ins.esMoFijado === 'boolean') return ins.esMoFijado;
@@ -3765,9 +3776,9 @@ export default function App() {
       )
         .trim()
         .toUpperCase();
-      const gremio = ['A', 'S', 'E'].includes(gremioRaw) ? gremioRaw : 'A';
+      const gremio = GREMIOS_GANTT.includes(gremioRaw) ? gremioRaw : 'A';
 
-      const cuadrillaDefault = gremio === 'A' ? Math.min(genteDefaultAlba, jornalesRedondeados) : 2;
+      const cuadrillaDefault = gremio === 'A' || gremio === 'I' ? Math.min(genteDefaultAlba, jornalesRedondeados) : 2;
       const cuadrillaDia = Math.max(
         1,
         Math.round(parseNumeroSeguro(planGuardado.cuadrillaDia ?? cuadrillaDefault) || cuadrillaDefault)
@@ -3823,11 +3834,7 @@ export default function App() {
     });
 
     const semanas = Array.from({ length: maxSemana }, (_, i) => i + 1);
-    const personalPorSemana = {
-      A: semanas.map(() => 0),
-      S: semanas.map(() => 0),
-      E: semanas.map(() => 0)
-    };
+    const personalPorSemana = Object.fromEntries(GREMIOS_GANTT.map((g) => [g, semanas.map(() => 0)]));
 
     tareas.forEach((t) => {
       for (let s = t.semanaInicio; s < t.semanaInicio + t.semanasDuracion; s++) {
@@ -3849,6 +3856,7 @@ export default function App() {
     config.jornalesAlbaSemana,
     config.genteS,
     config.genteE,
+    config.genteI,
     recMapGlobal,
     calcularDesgloseUnitarioReceta,
     factorLLSS
@@ -3964,6 +3972,38 @@ export default function App() {
 
     return lista;
   }, [insumosEfectivos, insumosVinculadosMap, factorDesperdicioMat]);
+
+  // Hoja "Imprimir Recetas": la composición de cada sub-rubro cargado en la obra, por unidad
+  const recetasImpresion = useMemo(() => {
+    if (printMode !== 'RECETAS') return [];
+    const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
+    return rubrosActivosConSubrubros.flatMap((g) =>
+      g.subrubros.flatMap((sr) => {
+        const rec = recetaConCercha(sr.recetaId ? recMapGlobal.get(sr.recetaId) : null, sr);
+        if (!rec) return [];
+        return [{
+          id: sr.id,
+          nombre: sr.nombre,
+          rubroPadre: g.rubroNombre,
+          unidad: sr.unidad,
+          unitario: obtenerPrecioUnitarioUsdSubrubro(sr),
+          precioAMano: (sr.precioManualUsd ?? null) !== null || recetaOverrides[rec.id] !== undefined,
+          componentes: (rec.insumos || [])
+            .map((c) => ({ ins: insMap.get(c.insumoId), cantidad: parseNumeroSeguro(c.cantidad) }))
+            .filter((c) => c.ins && c.cantidad > 0)
+            .map(({ ins, cantidad }, i) => ({
+              id: `${ins.id}-${i}`,
+              nombre: ins.nombre,
+              unidad: ins.unidad,
+              cantidad,
+              precio: Number(ins.precioEfectivo ?? ins.precio) || 0,
+              esMO: esInsumoManoDeObra(ins)
+            }))
+            .sort((a, b) => a.esMO - b.esMO)
+        }];
+      })
+    );
+  }, [printMode, rubrosActivosConSubrubros, insumosEfectivos, recMapGlobal, recetaOverrides, calcularDesgloseUnitarioReceta]);
 
   // Listado detallado de Perfiles Metálicos a pedir (calculando barras de 12 m para hierro y 6 m para tubos/galvanizados)
   const listaPerfilesPedidoObra = useMemo(() => {
@@ -5722,6 +5762,87 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {printMode === 'RECETAS' && (
+          <div className="hidden print:block w-full max-w-4xl mx-auto p-6 text-neutral-900 bg-white">
+            <div className="flex items-start justify-between gap-6 pb-4 border-b-2 border-neutral-900">
+              <div className="flex items-start gap-4">
+                {companyProfile.empresaLogo && (
+                  <img
+                    src={companyProfile.empresaLogo}
+                    alt="Logo Empresa"
+                    className="max-h-14 max-w-[140px] object-contain shrink-0"
+                  />
+                )}
+                <div>
+                  <div className="text-base font-bold uppercase text-neutral-950">{nombreEmpresaImpresion}</div>
+                  <div className="text-xs text-neutral-600">
+                    Obra: <strong>{config.proyecto || '—'}</strong> · Cliente: {config.comitente || '—'}
+                  </div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-[11px] font-semibold uppercase tracking-widest text-neutral-500">
+                  Recetas · Presupuesto N° {config.codigo || '—'}
+                </div>
+                <div className="text-xs text-neutral-600">
+                  Fecha: <strong>{config.fechaPresupuesto || HOY_ISO}</strong> · Moneda: {etiquetaMonedaCompleta(config.moneda)}
+                </div>
+              </div>
+            </div>
+
+            {recetasImpresion.length === 0 ? (
+              <p className="text-sm mt-6">Este presupuesto todavía no tiene sub-rubros con receta.</p>
+            ) : (
+              <p className="text-xs text-neutral-600 mt-3">
+                Materiales y mano de obra para una unidad de cada sub-rubro del presupuesto. El unitario suma{' '}
+                {config.desperdicioMatPct ?? 5}% de desperdicio, el rendimiento de mano de obra ({config.rendimientoMoPct ?? 90}%) y el beneficio.
+              </p>
+            )}
+
+            {recetasImpresion.map((r) => (
+              <table key={r.id} className="w-full text-xs mt-4 border-collapse break-inside-avoid">
+                <thead>
+                  <tr className="border-b-2 border-neutral-900">
+                    <th colSpan={3} className="py-1.5 pr-2 text-left font-bold text-neutral-950">
+                      <span className="block text-[10px] font-semibold text-neutral-500">{r.rubroPadre}</span>
+                      {r.nombre}
+                    </th>
+                    <th colSpan={2} className="py-1.5 pl-2 text-right align-bottom font-bold text-neutral-950 whitespace-nowrap">
+                      {fmtMoney(r.unitario, 2)} / {r.unidad}
+                      {r.precioAMano && <span className="block text-[10px] font-semibold text-neutral-500">Precio cargado a mano</span>}
+                    </th>
+                  </tr>
+                  <tr className="border-b border-neutral-400 text-[10px] uppercase text-neutral-600">
+                    <th className="py-1 text-left font-semibold">Material / Mano de obra</th>
+                    <th className="py-1 px-2 text-center w-20 font-semibold">Unidad</th>
+                    <th className="py-1 px-2 text-right w-20 font-semibold">Cantidad</th>
+                    <th className="py-1 px-2 text-right w-24 font-semibold">Precio</th>
+                    <th className="py-1 pl-2 text-right w-24 font-semibold">Importe</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200">
+                  {r.componentes.map((c) => (
+                    <tr key={c.id}>
+                      <td className="py-1 font-medium text-neutral-950">{c.nombre}</td>
+                      <td className="py-1 px-2 text-center text-neutral-600">{c.unidad}</td>
+                      <td className="py-1 px-2 text-right text-neutral-900">
+                        {c.cantidad.toLocaleString('es-UY', { maximumFractionDigits: 4 })}
+                      </td>
+                      <td className="py-1 px-2 text-right text-neutral-900">{fmtMoney(c.precio, 2)}</td>
+                      <td className="py-1 pl-2 text-right font-semibold text-neutral-950">{fmtMoney(c.cantidad * c.precio, 2)}</td>
+                    </tr>
+                  ))}
+                  {r.componentes.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-1 text-neutral-600">Sin materiales ni mano de obra detallados.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            ))}
           </div>
         )}
 
@@ -9991,7 +10112,8 @@ function diasHabiles(base, cantidad) {
 const capacidadGremios = (config) => ({
   A: Math.max(1, Math.round(parseNumeroSeguro(config.jornalesAlbaDia) || 3)),
   S: Math.max(1, Math.round(parseNumeroSeguro(config.genteS) || 2)),
-  E: Math.max(1, Math.round(parseNumeroSeguro(config.genteE) || 2))
+  E: Math.max(1, Math.round(parseNumeroSeguro(config.genteE) || 2)),
+  I: Math.max(1, Math.round(parseNumeroSeguro(config.genteI) || 2))
 });
 
 const resumenPlazo = (tareas) => ({
@@ -10024,12 +10146,15 @@ function armarGantt(tareas, plan, config) {
     .flatMap((t) => {
       const etapas = Math.min(8, Math.max(1, plan[t.id]?.etapas || 1));
       const jornales = Math.ceil(t.jornales / etapas);
-      const cuadrillaDia = Math.min(t.cuadrillaDia, cap[t.gremio]);
+      // Las aberturas agrupadas guardan su gremio en el renglón del grupo
+      const propio = plan[t.id]?.gremio === 'I' ? plan[t.id] : {};
+      const gremio = propio.gremio || t.gremio;
+      const cuadrillaDia = Math.min(propio.cuadrillaDia || t.cuadrillaDia, cap[gremio]);
       const diasTrabajo = Math.max(1, Math.ceil(jornales / cuadrillaDia));
       return Array.from({ length: etapas }, (_, k) => {
         const id = k ? `${t.id}#${k}` : t.id;
         return {
-          ...t, id, base: t.id, etapa: k, etapas, jornales, cuadrillaDia, diasTrabajo,
+          ...t, id, base: t.id, etapa: k, etapas, jornales, gremio, cuadrillaDia, diasTrabajo,
           nombre: etapas > 1 ? `${t.nombre} (etapa ${k + 1}/${etapas})` : t.nombre,
           inicio: plan[id]?.inicio ?? (t.semanaInicio - 1) * 5 + k * diasTrabajo
         };
@@ -10050,20 +10175,73 @@ function armarGantt(tareas, plan, config) {
   return { tareas: listas, fechas, semanas: Array.from({ length: Math.ceil(fechas.length / 5) }, (_, i) => i + 1) };
 }
 
-// Ubica cada tarea, en el orden de la lista, en el primer hueco con gente libre
+const compararRubros = (a, b) => a.rubroPadre.localeCompare(b.rubroPadre, 'es', { numeric: true });
+
+// Deja las tareas nuevas junto a su rubro y no al final de la lista
+function ordenarTareasNuevas(tareas, orden = []) {
+  const lista = tareas.filter((t) => orden.includes(t.id));
+  if (!lista.length) return tareas;
+  tareas.filter((t) => !orden.includes(t.id)).forEach((t) => {
+    const i = lista.findIndex((x) => compararRubros(x, t) > 0);
+    lista.splice(i < 0 ? lista.length : i, 0, t);
+  });
+  return lista;
+}
+
+// Rubro de albañilería con el que conviene que se superponga cada gremio
+function rubroDeApoyo(t) {
+  if (t.gremio === 'I') return 7; // pisos y revestimientos
+  if (t.gremio === 'S' && /desague|saneamiento|cloaca/.test(normalizarTexto(t.nombre))) return 2; // cimentaciones
+  return 5; // revoques
+}
+
+// Primera tarea de ese rubro; si no hay, la del rubro siguiente más cercano
+function tareaDeApoyo(alba, t) {
+  const numero = (x) => parseInt(x.rubroPadre, 10);
+  const siguientes = alba.filter((x) => numero(x) >= rubroDeApoyo(t));
+  const cercano = Math.min(...siguientes.map(numero));
+  return siguientes.find((x) => numero(x) === cercano) || alba[alba.length - 1];
+}
+
+// La albañilería va en fila, en el orden de la lista y según la gente disponible.
+// Los demás gremios se superponen con ella y, si hay lugar, terminan dentro de su plazo.
 function organizarPlazos(tareas, cap) {
-  const uso = { A: [], S: [], E: [] };
+  const uso = Object.fromEntries(GREMIOS_GANTT.map((g) => [g, []]));
   const finBase = {};
   const inicios = {};
-  let ultimoInicio = 0;
-  tareas.forEach((t) => {
-    let d = Math.max(ultimoInicio, finBase[t.base] || 0);
-    const libre = (desde) => Array.from({ length: t.diasTrabajo }).every((_, k) => (uso[t.gremio][desde + k] || 0) + t.cuadrillaDia <= cap[t.gremio]);
-    while (!libre(d)) d++;
+  const libre = (t, desde) => Array.from({ length: t.diasTrabajo }).every((_, k) => (uso[t.gremio][desde + k] || 0) + t.cuadrillaDia <= cap[t.gremio]);
+  const ubicar = (t, d) => {
     for (let k = d; k < d + t.diasTrabajo; k++) uso[t.gremio][k] = (uso[t.gremio][k] || 0) + t.cuadrillaDia;
     inicios[t.id] = d;
     finBase[t.base] = d + t.diasTrabajo;
+  };
+
+  const alba = tareas.filter((t) => t.gremio === 'A');
+  let ultimoInicio = 0;
+  alba.forEach((t) => {
+    let d = Math.max(ultimoInicio, finBase[t.base] || 0);
+    while (!libre(t, d)) d++;
+    ubicar(t, d);
     ultimoInicio = d;
+  });
+  const finAlba = Math.max(0, ...alba.map((t) => inicios[t.id] + t.diasTrabajo));
+
+  tareas.forEach((t, i) => {
+    if (t.gremio === 'A') return;
+    const arriba = tareas.slice(0, i).filter((x) => x.gremio === 'A').pop();
+    const abajo = tareas.slice(i + 1).find((x) => x.gremio === 'A');
+    // Si está fuera del orden de los rubros es porque la movieron: acompaña a la albañilería que tiene arriba
+    const movida = (arriba && compararRubros(arriba, t) > 0) || (abajo && compararRubros(abajo, t) < 0);
+    const apoyo = movida ? arriba : tareaDeApoyo(alba, t);
+    const minimo = finBase[t.base] || 0;
+    let d = Math.max(minimo, apoyo ? inicios[apoyo.id] : 0);
+    while (!libre(t, d)) d++;
+    if (d + t.diasTrabajo > finAlba) {
+      let antes = Math.min(d, finAlba - t.diasTrabajo);
+      while (antes >= minimo && !libre(t, antes)) antes--;
+      if (antes >= minimo) d = antes;
+    }
+    ubicar(t, d);
   });
   return inicios;
 }
@@ -10097,17 +10275,23 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
     setGanttPlan((p) => ({ ...p, __orden: bloques.flat() }));
   };
   const organizar = () => {
-    const inicios = organizarPlazos(tareas, cap);
     setGanttPlan((p) => {
-      const nuevo = { ...p, __orden: tareas.map((t) => t.id) };
-      Object.entries(inicios).forEach(([id, inicio]) => { nuevo[id] = { ...nuevo[id], inicio }; });
+      const nuevo = { ...p };
+      const lista = ordenarTareasNuevas(tareas, p.__orden).map((t) => {
+        if (t.gremio !== 'A' || p[t.base]?.gremio || !esTareaDeInstalador(t.rubroPadre, t.nombre)) return t;
+        const cuadrillaDia = Math.min(t.cuadrillaDia, cap.I);
+        nuevo[t.base] = { ...nuevo[t.base], gremio: 'I', cuadrillaDia };
+        return { ...t, gremio: 'I', cuadrillaDia, diasTrabajo: Math.max(1, Math.ceil(t.jornales / cuadrillaDia)) };
+      });
+      nuevo.__orden = lista.map((t) => t.id);
+      Object.entries(organizarPlazos(lista, cap)).forEach(([id, inicio]) => { nuevo[id] = { ...nuevo[id], inicio }; });
       return nuevo;
     });
   };
   const activa = (f, c) => !!c && f.items.some((t) => t.inicio < c.fin && t.inicio + t.diasTrabajo > c.ini);
   const gente = (g, c) => Math.max(0, ...Array.from({ length: c.fin - c.ini }, (_, k) =>
     tareas.filter((t) => t.gremio === g && t.inicio <= c.ini + k && t.inicio + t.diasTrabajo > c.ini + k).reduce((a, t) => a + t.cuadrillaDia, 0)));
-  const colores = { A: 'bg-blue-300', S: 'bg-teal-300', E: 'bg-amber-300' };
+  const colores = { A: 'bg-blue-300', S: 'bg-teal-300', E: 'bg-amber-300', I: 'bg-violet-300' };
   const ancho = nivel === 'SUB' ? 'w-[440px] min-w-[440px]' : 'w-[300px] min-w-[300px]';
   const fija = `sticky left-0 border-r border-slate-300 px-2 py-1 text-left ${ancho}`;
   const caja = 'rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold';
@@ -10126,7 +10310,7 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
           <option value="SUB">Sub-rubros</option><option value="RUBRO">Rubros</option>
         </select>
         <label>Inicio <input type="date" value={config.fechaInicioObra || HOY_ISO} onChange={(e) => setConfig((p) => ({ ...p, fechaInicioObra: e.target.value }))} className={caja} /></label>
-        {[['A', 'jornalesAlbaDia', 'Albañiles'], ['S', 'genteS', 'Sanitarios'], ['E', 'genteE', 'Electricistas']].map(([g, campo, titulo]) => (
+        {[['A', 'jornalesAlbaDia', 'Albañiles'], ['S', 'genteS', 'Sanitarios'], ['E', 'genteE', 'Electricistas'], ['I', 'genteI', 'Instaladores']].map(([g, campo, titulo]) => (
           <label key={g}>{titulo}/día <DecimalTextInput value={cap[g]} onValueChange={(v) => setConfig((p) => ({ ...p, [campo]: v }))} className={`${caja} w-12 text-right`} /></label>
         ))}
         <button type="button" onClick={organizar} className="rounded-lg bg-blue-600 text-white font-bold px-3 py-1.5">Organizar plazos</button>
@@ -10144,7 +10328,7 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
               </th>
               {columnas.map((c) => <th key={c.clave} className="px-1 py-2 min-w-[36px]">{c.titulo}</th>)}
             </tr>
-            {['A', 'S', 'E'].map((g) => (
+            {GREMIOS_GANTT.map((g) => (
               <tr key={g} className="bg-slate-100">
                 <td className={`${fija} bg-slate-100 font-bold`}>Personas/día {g}</td>
                 {columnas.map((c) => {
@@ -10166,7 +10350,7 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
                     {nivel === 'SUB' && (
                       <>
                         <select value={f.gremio} onChange={(e) => guardar(f.base, { gremio: e.target.value })} className="w-9">
-                          <option>A</option><option>S</option><option>E</option>
+                          {GREMIOS_GANTT.map((g) => <option key={g}>{g}</option>)}
                         </select>
                         <DecimalTextInput value={f.cuadrillaDia} onValueChange={(v) => guardar(f.base, { cuadrillaDia: Math.max(1, Math.round(v || 1)) })} className="w-10 text-center border rounded" />
                         <select value={f.etapas} onChange={(e) => guardar(f.base, { etapas: Number(e.target.value) })} className="w-10">
