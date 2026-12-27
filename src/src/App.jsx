@@ -1,9 +1,13 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { initializeApp } from 'firebase/app';
+import { initializeApp, deleteApp } from 'firebase/app';
 import {
-  getAuth,
-  signInAnonymously,
-  signInWithCustomToken,
+  initializeAuth,
+  inMemoryPersistence,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  sendEmailVerification,
+  signOut,
   onAuthStateChanged
 } from 'firebase/auth';
 import {
@@ -14,7 +18,10 @@ import {
   collection,
   getDoc,
   getDocs,
-  onSnapshot
+  onSnapshot,
+  query,
+  where,
+  deleteField
 } from 'firebase/firestore';
 import {
   Calculator,
@@ -78,7 +85,9 @@ try {
 
   if (firebaseConfig && firebaseConfig.apiKey) {
     firebaseApp = initializeApp(firebaseConfig);
-    auth = getAuth(firebaseApp);
+    // La sesión vive solo mientras la página está abierta (igual que antes: al recargar se vuelve a ingresar).
+    auth = initializeAuth(firebaseApp, { persistence: inMemoryPersistence });
+    auth.languageCode = 'es';
     db = getFirestore(firebaseApp);
   }
 } catch (err) {
@@ -89,6 +98,122 @@ const appId =
   typeof __app_id !== 'undefined' && __app_id ? __app_id : 'presupuestador-de-obra';
 
 const HOY_ISO = new Date().toISOString().slice(0, 10);
+
+// ============================================================================
+// CUENTAS: INGRESO CON CORREO CONFIRMADO (FIREBASE AUTHENTICATION)
+// ============================================================================
+const rutaDatos = (...partes) => ['artifacts', appId, 'public', 'data', ...partes];
+
+const coleccionObrasDe = (cuentaId) => `works_${String(cuentaId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+
+const esCorreoValido = (t) => /^\S+@\S+\.\S+$/.test(String(t || ''));
+
+// Crea el usuario si todavía no existe (con una clave al azar que nadie conoce) y le envía
+// un correo para que elija su contraseña. Sirve para altas, para activar cuentas y para recuperarlas.
+// Usa una conexión aparte para no cerrar la sesión de quien lo ejecuta.
+async function enviarEnlaceDeClave(correo) {
+  const appAlta = initializeApp(firebaseApp.options, `alta-${Date.now()}`);
+  try {
+    const authAlta = initializeAuth(appAlta, { persistence: inMemoryPersistence });
+    await createUserWithEmailAndPassword(authAlta, correo, `${crypto.randomUUID()}Aa1!`);
+  } catch (err) {
+    if (err?.code !== 'auth/email-already-in-use') throw err;
+  } finally {
+    await deleteApp(appAlta);
+  }
+  await sendPasswordResetEmail(auth, correo);
+}
+
+const idCuentaPorCorreo = (mail) => 'acc_' + mail.replace(/[^a-z0-9]/g, '_');
+
+function leerDelNavegador(clave) {
+  try {
+    return JSON.parse(localStorage.getItem(clave) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+// Mientras la app funcionó sin nube, cada empresa guardó todo en su navegador.
+// Al ingresar se sube lo que haya de ese correo y todavía no esté en la nube. La copia del navegador no se borra.
+async function subirDatosDelNavegador(cuenta, mail) {
+  const idLocal = idCuentaPorCorreo(mail);
+  const marca = `presu_subido_a_nube_${idLocal}`;
+  const resultado = { cuenta, subidas: 0, fallidas: 0 };
+  if (leerDelNavegador(marca)) return resultado;
+
+  const obras = leerDelNavegador(`presu_works_${idLocal}`);
+  const cuentaLocal = (leerDelNavegador('presu_reg_users_v4') || []).find((u) => u.id === idLocal);
+  // Los materiales y sub-rubros propios llevan el identificador de la cuenta: pasan a la cuenta nueva
+  const pasarACuentaNueva = (datos) => JSON.parse(JSON.stringify(datos).replaceAll(`"${idLocal}"`, `"${cuenta.id}"`));
+  const perfilLocal = pasarACuentaNueva({
+    ...cuentaLocal?.companyProfile,
+    ...leerDelNavegador(`presu_company_profile_${idLocal}`)
+  });
+  const catalogoGuardado = leerDelNavegador('presu_master_catalog_v4');
+  const catalogoLocal = catalogoGuardado?.insumos?.length
+    ? asegurarModuloHierroEnCatalogo(catalogoGuardado)
+    : { insumos: INITIAL_INSUMOS, recetas: INITIAL_RECETAS };
+
+  if (!obras && !Object.keys(perfilLocal).length) return resultado; // Este navegador no tiene nada de la empresa
+
+  if (Object.keys(perfilLocal).length) {
+    const conDatos = Object.entries(cuenta.companyProfile || {}).filter(([, v]) => v);
+    const companyProfile = { ...perfilLocal, ...Object.fromEntries(conDatos) };
+    try {
+      await setDoc(
+        doc(db, ...rutaDatos('registered_accounts', cuenta.id)),
+        { companyProfile, updatedAt: new Date().toISOString() },
+        { merge: true }
+      );
+      resultado.cuenta = { ...cuenta, companyProfile };
+    } catch (err) {
+      console.error('No se pudo subir el perfil:', err);
+      resultado.fallidas += 1;
+    }
+  }
+
+  if (Array.isArray(obras) && obras.length) {
+    const colObras = collection(db, ...rutaDatos(coleccionObrasDe(cuenta.id)));
+    const enNube = new Set((await getDocs(colObras)).docs.map((d) => d.id));
+    for (const obra of obras) {
+      if (!obra?.id || enNube.has(obra.id)) continue;
+      // Se fijan los precios de este navegador: el catálogo de la nube puede tener otros
+      const { id, ...datos } = pasarACuentaNueva({ ...obra, ...fijarObraGuardada(obra, catalogoLocal, idLocal) });
+      try {
+        await setDoc(doc(colObras, id), datos);
+        resultado.subidas += 1;
+      } catch (err) {
+        console.error(`No se pudo subir la obra ${id}:`, err);
+        resultado.fallidas += 1;
+      }
+    }
+  }
+  if (!resultado.fallidas) localStorage.setItem(marca, JSON.stringify(new Date().toISOString()));
+  return resultado;
+}
+
+function mensajeErrorAcceso(err) {
+  switch (err?.code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Correo o contraseña incorrectos. Si es tu primera vez con el ingreso nuevo, tocá "Crear cuenta o recuperar contraseña".';
+    case 'auth/invalid-email':
+      return 'Ingresá un correo electrónico válido.';
+    case 'auth/too-many-requests':
+    case 'auth/quota-exceeded':
+      return 'Demasiados intentos por ahora. Probá de nuevo más tarde.';
+    case 'auth/network-request-failed':
+      return 'No hay conexión. Revisá internet y probá de nuevo.';
+    case 'auth/operation-not-allowed':
+      return 'Falta habilitar "Correo electrónico/contraseña" en Firebase Authentication.';
+    case 'permission-denied':
+      return 'La base de datos no permitió el acceso a esta cuenta. Avisá al administrador.';
+    default:
+      return err?.message || 'No se pudo procesar el ingreso.';
+  }
+}
 
 // ============================================================================
 // CARGADOR DINÁMICO DE SHEETJS (.XLSX) SIN DEPENDENCIAS EXTRA EN PACKAGE.JSON
@@ -174,12 +299,14 @@ const INITIAL_CONFIG = {
   ivaPct: 22,
   gastosGeneralesPct: 0,
   beneficioPct: 20,
-  vigenciaDias: 60,
+  vigenciaDias: 30,
   jornalesAlbaDia: 3,
   jornalesAlbaSemana: 15
 };
 
 const INITIAL_INSUMOS = [
+  // $ 225 uruguayos la bolsa (dato de Alvaro, 12/2026) a 42,5 por dólar. sinPrecioAntes: ver cementoAnterior
+  { id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 25kg', unidad: 'bolsa', precio: 5.2941, sinPrecioAntes: true, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-mo-peon', codigo: 'MO-PEON', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Peón', unidad: 'hs', precio: 9.8, esPeonMatriz: true, ordenMatriz: 0, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-mo-oficial', codigo: 'MO-OFIC', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Oficial', unidad: 'hs', precio: 14.0, esOficialMatriz: true, ordenMatriz: 1, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
   { id: 'ins-mo-herrero', codigo: 'MO-HERR', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Oficial Herrero', unidad: 'hs', precio: 17.5, esHerreroMatriz: true, ordenMatriz: 2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
@@ -471,7 +598,6 @@ const INITIAL_RECETAS = [
 const INITIAL_SETTINGS = {
   brandName: 'Estudio Presupuestador Pro',
   trialDays: 30,
-  claveMaestra: 'admin123',
   paywallEnabled: false,
   updatedAt: HOY_ISO
 };
@@ -528,6 +654,11 @@ function asegurarModuloHierroEnCatalogo(catalogo) {
     }
   });
 
+  // Los catálogos guardados antes no tienen el cemento que piden sus recetas
+  if (!insIds.has('ins-1') && recList.some((r) => (r.insumos || []).some((c) => c.insumoId === 'ins-1'))) {
+    insList.push(INITIAL_INSUMOS.find((i) => i.id === 'ins-1'));
+  }
+
   return { insumos: insList, recetas: recList };
 }
 
@@ -542,6 +673,7 @@ const MANUAL_PLACAS = [
 // ============================================================================
 // UTILIDADES DE NÚMEROS, MONEDAS, COMPARACIÓN CANÓNICA, UNIFICACIÓN Y EXCEL
 // ============================================================================
+// Solo para el modo local (sin Firebase): las cuentas de la nube las valida Firebase Authentication.
 const HASH_ADMIN = 'b26fac52c9160e0f10e2a563798970b1488fcf0c0de062bd6a9df74efa7f6514';
 
 async function hashSeguro(texto) {
@@ -957,6 +1089,7 @@ function inferirGremioPorRubro(rubroPadre = '', nombreSub = '') {
 
 function esInsumoManoDeObra(ins) {
   if (!ins) return false;
+  if (typeof ins.esMoFijado === 'boolean') return ins.esMoFijado;
   const fam = normalizarTexto(ins.familia || '');
   const uni = normalizarTexto(ins.unidad || '');
   const cod = normalizarTexto(ins.codigo || '');
@@ -1660,6 +1793,709 @@ function DecimalTextInput({ value, onValueChange, className = '', placeholder = 
 }
 
 // ============================================================================
+// NOMBRES PROPIOS DE CADA EMPRESA
+// Si una empresa cambia el título o el rubro de algo del catálogo, el cambio se guarda en su perfil:
+// lo ve al instante en todas sus obras y el catálogo común queda igual para las demás.
+// ============================================================================
+function aplicarNombresPropios(lista = [], propios = {}) {
+  if (!Object.keys(propios).length) return lista;
+  return lista.map((item) => {
+    const cambio =
+      propios[item.id] ||
+      (Array.isArray(item.idsAnteriores) ? item.idsAnteriores : []).map((id) => propios[id]).find(Boolean);
+    if (!cambio) return item;
+    const campoNombre = item.rubro !== undefined ? 'rubro' : 'nombre';
+    const nuevo = { ...item };
+    if (cambio.nombre && cambio.nombre !== item[campoNombre]) {
+      nuevo[campoNombre] = cambio.nombre;
+      // El nombre oficial queda como alias para no perder el vínculo de las obras guardadas
+      nuevo.nombresAnteriores = Array.from(new Set([...(item.nombresAnteriores || []), item[campoNombre]]));
+    }
+    if (cambio.rubroPadre) nuevo.rubroPadre = cambio.rubroPadre;
+    return nuevo;
+  });
+}
+
+// ============================================================================
+// PRECIOS FIJADOS POR OBRA Y CÁLCULO COMPARTIDO
+// Cada obra guarda una copia de los precios y rendimientos que usa (preciosFijados).
+// La obra abierta, el monto de la lista y el PDF del administrador usan estas mismas funciones.
+// ============================================================================
+function extraerSubrubrosDeObraGuardada(obra) {
+  if (Array.isArray(obra?.subrubrosObra)) {
+    return obra.subrubrosObra;
+  }
+  const migrados = [];
+  if (obra?.subrubrosPorItem && typeof obra.subrubrosPorItem === 'object') {
+    const padres = Array.isArray(obra.itemsPresupuesto) ? obra.itemsPresupuesto : [];
+    Object.entries(obra.subrubrosPorItem).forEach(([padreId, lista]) => {
+      const padreObj = padres.find((p) => p.id === padreId);
+      const nombrePadre = padreObj?.rubro || '03. Mampostería y Cerramientos';
+      (Array.isArray(lista) ? lista : []).forEach((sr) => {
+        migrados.push({
+          id: sr.id || `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          codigo: sr.codigo || 'SUB',
+          nombre: sr.nombre || 'Sub-rubro',
+          rubroPadre: sr.rubroPadre || nombrePadre,
+          unidad: sr.unidad || 'm²',
+          cantidad: Number(sr.cantidad) || 1,
+          precioUnitario: Number(sr.precioUnitario) || 0,
+          precioManualUsd: null,
+          recetaId: sr.recetaId || null,
+          referenciasCalc: sr.referenciasCalc || [],
+          scope: sr.scope || 'GLOBAL'
+        });
+      });
+    });
+  }
+  return migrados;
+}
+
+function factoresDeConfig(config) {
+  const pctRendimiento = parseNumeroSeguro(config.rendimientoMoPct);
+  return {
+    factorRendimientoMO: pctRendimiento > 0 ? 100 / pctRendimiento : 1,
+    factorDesperdicioMat: 1 + parseNumeroSeguro(config.desperdicioMatPct) / 100,
+    factorBeneficio:
+      1 + (parseNumeroSeguro(config.beneficioPct) + parseNumeroSeguro(config.gastosGeneralesPct)) / 100,
+    factorLLSS: parseNumeroSeguro(config.llssPct) / 100
+  };
+}
+
+function construirInsumosEfectivos({
+  insumosMaestros,
+  customInsumosExtra,
+  customInsumoPrices = {},
+  ownerId,
+  isAdminSession = false,
+  preciosFijados = null
+}) {
+  const globales = (insumosMaestros || []).filter(
+    (i) => !i.scope || i.scope === 'GLOBAL' || i.ownerId === ownerId || isAdminSession
+  );
+  const globalesPorId = new Map(globales.map((g) => [g.id, g]));
+  const buscarGlobalPorAlias = (nombreRaw) => {
+    const n = normalizarTexto(nombreRaw);
+    if (!n) return null;
+    return (
+      globales.find(
+        (g) =>
+          normalizarTexto(g.nombre) === n ||
+          (Array.isArray(g.nombresAnteriores) &&
+            g.nombresAnteriores.some((ant) => normalizarTexto(ant) === n))
+      ) || null
+    );
+  };
+
+  const locales = (customInsumosExtra || []).filter(
+    (i) => !i.ownerId || i.ownerId === ownerId || isAdminSession
+  );
+  const mapa = new Map();
+  globales.forEach((ins) => mapa.set(ins.id, ins));
+  locales.forEach((ins) => {
+    const oficial =
+      globalesPorId.get(ins.id) ||
+      globales.find((g) => Array.isArray(g.idsAnteriores) && g.idsAnteriores.includes(ins.id)) ||
+      buscarGlobalPorAlias(ins.nombre);
+    if (oficial) {
+      mapa.set(oficial.id, { ...ins, ...oficial, nombre: oficial.nombre });
+    } else {
+      mapa.set(ins.id, ins);
+    }
+  });
+
+  // Garantizar siempre disponibles Jornal Instalador y Jornal Capataz aunque la matriz Excel no los trajera
+  const tieneInstalador = Array.from(mapa.values()).some(
+    (i) => i.id === 'ins-mo-instalador' || i.esInstaladorMatriz || normalizarTexto(i.nombre).includes('instalador')
+  );
+  if (!tieneInstalador) {
+    mapa.set('ins-mo-instalador', {
+      id: 'ins-mo-instalador',
+      codigo: 'MO-INST',
+      familia: 'Mano de Obra',
+      nombre: 'Jornal Instalador (Vidriero / Marmolero / Carpintero)',
+      unidad: 'jornal',
+      precio: 145.0,
+      esInstaladorMatriz: true,
+      ordenMatriz: 2,
+      vigenciaDias: 60,
+      actualizado: HOY_ISO,
+      scope: 'GLOBAL'
+    });
+  }
+
+  const tieneCapataz = Array.from(mapa.values()).some(
+    (i) => i.id === 'ins-mo-capataz' || i.esCapatazMatriz || normalizarTexto(i.nombre).includes('capataz')
+  );
+  if (!tieneCapataz) {
+    mapa.set('ins-mo-capataz', {
+      id: 'ins-mo-capataz',
+      codigo: 'MO-CAP',
+      familia: 'Mano de Obra',
+      nombre: 'Jornal Capataz de Obra',
+      unidad: 'jornal',
+      precio: 155.0,
+      esCapatazMatriz: true,
+      ordenMatriz: 3,
+      vigenciaDias: 60,
+      actualizado: HOY_ISO,
+      scope: 'GLOBAL'
+    });
+  }
+
+  // Garantizar siempre disponibles Oficial Herrero y consumibles/aceros para Vigas y Pilares de Hierro
+  const insumosHierroGarantizados = [
+    { id: 'ins-mo-herrero', codigo: 'MO-HERR', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Oficial Herrero', unidad: 'hs', precio: 17.5, esHerreroMatriz: true, ordenMatriz: 4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+    { id: 'ins-acero-estructural', codigo: 'MAT-ACERO', familia: 'Aceros', nombre: 'Acero estructural / Perfiles de hierro (kg)', unidad: 'kg', precio: 2.35, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+    { id: 'ins-acero-galvanizado', codigo: 'MAT-GALV', familia: 'Aceros', nombre: 'Perfiles de acero galvanizado C / PGC (kg)', unidad: 'kg', precio: 2.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+    { id: 'ins-electrodos', codigo: 'MAT-ELEC', familia: 'Aceros', nombre: 'Electrodos soldadura E6013 / E7018 (kg)', unidad: 'kg', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+    { id: 'ins-discos-corte', codigo: 'MAT-DISC', familia: 'Aceros', nombre: 'Discos de corte y desbaste para hierro (u)', unidad: 'u', precio: 2.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
+    { id: 'ins-antioxido', codigo: 'MAT-ANTI', familia: 'Pintura', nombre: 'Pintura antióxido / fondo convertidor (lt)', unidad: 'lt', precio: 14.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
+  ];
+  insumosHierroGarantizados.forEach((itemGar) => {
+    if (!mapa.has(itemGar.id)) {
+      mapa.set(itemGar.id, itemGar);
+    }
+  });
+
+  const lista = Array.from(mapa.values()).map((ins) => {
+    const esMatrizHoras =
+      Boolean(ins.esPeonMatriz) ||
+      Boolean(ins.esOficialMatriz) ||
+      Boolean(ins.esHerreroMatriz) ||
+      ins.id === 'ins-mo-peon' ||
+      ins.id === 'ins-mo-oficial' ||
+      ins.id === 'ins-mo-herrero';
+    return {
+      ...ins,
+      unidad: esMatrizHoras ? 'hs' : ins.unidad,
+      precioEfectivo:
+        customInsumoPrices[ins.id] !== undefined ? Number(customInsumoPrices[ins.id]) : Number(ins.precio) || 0
+    };
+  });
+
+  // Los insumos fijados en la obra mandan sobre el catálogo: precio, unidad y tipo no cambian solos.
+  const fijados = preciosFijados?.insumos || [];
+  if (!fijados.length) return lista;
+  const porId = new Map(lista.map((i) => [i.id, i]));
+  fijados.forEach((f) => {
+    const actual = porId.get(f.id);
+    porId.set(f.id, {
+      ...f,
+      ...(actual || {}),
+      unidad: f.unidad,
+      precio: f.precio,
+      esMoFijado: f.esMO,
+      precioEfectivo:
+        customInsumoPrices[f.id] !== undefined ? Number(customInsumoPrices[f.id]) : Number(f.precio) || 0
+    });
+  });
+  return Array.from(porId.values());
+}
+
+function construirRecetasEfectivas({
+  recetasMaestras,
+  customRecetasExtra,
+  ownerId,
+  isAdminSession = false,
+  preciosFijados = null
+}) {
+  const globales = (recetasMaestras || []).filter(
+    (r) => !r.scope || r.scope === 'GLOBAL' || r.ownerId === ownerId || isAdminSession
+  );
+  const locales = (customRecetasExtra || []).filter(
+    (r) => !r.ownerId || r.ownerId === ownerId || isAdminSession
+  );
+  const mapa = new Map();
+  [...globales, ...locales].forEach((rec) => {
+    mapa.set(rec.id, {
+      ...rec,
+      rubro: formatearTextoOracion(rec.rubro),
+      rubroPadre: inferirRubroPadre(rec)
+    });
+  });
+
+  if (!mapa.has('rec-capataz')) {
+    mapa.set('rec-capataz', {
+      id: 'rec-capataz',
+      codigo: 'ADM-01',
+      rubroPadre: '01. Implantación y trabajos preliminares',
+      rubro: 'Capataz de obra (1 jornal por día de trabajo)',
+      unidad: 'jornal',
+      rendimientoHs: 8,
+      scope: 'GLOBAL',
+      insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }]
+    });
+  }
+
+  // Garantizar rubros completos de Pilares de Hierro, Vigas de Hierro y Perfiles Galvanizados
+  const recetasHierroGarantizadas = INITIAL_RECETAS.filter((r) =>
+    ['rec-pilares-hierro', 'rec-vigas-hierro', 'rec-vigas-galvanizado'].includes(r.id)
+  );
+  recetasHierroGarantizadas.forEach((recGar) => {
+    if (!mapa.has(recGar.id)) {
+      mapa.set(recGar.id, {
+        ...recGar,
+        rubro: formatearTextoOracion(recGar.rubro),
+        rubroPadre: inferirRubroPadre(recGar)
+      });
+    }
+  });
+
+  // La receta fijada en la obra manda sobre el catálogo, salvo que la empresa la haya editado en esta obra.
+  const idsLocales = new Set(locales.map((r) => r.id));
+  (preciosFijados?.recetas || []).forEach((f) => {
+    if (idsLocales.has(f.id)) return;
+    const actual = mapa.get(f.id);
+    mapa.set(f.id, {
+      scope: 'GLOBAL',
+      ...f,
+      ...(actual || {}),
+      unidad: f.unidad,
+      rendimientoHs: f.rendimientoHs,
+      precioBaseMat: f.precioBaseMat,
+      insumos: f.insumos
+    });
+  });
+
+  return Array.from(mapa.values());
+}
+
+function crearDesgloseReceta({
+  insumosEfectivos,
+  recetaOverrides = {},
+  factorDesperdicioMat,
+  factorRendimientoMO,
+  factorBeneficio
+}) {
+  const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
+  const precioHoraOficial = Number(insMap.get('ins-6')?.precioEfectivo) || 14;
+
+  return (rec) => {
+    if (!rec) {
+      return { matUnit: 0, moUnit: 0, horasUnit: 0, directoUnit: 0, unitarioConBeneficio: 0 };
+    }
+
+    let matBase = 0;
+    let moBase = 0;
+    let horasInsumosMO = 0;
+
+    if (Array.isArray(rec.insumos) && rec.insumos.length > 0) {
+      rec.insumos.forEach((comp) => {
+        const ins = insMap.get(comp.insumoId);
+        if (!ins) return;
+        const cant = parseNumeroSeguro(comp.cantidad);
+        const precio = Number(ins.precioEfectivo ?? ins.precio) || 0;
+        const esMO = esInsumoManoDeObra(ins);
+        if (esMO) {
+          moBase += cant * precio;
+          horasInsumosMO += normalizarTexto(ins.unidad) === 'jornal' ? cant * 8 : cant;
+        } else {
+          matBase += cant * precio;
+        }
+      });
+    }
+
+    const horasDeclaradas = parseNumeroSeguro(rec.rendimientoHs);
+    const horasBase = horasInsumosMO > 0 ? horasInsumosMO : horasDeclaradas;
+
+    if (moBase === 0 && horasBase > 0) {
+      moBase = horasBase * precioHoraOficial;
+    }
+    if (matBase === 0 && parseNumeroSeguro(rec.precioBaseMat) > 0) {
+      matBase = parseNumeroSeguro(rec.precioBaseMat);
+    }
+
+    const matUnit = matBase * factorDesperdicioMat;
+    const moUnit = moBase * factorRendimientoMO;
+    const horasUnit = horasBase * factorRendimientoMO;
+    const directoBase = matUnit + moUnit;
+
+    const override = recetaOverrides[rec.id];
+    const directoUnit =
+      override !== undefined
+        ? Number(override) / (factorBeneficio || 1)
+        : directoBase > 0
+        ? directoBase
+        : 0;
+
+    const unitarioConBeneficio =
+      override !== undefined ? Number(override) : Number((directoUnit * factorBeneficio).toFixed(2));
+
+    return {
+      matUnit: directoBase > 0 ? matUnit : directoUnit * 0.6,
+      moUnit: directoBase > 0 ? moUnit : directoUnit * 0.4,
+      horasUnit: horasUnit > 0 ? horasUnit : ((directoBase > 0 ? moUnit : directoUnit * 0.4) / precioHoraOficial),
+      directoUnit,
+      unitarioConBeneficio
+    };
+  };
+}
+
+function precioUnitarioUsdDeSubrubro(sr, { recMap, desgloseReceta }) {
+  if (sr.precioManualUsd !== undefined && sr.precioManualUsd !== null) {
+    return Number(sr.precioManualUsd) || 0;
+  }
+  const rec = recetaConCercha(sr.recetaId ? recMap.get(sr.recetaId) : null, sr);
+  if (rec) {
+    return desgloseReceta(rec).unitarioConBeneficio;
+  }
+  return Number(sr.precioUnitario) || 0;
+}
+
+function metricasDeSubrubro(sr, ctx) {
+  const { recMap, desgloseReceta, factorBeneficio, factorLLSS } = ctx;
+  const cant = parseNumeroSeguro(sr.cantidad);
+  const pUnitUsd = precioUnitarioUsdDeSubrubro(sr, ctx);
+  const subUsd = cant * pUnitUsd;
+
+  const rec = recetaConCercha(sr.recetaId ? recMap.get(sr.recetaId) : null, sr);
+  const desglose = desgloseReceta(rec);
+  const unitSugerido = desglose.unitarioConBeneficio || 1;
+  const escalaEdicion = desglose.unitarioConBeneficio > 0 ? pUnitUsd / unitSugerido : 1;
+
+  let matUsd = 0;
+  let moUsd = 0;
+  let horasMO = 0;
+
+  if (desglose.directoUnit > 0) {
+    matUsd = desglose.matUnit * cant * escalaEdicion;
+    moUsd = desglose.moUnit * cant * escalaEdicion;
+    horasMO = desglose.horasUnit * cant;
+  } else {
+    const directoLinea = subUsd / (factorBeneficio || 1);
+    matUsd = directoLinea * (1 - (sr.moPct ?? 0.4));
+    moUsd = directoLinea * (sr.moPct ?? 0.4);
+    horasMO = moUsd / 14;
+  }
+
+  const llssUsd = moUsd * factorLLSS;
+  const jornales = horasMO > 0 ? Math.max(1, Math.ceil(horasMO / 8)) : 0;
+
+  return {
+    cant,
+    pUnitUsd,
+    subUsd,
+    matUsd,
+    moUsd,
+    llssUsd,
+    horasMO,
+    jornales
+  };
+}
+
+function totalizarSubrubros(subrubros, ctx, config) {
+  const { factorLLSS } = ctx;
+  let sumaSubtotales = 0;
+  let totalMateriales = 0;
+  let totalManoObra = 0;
+  let totalHorasMO = 0;
+
+  subrubros.forEach((sr) => {
+    const m = metricasDeSubrubro(sr, ctx);
+    sumaSubtotales += m.subUsd;
+    totalMateriales += m.matUsd;
+    totalManoObra += m.moUsd;
+    totalHorasMO += m.horasMO;
+  });
+
+  const costoDirecto = totalMateriales + totalManoObra;
+  const beneficio = Math.max(0, sumaSubtotales - costoDirecto);
+  const neto = sumaSubtotales;
+  const llssMonto = totalManoObra * factorLLSS;
+
+  const esAdministracion = (config.tipoObra || 'CONTRATO') === 'ADMINISTRACION';
+  const baseIva = esAdministracion
+    ? totalMateriales
+    : totalMateriales + totalManoObra + beneficio;
+  const ivaMonto = baseIva * (parseNumeroSeguro(config.ivaPct) / 100);
+
+  const totalCostoObra = sumaSubtotales + llssMonto + ivaMonto;
+
+  return {
+    costoDirecto,
+    neto,
+    totalMateriales,
+    totalManoObra,
+    totalHorasMO: Number(totalHorasMO.toFixed(1)),
+    totalJornalesMO: totalHorasMO > 0 ? Math.ceil(totalHorasMO / 8) : 0,
+    beneficio,
+    sumaSubtotales,
+    llssMonto,
+    baseIva,
+    ivaMonto,
+    totalCostoObra
+  };
+}
+
+// Agrega a la obra los precios y recetas que usa y todavía no tenía fijados.
+// Nunca modifica lo ya fijado. Si no falta nada devuelve el mismo objeto.
+function completarPreciosFijados(preciosFijados, subrubros, insumosEfectivos, recetasEfectivas) {
+  if (!subrubros?.length) return preciosFijados;
+  const recMap = new Map(recetasEfectivas.map((r) => [r.id, r]));
+  const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
+  const recetasFijadas = new Set((preciosFijados?.recetas || []).map((r) => r.id));
+  const insumosFijados = new Set((preciosFijados?.insumos || []).map((i) => i.id));
+  const nuevasRecetas = [];
+  const nuevosInsumos = [];
+
+  const fijarInsumo = (id) => {
+    const i = insMap.get(id);
+    if (!i || insumosFijados.has(id)) return;
+    insumosFijados.add(id);
+    nuevosInsumos.push({
+      id,
+      codigo: i.codigo || '',
+      familia: i.familia || '',
+      nombre: i.nombre || '',
+      unidad: i.unidad || '',
+      precio: Number(i.precio) || 0,
+      esMO: esInsumoManoDeObra(i)
+    });
+  };
+
+  subrubros.forEach((sr) => {
+    const rec = sr.recetaId ? recMap.get(sr.recetaId) : null;
+    if (!rec) return;
+    if (!recetasFijadas.has(rec.id)) {
+      recetasFijadas.add(rec.id);
+      nuevasRecetas.push({
+        id: rec.id,
+        codigo: rec.codigo || '',
+        rubro: rec.rubro || '',
+        rubroPadre: rec.rubroPadre || '',
+        unidad: rec.unidad || '',
+        rendimientoHs: rec.rendimientoHs ?? 0,
+        precioBaseMat: rec.precioBaseMat ?? 0,
+        insumos: (rec.insumos || []).map((c) => ({ insumoId: c.insumoId, cantidad: c.cantidad ?? 0 }))
+      });
+    }
+    (rec.insumos || []).forEach((c) => fijarInsumo(c.insumoId));
+    (recetaConCercha(rec, sr).insumos || []).forEach((c) => fijarInsumo(c.insumoId));
+  });
+  fijarInsumo('ins-6'); // hora de oficial: respaldo de las recetas sin mano de obra detallada
+
+  if (preciosFijados && !nuevasRecetas.length && !nuevosInsumos.length) return preciosFijados;
+  return {
+    fecha: preciosFijados?.fecha || HOY_ISO,
+    insumos: [...(preciosFijados?.insumos || []), ...nuevosInsumos],
+    recetas: [...(preciosFijados?.recetas || []), ...nuevasRecetas]
+  };
+}
+
+// Los títulos y rubros que la empresa cambió valen en todas sus obras, aunque tengan precios fijados.
+function nombrarSubrubrosPropios(lista, propios) {
+  if (!propios) return lista;
+  return lista.map((sr) => {
+    const cambio = propios[sr.recetaId];
+    if (!cambio) return sr;
+    return {
+      ...sr,
+      nombre: cambio.nombre ? formatearTextoOracion(cambio.nombre) : sr.nombre,
+      rubroPadre: cambio.rubroPadre || sr.rubroPadre
+    };
+  });
+}
+
+// Vincula sub-rubros con el catálogo sin tocar los que ya tienen su receta fijada en la obra.
+function reconciliarSubrubrosProtegidos(lista, recetasMaestras, preciosFijados) {
+  if (!preciosFijados) return reconciliarSubrubrosDeObraConCatalogo(lista, recetasMaestras);
+  const fijadas = new Set((preciosFijados.recetas || []).map((r) => r.id));
+  return (lista || []).flatMap((sr) =>
+    !sr.recetaId || fijadas.has(sr.recetaId)
+      ? [sr]
+      : reconciliarSubrubrosDeObraConCatalogo([sr], recetasMaestras)
+  );
+}
+
+// El cemento no tenía precio y las obras hechas con la versión anterior no lo sumaron. Para que conserven
+// su total se les fija en 0; "Actualizar" las pasa al precio de hoy. Las obras de esta versión siempre
+// guardan el campo preciosFijados, aunque esté vacío.
+function cementoAnterior(obra, subrubros, recetasPropias, catalogo) {
+  const cemento = (catalogo?.insumos || []).find((i) => i.id === 'ins-1' && i.sinPrecioAntes);
+  if (!cemento || 'preciosFijados' in obra) return null;
+  if (obra.customInsumoPrices?.['ins-1'] !== undefined) return null;
+  if ((obra.customInsumosExtra || []).some((i) => i.id === 'ins-1')) return null;
+  const recetas = new Map([...(catalogo.recetas || []), ...recetasPropias].map((r) => [r.id, r]));
+  const loUsa = subrubros.some((sr) => (recetas.get(sr.recetaId)?.insumos || []).some((c) => c.insumoId === 'ins-1'));
+  if (!loUsa) return null;
+  const { id, codigo, familia, nombre, unidad } = cemento;
+  return { fecha: HOY_ISO, insumos: [{ id, codigo, familia, nombre, unidad, precio: 0, esMO: false }], recetas: [] };
+}
+
+// Deja una obra guardada lista para abrirse o calcularse: si un material o sub-rubro fue renombrado
+// o unificado en la matriz, ningún presupuesto pierde sus ítems ni metrajes.
+function reconciliarObraConCatalogo(obra, catalogo) {
+  const maestros = catalogo?.insumos || [];
+  const preciosFijados = obra.preciosFijados || null;
+  const insumosFijados = new Set((preciosFijados?.insumos || []).map((i) => i.id));
+  const buscarMaestroPorIdONombreViejo = (insLocal) => {
+    if (!insLocal) return null;
+    const porId = maestros.find(
+      (m) =>
+        m.id === insLocal.id ||
+        (Array.isArray(m.idsAnteriores) && m.idsAnteriores.includes(insLocal.id))
+    );
+    if (porId) return porId;
+    const nomNorm = normalizarTexto(insLocal.nombre || '');
+    if (!nomNorm) return null;
+    return (
+      maestros.find((m) => {
+        if (normalizarTexto(m.nombre) === nomNorm) return true;
+        const anteriores = Array.isArray(m.nombresAnteriores) ? m.nombresAnteriores : [];
+        return anteriores.some((viejo) => normalizarTexto(viejo) === nomNorm);
+      }) || null
+    );
+  };
+
+  const mapaRemapeoIds = new Map();
+  maestros.forEach((m) => {
+    (Array.isArray(m.idsAnteriores) ? m.idsAnteriores : []).forEach((oldId) => {
+      if (!insumosFijados.has(oldId)) mapaRemapeoIds.set(oldId, m.id);
+    });
+  });
+
+  const customInsumosExtra = (obra.customInsumosExtra || []).map((insLocal) => {
+    if (insumosFijados.has(insLocal.id)) return insLocal;
+    const maestro = buscarMaestroPorIdONombreViejo(insLocal);
+    if (!maestro) return insLocal;
+    if (insLocal.id !== maestro.id) mapaRemapeoIds.set(insLocal.id, maestro.id);
+    return { ...insLocal, id: maestro.id, nombre: maestro.nombre };
+  });
+
+  const customInsumoPrices = {};
+  Object.entries(obra.customInsumoPrices || {}).forEach(([k, v]) => {
+    customInsumoPrices[mapaRemapeoIds.get(k) || k] = v;
+  });
+
+  const customRecetasExtra = (obra.customRecetasExtra || []).map((rec) => ({
+    ...rec,
+    insumos: (rec.insumos || []).map((c) => ({
+      ...c,
+      insumoId: mapaRemapeoIds.get(c.insumoId) || c.insumoId
+    }))
+  }));
+
+  const subrubrosObra = nombrarSubrubrosPropios(
+    reconciliarSubrubrosProtegidos(extraerSubrubrosDeObraGuardada(obra), catalogo?.recetas || [], preciosFijados),
+    catalogo?.nombresPropios?.recetas
+  );
+
+  return {
+    preciosFijados: preciosFijados || cementoAnterior(obra, subrubrosObra, customRecetasExtra, catalogo),
+    customInsumosExtra,
+    customInsumoPrices,
+    customRecetasExtra,
+    subrubrosObra
+  };
+}
+
+// Calcula una obra guardada igual que si estuviera abierta.
+function calcularObraGuardada(obra, catalogo, { ownerId = obra.ownerAccountId, isAdminSession = false } = {}) {
+  const cfg = { ...INITIAL_CONFIG, ...(obra.config || {}) };
+  if (cfg.moneda === 'ARS' || !cfg.moneda) cfg.moneda = 'USD';
+  const datos = reconciliarObraConCatalogo(obra, catalogo);
+  const comunes = {
+    ownerId,
+    isAdminSession,
+    preciosFijados: isAdminSession ? null : datos.preciosFijados
+  };
+  const insumosEfectivos = construirInsumosEfectivos({
+    ...comunes,
+    insumosMaestros: catalogo?.insumos,
+    customInsumosExtra: datos.customInsumosExtra,
+    customInsumoPrices: datos.customInsumoPrices
+  });
+  const recetasEfectivas = construirRecetasEfectivas({
+    ...comunes,
+    recetasMaestras: catalogo?.recetas,
+    customRecetasExtra: datos.customRecetasExtra
+  });
+  const factores = factoresDeConfig(cfg);
+  const ctx = {
+    recMap: new Map(recetasEfectivas.map((r) => [r.id, r])),
+    desgloseReceta: crearDesgloseReceta({
+      insumosEfectivos,
+      recetaOverrides: obra.recetaOverrides || {},
+      ...factores
+    }),
+    ...factores
+  };
+  return {
+    cfg,
+    datos,
+    ctx,
+    insumosEfectivos,
+    recetasEfectivas,
+    totales: totalizarSubrubros(datos.subrubrosObra, ctx, cfg)
+  };
+}
+
+// Datos que faltan guardar en una obra para que conserve sus precios. Si ya los tiene todos, devuelve null.
+function fijarObraGuardada(obra, catalogo, ownerId) {
+  const r = calcularObraGuardada(obra, catalogo, { ownerId });
+  const preciosFijados = completarPreciosFijados(
+    r.datos.preciosFijados,
+    r.datos.subrubrosObra,
+    r.insumosEfectivos,
+    r.recetasEfectivas
+  );
+  return preciosFijados === r.datos.preciosFijados ? null : { ...r.datos, preciosFijados };
+}
+
+// Suma a una obra los precios, materiales y rendimientos propios de la empresa (los propios mandan).
+function sumarCatalogoPropio(obra, propio) {
+  const unir = (lista = [], propios = []) => {
+    const ids = new Set(propios.map((x) => x.id));
+    return [...lista.filter((x) => !ids.has(x.id)), ...propios];
+  };
+  return {
+    customInsumoPrices: { ...(obra.customInsumoPrices || {}), ...(propio?.precios || {}) },
+    customInsumosExtra: unir(obra.customInsumosExtra, propio?.insumos),
+    customRecetasExtra: unir(obra.customRecetasExtra, propio?.recetas)
+  };
+}
+
+// Vuelve a fijar la obra con los precios actuales del catálogo (solo cuando la empresa lo pide).
+// Lo que ya no existe en el catálogo conserva su precio fijado.
+function renovarPreciosFijados(obra, catalogo, ownerId) {
+  const enCatalogo = (lista, id) =>
+    (lista || []).some((x) => x.id === id || (Array.isArray(x.idsAnteriores) && x.idsAnteriores.includes(id)));
+  const previos = obra.preciosFijados || {};
+  const recetas = (previos.recetas || []).filter((r) => !enCatalogo(catalogo.recetas, r.id));
+  const usadosPorHuerfanas = new Set(recetas.flatMap((r) => r.insumos.map((c) => c.insumoId)));
+  const insumos = (previos.insumos || []).filter(
+    (i) =>
+      !(catalogo.insumos || []).some((x) => x.id === i.id) &&
+      (usadosPorHuerfanas.has(i.id) || !enCatalogo(catalogo.insumos, i.id))
+  );
+  const base = { ...obra, preciosFijados: { fecha: HOY_ISO, insumos, recetas } };
+  const r = calcularObraGuardada(base, catalogo, { ownerId });
+  return {
+    datos: {
+      ...r.datos,
+      preciosFijados: completarPreciosFijados(
+        base.preciosFijados,
+        r.datos.subrubrosObra,
+        r.insumosEfectivos,
+        r.recetasEfectivas
+      )
+    },
+    totales: r.totales
+  };
+}
+
+// Sin nube: cambia la lista de obras a partir de lo último guardado en el navegador, no de la memoria
+// de esta ventana, para no pisar lo que haya guardado otra.
+function modificarObrasLocales(coleccion, cambiar) {
+  const clave = `presu_${coleccion}`;
+  const actuales = JSON.parse(localStorage.getItem(clave) || '[]');
+  const next = cambiar(Array.isArray(actuales) ? actuales : []);
+  localStorage.setItem(clave, JSON.stringify(next));
+  return next;
+}
+
+// ============================================================================
 // COMPONENTE PRINCIPAL APP
 // ============================================================================
 export default function App() {
@@ -1673,10 +2509,24 @@ export default function App() {
   const [vistaActiva, setVistaActiva] = useState(0);
 
   const [systemSettings, setSystemSettings] = useState(INITIAL_SETTINGS);
-  const [masterCatalog, setMasterCatalog] = useState({
+  const [catalogoComun, setMasterCatalog] = useState({
     insumos: INITIAL_INSUMOS,
     recetas: INITIAL_RECETAS
   });
+  // Catálogo tal como lo ve quien ingresó: la empresa, con sus nombres propios; el administrador, el común.
+  const nombresPropios = companyProfile.nombresPropios;
+  const masterCatalog = useMemo(
+    () =>
+      isAdminSession || !nombresPropios
+        ? catalogoComun
+        : {
+            ...catalogoComun,
+            nombresPropios,
+            insumos: aplicarNombresPropios(catalogoComun.insumos, nombresPropios.insumos),
+            recetas: aplicarNombresPropios(catalogoComun.recetas, nombresPropios.recetas)
+          },
+    [catalogoComun, nombresPropios, isAdminSession]
+  );
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [proposals, setProposals] = useState([]);
 
@@ -1693,6 +2543,10 @@ export default function App() {
   const [recetaOverrides, setRecetaOverrides] = useState({});
   const [subrubrosObra, setSubrubrosObra] = useState([]);
   const [ganttPlan, setGanttPlan] = useState({});
+  // Copia de precios y rendimientos con la que se calcula esta obra
+  const [preciosFijados, setPreciosFijados] = useState(null);
+  // 'pendiente' | 'listo' | 'sinConexion': solo se fijan precios con el catálogo real ya cargado
+  const [estadoCatalogo, setEstadoCatalogo] = useState('pendiente');
 
   // Buscador inteligente en Presupuesto
   const [aberturasOpen, setAberturasOpen] = useState(false);
@@ -1763,12 +2617,45 @@ export default function App() {
 
   const hidratandoObraRef = useRef(false);
   const saveTimerRef = useRef(null);
+  // Valores siempre actuales para las suscripciones, que de otro modo recuerdan datos viejos
+  const activeWorkIdRef = useRef(null);
+  const versionesVistasRef = useRef(new Set());
+  const obrasFijadasRef = useRef(new Set());
+  const companyProfileRef = useRef(companyProfile);
+  companyProfileRef.current = companyProfile;
+  // El catálogo ya incluye los nombres propios de la empresa
+  const masterCatalogRef = useRef(masterCatalog);
+  masterCatalogRef.current = masterCatalog;
   const profileSaveTimerRef = useRef(null);
+  const guardadoObraPendienteRef = useRef(null);
+  const guardadoPerfilPendienteRef = useRef(null);
   const logoInputRef = useRef(null);
 
   const mostrarToast = (msg, tipo = 'ok') => {
     setToast({ msg, tipo });
     setTimeout(() => setToast(null), 3600);
+  };
+
+  // Al salir: termina de guardar lo pendiente, cierra la sesión y recarga para no dejar datos en memoria.
+  const cerrarSesion = async () => {
+    clearTimeout(saveTimerRef.current);
+    clearTimeout(profileSaveTimerRef.current);
+    if (!db) {
+      // Se guarda antes de salir: después la lista de obras queda vacía y el guardado pendiente la borraría.
+      guardadoObraPendienteRef.current?.();
+      setCurrentAccount(null);
+      setIsAdminSession(false);
+      return;
+    }
+    await Promise.race([
+      Promise.allSettled([guardadoObraPendienteRef.current?.(), guardadoPerfilPendienteRef.current?.()]),
+      new Promise((listo) => setTimeout(listo, 4000))
+    ]);
+    try {
+      await signOut(auth);
+    } finally {
+      window.location.reload();
+    }
   };
 
   const coleccionObrasCuenta = useMemo(() => {
@@ -1788,12 +2675,13 @@ export default function App() {
 
     let localProf = {};
     try {
-      const raw = localStorage.getItem(storageKeyPerfilCuenta(currentAccount.id));
+      // Con nube, el perfil se lee y se guarda solo en la nube
+      const raw = db ? null : localStorage.getItem(storageKeyPerfilCuenta(currentAccount.id));
       if (raw) localProf = JSON.parse(raw) || {};
     } catch {}
 
     const remoteUserDoc = registeredUsers.find((u) => u.id === currentAccount.id) || {};
-    const remoteProf = remoteUserDoc.companyProfile || {};
+    const remoteProf = remoteUserDoc.companyProfile || currentAccount.companyProfile || {};
 
     const combinado = {
       empresaNombre:
@@ -1806,7 +2694,9 @@ export default function App() {
         remoteProf.empresaCorreo || localProf.empresaCorreo || currentAccount.email || '',
       empresaTelefono: remoteProf.empresaTelefono || localProf.empresaTelefono || '',
       empresaLogo: remoteProf.empresaLogo || localProf.empresaLogo || '',
-      opcionesAbertura: remoteProf.opcionesAbertura || localProf.opcionesAbertura || null
+      opcionesAbertura: remoteProf.opcionesAbertura || localProf.opcionesAbertura || null,
+      nombresPropios: remoteProf.nombresPropios || localProf.nombresPropios || null,
+      catalogoPropio: remoteProf.catalogoPropio || localProf.catalogoPropio || null
     };
 
     setCompanyProfile(combinado);
@@ -1815,16 +2705,19 @@ export default function App() {
   const guardarPerfilEmpresaPersistente = (parcialPerfil) => {
     if (!currentAccount?.id) return;
     setCompanyProfile((prev) => {
-      const actualizado = { ...prev, ...parcialPerfil };
+      const actualizado = { ...prev, ...(typeof parcialPerfil === 'function' ? parcialPerfil(prev) : parcialPerfil) };
       try {
-        localStorage.setItem(
-          storageKeyPerfilCuenta(currentAccount.id),
-          JSON.stringify(actualizado)
-        );
+        if (!db) {
+          localStorage.setItem(
+            storageKeyPerfilCuenta(currentAccount.id),
+            JSON.stringify(actualizado)
+          );
+        }
       } catch {}
 
       if (profileSaveTimerRef.current) clearTimeout(profileSaveTimerRef.current);
-      profileSaveTimerRef.current = setTimeout(async () => {
+      const guardarPerfilAhora = async () => {
+        guardadoPerfilPendienteRef.current = null;
         if (db) {
           try {
             await setDoc(
@@ -1834,11 +2727,54 @@ export default function App() {
             );
           } catch (err) {
             console.warn('Error sincronizando perfil empresa:', err);
+            mostrarToast('No se pudieron guardar los datos de la empresa en la nube', 'warn');
           }
         }
-      }, 450);
+      };
+      guardadoPerfilPendienteRef.current = guardarPerfilAhora;
+      profileSaveTimerRef.current = setTimeout(guardarPerfilAhora, 450);
 
       return actualizado;
+    });
+  };
+
+  // tipo: 'insumos' | 'recetas' · cambio: { nombre?, rubroPadre? }
+  const guardarNombrePropio = (tipo, id, cambio) => {
+    const previos = companyProfile.nombresPropios || {};
+    guardarPerfilEmpresaPersistente({
+      nombresPropios: {
+        ...previos,
+        [tipo]: { ...previos[tipo], [id]: { ...previos[tipo]?.[id], ...cambio } }
+      }
+    });
+    if (tipo !== 'recetas') return;
+    setSubrubrosObra((prev) => nombrarSubrubrosPropios(prev, { [id]: cambio }));
+  };
+
+  // Las versiones propias de un sub-rubro guardadas en cada obra muestran también el nombre propio vigente
+  useEffect(() => {
+    const propios = isAdminSession ? null : nombresPropios?.recetas;
+    if (!propios) return;
+    setCustomRecetasExtra((prev) => {
+      const next = aplicarNombresPropios(prev, propios);
+      return next.some((r, i) => r.rubro !== prev[i].rubro || r.rubroPadre !== prev[i].rubroPadre) ? next : prev;
+    });
+  }, [nombresPropios, activeWorkId, isAdminSession]);
+
+  // Lo que una empresa cambia (precio, rendimiento, rubro, materiales propios) rige al instante en la obra
+  // abierta y queda como punto de partida de sus obras nuevas. Nunca toca el catálogo común.
+  const recordarCambioPropio = ({ precio, insumo, receta }) => {
+    if (isAdminSession) return;
+    guardarPerfilEmpresaPersistente((prev) => {
+      const propio = prev.catalogoPropio || {};
+      const poner = (lista = [], item) => (item ? [...lista.filter((x) => x.id !== item.id), item] : lista);
+      return {
+        catalogoPropio: {
+          precios: { ...(propio.precios || {}), ...(precio || {}) },
+          insumos: poner(propio.insumos, insumo),
+          recetas: poner(propio.recetas, receta)
+        }
+      };
     });
   };
 
@@ -1860,39 +2796,11 @@ export default function App() {
     e.target.value = '';
   };
 
-  const extraerSubrubrosDeObraGuardada = (obra) => {
-    if (Array.isArray(obra?.subrubrosObra)) {
-      return obra.subrubrosObra;
-    }
-    const migrados = [];
-    if (obra?.subrubrosPorItem && typeof obra.subrubrosPorItem === 'object') {
-      const padres = Array.isArray(obra.itemsPresupuesto) ? obra.itemsPresupuesto : [];
-      Object.entries(obra.subrubrosPorItem).forEach(([padreId, lista]) => {
-        const padreObj = padres.find((p) => p.id === padreId);
-        const nombrePadre = padreObj?.rubro || '03. Mampostería y Cerramientos';
-        (Array.isArray(lista) ? lista : []).forEach((sr) => {
-          migrados.push({
-            id: sr.id || `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            codigo: sr.codigo || 'SUB',
-            nombre: sr.nombre || 'Sub-rubro',
-            rubroPadre: sr.rubroPadre || nombrePadre,
-            unidad: sr.unidad || 'm²',
-            cantidad: Number(sr.cantidad) || 1,
-            precioUnitario: Number(sr.precioUnitario) || 0,
-            precioManualUsd: null,
-            recetaId: sr.recetaId || null,
-            referenciasCalc: sr.referenciasCalc || [],
-            scope: sr.scope || 'GLOBAL'
-          });
-        });
-      });
-    }
-    return migrados;
-  };
-
-  const cargarObraEnMemoria = (obra, perfilDefault = companyProfile) => {
+  const cargarObraEnMemoria = (obra, perfilDefault = companyProfileRef.current) => {
     if (!obra) return;
     hidratandoObraRef.current = true;
+    activeWorkIdRef.current = obra.id;
+    versionesVistasRef.current.add(`${obra.id}|${obra.updatedAt}`);
     setActiveWorkId(obra.id);
     const cfgObra = obra.config || {};
     const jSem = parseNumeroSeguro(cfgObra.jornalesAlbaSemana) || 15;
@@ -1914,74 +2822,14 @@ export default function App() {
       jornalesAlbaSemana: jDia * 5
     });
 
-    // Reconciliación automática de insumos y sub-rubros: si un material o sub-rubro fue renombrado
-    // o unificado/absorbido en la matriz, ningún presupuesto guardado pierde sus ítems ni metrajes.
-    const catalogoMaestroInsumos = masterCatalog?.insumos || [];
-    const catalogoMaestroRecetas = masterCatalog?.recetas || [];
-    const buscarMaestroPorIdONombreViejo = (insLocal) => {
-      if (!insLocal) return null;
-      const porId = catalogoMaestroInsumos.find(
-        (m) =>
-          m.id === insLocal.id ||
-          (Array.isArray(m.idsAnteriores) && m.idsAnteriores.includes(insLocal.id))
-      );
-      if (porId) return porId;
-      const nomNorm = normalizarTexto(insLocal.nombre || '');
-      if (!nomNorm) return null;
-      return (
-        catalogoMaestroInsumos.find((m) => {
-          if (normalizarTexto(m.nombre) === nomNorm) return true;
-          const anteriores = Array.isArray(m.nombresAnteriores) ? m.nombresAnteriores : [];
-          return anteriores.some((viejo) => normalizarTexto(viejo) === nomNorm);
-        }) || null
-      );
-    };
-
-    const mapaRemapeoIds = new Map();
-    catalogoMaestroInsumos.forEach((m) => {
-      (Array.isArray(m.idsAnteriores) ? m.idsAnteriores : []).forEach((oldId) => {
-        mapaRemapeoIds.set(oldId, m.id);
-      });
-    });
-
-    const extrasReconciliados = (obra.customInsumosExtra || []).map((insLocal) => {
-      const maestro = buscarMaestroPorIdONombreViejo(insLocal);
-      if (!maestro) return insLocal;
-      if (insLocal.id !== maestro.id) {
-        mapaRemapeoIds.set(insLocal.id, maestro.id);
-      }
-      return {
-        ...insLocal,
-        id: maestro.id,
-        nombre: maestro.nombre
-      };
-    });
-
-    const preciosOriginales = obra.customInsumoPrices || {};
-    const preciosReconciliados = {};
-    Object.entries(preciosOriginales).forEach(([k, v]) => {
-      const nuevoId = mapaRemapeoIds.get(k) || k;
-      preciosReconciliados[nuevoId] = v;
-    });
-
-    const recetasExtrasReconciliadas = (obra.customRecetasExtra || []).map((rec) => ({
-      ...rec,
-      insumos: (rec.insumos || []).map((c) => ({
-        ...c,
-        insumoId: mapaRemapeoIds.get(c.insumoId) || c.insumoId
-      }))
-    }));
-
-    setCustomInsumoPrices(preciosReconciliados);
-    setCustomInsumosExtra(extrasReconciliados);
-    setCustomRecetasExtra(recetasExtrasReconciliadas);
+    // Se usa siempre el catálogo más reciente y se respetan los precios fijados de la obra.
+    const datos = reconciliarObraConCatalogo(obra, masterCatalogRef.current);
+    setPreciosFijados(datos.preciosFijados);
+    setCustomInsumoPrices(datos.customInsumoPrices);
+    setCustomInsumosExtra(datos.customInsumosExtra);
+    setCustomRecetasExtra(datos.customRecetasExtra);
     setRecetaOverrides(obra.recetaOverrides || {});
-    setSubrubrosObra(
-      reconciliarSubrubrosDeObraConCatalogo(
-        extraerSubrubrosDeObraGuardada(obra),
-        catalogoMaestroRecetas
-      )
-    );
+    setSubrubrosObra(datos.subrubrosObra);
     setGanttPlan(obra.ganttPlan || {});
     setTimeout(() => {
       hidratandoObraRef.current = false;
@@ -1994,7 +2842,7 @@ export default function App() {
     if (!Array.isArray(masterCatalog?.recetas) || masterCatalog.recetas.length === 0) return;
     setSubrubrosObra((prev) => {
       if (!prev.length) return prev;
-      const reconciliados = reconciliarSubrubrosDeObraConCatalogo(prev, masterCatalog.recetas);
+      const reconciliados = reconciliarSubrubrosProtegidos(prev, masterCatalog.recetas, preciosFijados);
       const cambio =
         reconciliados.length !== prev.length ||
         reconciliados.some(
@@ -2038,36 +2886,22 @@ export default function App() {
         const savedProps = localStorage.getItem('presu_proposals_v4');
         if (savedProps) setProposals(JSON.parse(savedProps));
       } catch {}
+      setEstadoCatalogo('listo');
       setFbUser({ uid: 'local_preview_uid' });
       setAuthReady(true);
       return;
     }
 
-    const initAuth = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        console.warn('Error auth Firebase:', err);
-        setFbUser({ uid: 'local_fallback_uid' });
-        setAuthReady(true);
-      }
-    };
-    initAuth();
-
     const unsubscribe = onAuthStateChanged(auth, (u) => {
-      setFbUser(u || { uid: 'local_fallback_uid' });
+      setFbUser(u);
       setAuthReady(true);
     });
     return () => unsubscribe();
   }, []);
 
-  // Suscripción a datos globales
+  // Suscripción a datos globales (recién después de ingresar)
   useEffect(() => {
-    if (!fbUser || !db) return;
+    if (!fbUser || !db || !currentAccount?.id) return;
 
     const configRef = doc(db, 'artifacts', appId, 'public', 'data', 'system_config', 'global');
     const catalogRef = doc(db, 'artifacts', appId, 'public', 'data', 'master_catalog', 'v1');
@@ -2075,7 +2909,9 @@ export default function App() {
     const propsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals');
 
     const unsubCfg = onSnapshot(configRef, (snap) => {
-      if (snap.exists()) setSystemSettings((p) => ({ ...p, ...snap.data() }));
+      if (!snap.exists()) return;
+      const { claveMaestra: _claveVieja, ...ajustes } = snap.data();
+      setSystemSettings((p) => ({ ...p, ...ajustes }));
     }, () => {});
 
     const unsubCat = onSnapshot(catalogRef, (snap) => {
@@ -2103,13 +2939,21 @@ export default function App() {
           })
         );
       }
-    }, () => {});
+      setEstadoCatalogo((prev) =>
+        snap.exists() || !snap.metadata?.fromCache ? 'listo' : prev === 'listo' ? prev : 'sinConexion'
+      );
+    }, () => setEstadoCatalogo((prev) => (prev === 'listo' ? prev : 'sinConexion')));
 
-    const unsubUsers = onSnapshot(usersColRef, (snap) => {
-      setRegisteredUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    }, () => {});
+    // El administrador ve todas las cuentas y propuestas; cada empresa, solo su propia cuenta.
+    const unsubUsers = isAdminSession
+      ? onSnapshot(usersColRef, (snap) => {
+          setRegisteredUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        }, () => {})
+      : onSnapshot(doc(usersColRef, currentAccount.id), (snap) => {
+          setRegisteredUsers(snap.exists() ? [{ id: snap.id, ...snap.data() }] : []);
+        }, () => {});
 
-    const unsubProps = onSnapshot(propsColRef, (snap) => {
+    const unsubProps = !isAdminSession ? () => {} : onSnapshot(propsColRef, (snap) => {
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
       setProposals(list);
@@ -2121,16 +2965,19 @@ export default function App() {
       unsubUsers();
       unsubProps();
     };
-  }, [fbUser]);
+  }, [fbUser, currentAccount?.id, isAdminSession]);
 
-  // Suscripción a obras de la cuenta
+  // Suscripción a obras de la cuenta (espera al catálogo para no abrir obras con precios de fábrica)
+  const catalogoPendiente = estadoCatalogo === 'pendiente';
   useEffect(() => {
     if (!fbUser || !currentAccount || !coleccionObrasCuenta) {
       setUserWorks([]);
       setActiveWorkId(null);
+      activeWorkIdRef.current = null;
       setWorksLoadedForAccount(false);
       return;
     }
+    if (catalogoPendiente) return;
 
     if (!db) {
       try {
@@ -2165,9 +3012,23 @@ export default function App() {
         }
         setUserWorks(obrasLocal);
         setWorksLoadedForAccount(true);
-        cargarObraEnMemoria(obrasLocal[0]);
+        cargarObraEnMemoria(obrasLocal.find((o) => o.id === activeWorkIdRef.current) || obrasLocal[0]);
       } catch {}
-      return;
+
+      // Otra ventana de este navegador guardó o borró obras de la misma cuenta
+      const alCambiarOtraVentana = (e) => {
+        if (e.key !== `presu_${coleccionObrasCuenta}` || !e.newValue) return;
+        const lista = JSON.parse(e.newValue);
+        if (!Array.isArray(lista) || !lista.length) return;
+        setUserWorks(lista);
+        const abierta = lista.find((o) => o.id === activeWorkIdRef.current);
+        if (!abierta) cargarObraEnMemoria(lista[0]);
+        else if (!versionesVistasRef.current.has(`${abierta.id}|${abierta.updatedAt}`) && !saveTimerRef.current) {
+          cargarObraEnMemoria(abierta);
+        }
+      };
+      window.addEventListener('storage', alCambiarOtraVentana);
+      return () => window.removeEventListener('storage', alCambiarOtraVentana);
     }
 
     const colRef = collection(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta);
@@ -2209,13 +3070,52 @@ export default function App() {
       setUserWorks(docs);
       setWorksLoadedForAccount(true);
 
-      if (!activeWorkId || !docs.some((d) => d.id === activeWorkId)) {
+      const abierta = docs.find((d) => d.id === activeWorkIdRef.current);
+      if (!abierta) {
         cargarObraEnMemoria(docs[0]);
+        return;
+      }
+      // La obra elegida sigue abierta. Solo se recarga si otra ventana guardó cambios en esa misma obra
+      // y acá no hay cambios pendientes de guardar.
+      if (!versionesVistasRef.current.has(`${abierta.id}|${abierta.updatedAt}`) && !saveTimerRef.current) {
+        cargarObraEnMemoria(abierta);
       }
     }, () => {});
 
     return () => unsubWorks();
-  }, [fbUser, currentAccount, coleccionObrasCuenta]);
+  }, [fbUser, currentAccount, coleccionObrasCuenta, catalogoPendiente]);
+
+  // Fija precios en las obras guardadas con versiones anteriores, aunque no se abran.
+  // Agrega datos a la obra sin cambiar su fecha de modificación.
+  useEffect(() => {
+    if (estadoCatalogo !== 'listo' || isAdminSession || !coleccionObrasCuenta || !worksLoadedForAccount) return;
+    const cambios = new Map();
+    userWorks.forEach((obra) => {
+      const clave = `${coleccionObrasCuenta}|${obra.id}|${obra.updatedAt}`;
+      if (obrasFijadasRef.current.has(clave)) return;
+      obrasFijadasRef.current.add(clave);
+      const datos = fijarObraGuardada(obra, masterCatalog, currentAccount?.id);
+      if (datos) cambios.set(obra.id, datos);
+    });
+    if (!cambios.size) return;
+    if (!db) {
+      try {
+        setUserWorks(
+          modificarObrasLocales(coleccionObrasCuenta, (lista) =>
+            lista.map((o) => (cambios.has(o.id) ? { ...o, ...cambios.get(o.id) } : o))
+          )
+        );
+      } catch (err) {
+        console.warn('No se pudieron fijar los precios de las obras:', err);
+      }
+      return;
+    }
+    cambios.forEach((datos, id) => {
+      setDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, id), datos, { merge: true }).catch(
+        (err) => console.warn('No se pudieron fijar los precios de la obra:', err)
+      );
+    });
+  }, [userWorks, estadoCatalogo, masterCatalog, isAdminSession, coleccionObrasCuenta, worksLoadedForAccount]);
 
   // Autoguardado de la obra activa
   useEffect(() => {
@@ -2225,7 +3125,9 @@ export default function App() {
     setSyncState('guardando');
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
 
-    saveTimerRef.current = setTimeout(async () => {
+    const guardarObraAhora = async () => {
+      saveTimerRef.current = null;
+      guardadoObraPendienteRef.current = null;
       const payloadObra = {
         ownerAccountId: currentAccount.id,
         ownerEmail: currentAccount.email,
@@ -2237,18 +3139,23 @@ export default function App() {
         recetaOverrides,
         subrubrosObra,
         ganttPlan,
+        preciosFijados,
         updatedAt: new Date().toISOString()
       };
+      versionesVistasRef.current.add(`${activeWorkId}|${payloadObra.updatedAt}`);
 
       if (!db) {
-        setUserWorks((prev) => {
-          const next = prev.map((o) => (o.id === activeWorkId ? { id: activeWorkId, ...payloadObra } : o));
-          try {
-            localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
-          } catch {}
-          return next;
-        });
-        setSyncState('sincronizado');
+        try {
+          setUserWorks(
+            modificarObrasLocales(coleccionObrasCuenta, (lista) =>
+              lista.map((o) => (o.id === activeWorkId ? { ...o, ...payloadObra } : o))
+            )
+          );
+          setSyncState('sincronizado');
+        } catch (err) {
+          console.error('Error guardando obra en el navegador:', err);
+          setSyncState('error');
+        }
         return;
       }
 
@@ -2260,10 +3167,13 @@ export default function App() {
         console.error('Error guardando obra:', err);
         setSyncState('error');
       }
-    }, 500);
+    };
+    guardadoObraPendienteRef.current = guardarObraAhora;
+    saveTimerRef.current = setTimeout(guardarObraAhora, 500);
 
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
     };
   }, [
     config,
@@ -2272,13 +3182,15 @@ export default function App() {
     customRecetasExtra,
     recetaOverrides,
     subrubrosObra,
-    ganttPlan
+    ganttPlan,
+    preciosFijados
   ]);
 
   // ============================================================================
   // PERSISTENCIA GLOBAL, FUSIÓN DE REPETIDOS Y RENOMBRADO CON DOBLE CLIC
   // ============================================================================
   const persistirCatalogoMaestroGlobal = async (nextCatalog) => {
+    if (!isAdminSession) return; // El catálogo común solo lo cambia el administrador
     setMasterCatalog(nextCatalog);
     if (db) {
       try {
@@ -2304,9 +3216,10 @@ export default function App() {
       nombreFinalOpcional
     );
     await persistirCatalogoMaestroGlobal(nextCatalog);
-    setCustomInsumosExtra((prev) => prev.filter((i) => i.id !== idAbsorbido));
+    const absorbidoFijado = (preciosFijados?.insumos || []).some((i) => i.id === idAbsorbido);
+    setCustomInsumosExtra((prev) => (absorbidoFijado ? prev : prev.filter((i) => i.id !== idAbsorbido)));
     setCustomInsumoPrices((prev) => {
-      if (prev[idAbsorbido] === undefined) return prev;
+      if (absorbidoFijado || prev[idAbsorbido] === undefined) return prev;
       const copia = { ...prev };
       if (copia[idQueda] === undefined) copia[idQueda] = copia[idAbsorbido];
       delete copia[idAbsorbido];
@@ -2326,8 +3239,9 @@ export default function App() {
       nombreFinalOpcional
     );
     await persistirCatalogoMaestroGlobal(nextCatalog);
-    setCustomRecetasExtra((prev) => prev.filter((r) => r.id !== idAbsorbido));
-    setSubrubrosObra((prev) => reconciliarSubrubrosDeObraConCatalogo(prev, nextCatalog.recetas));
+    const absorbidaFijada = (preciosFijados?.recetas || []).some((r) => r.id === idAbsorbido);
+    setCustomRecetasExtra((prev) => (absorbidaFijada ? prev : prev.filter((r) => r.id !== idAbsorbido)));
+    setSubrubrosObra((prev) => reconciliarSubrubrosProtegidos(prev, nextCatalog.recetas, preciosFijados));
     const sobreviviente = nextCatalog.recetas.find((r) => r.id === idQueda);
     mostrarToast(
       `Sub-rubros unificados en "${sobreviviente?.rubro || 'Sub-rubro'}" sin pérdida en presupuestos`
@@ -2348,6 +3262,15 @@ export default function App() {
           claveCanonicaComparacion(i.nombre) === claveCanonicaComparacion(nuevoNombre))
     );
 
+    if (coincidenteExistente && !isAdminSession) {
+      mostrarToast(`"${coincidenteExistente.nombre}" ya existe en el catálogo: elegí otro nombre`, 'warn');
+      return;
+    }
+    if (!isAdminSession && (masterCatalog.insumos || []).some((i) => i.id === insObj.id)) {
+      guardarNombrePropio('insumos', insObj.id, { nombre: nuevoNombre });
+      mostrarToast(`Ahora lo ves como "${nuevoNombre}" en todas tus obras`);
+      return;
+    }
     if (coincidenteExistente) {
       await fusionarInsumosGlobalmente(coincidenteExistente.id, insObj.id, nuevoNombre);
       return;
@@ -2376,7 +3299,8 @@ export default function App() {
     }
 
     setCustomInsumosExtra((prev) => actualizarListaInsumos(prev));
-    mostrarToast(`Nombre actualizado a "${nuevoNombre}" (validado para todos los presupuestos)`);
+    recordarCambioPropio({ insumo: actualizarListaInsumos(customInsumosExtra.filter((i) => i.id === insObj.id))[0] });
+    mostrarToast(`Nombre actualizado a "${nuevoNombre}"`);
   };
 
   // Guardar edición completa de un material (nombre, unidad y precio) desde el botón Editar -> Guardar
@@ -2385,7 +3309,16 @@ export default function App() {
     const nuevoPrecioUsd = Number(
       Math.max(0, (esPesos ? (Number(nuevoPrecioDisplay) || 0) / tcActual : Number(nuevoPrecioDisplay) || 0)).toFixed(4)
     );
-    const nuevoNombre = String(nuevoNombreRaw || '').trim() || insObj.nombre;
+    const nombrePedido = String(nuevoNombreRaw || '').trim() || insObj.nombre;
+    // Una empresa no puede usar el nombre de otro material del catálogo: quedarían dos iguales.
+    const nombreBloqueado =
+      !isAdminSession &&
+      nombrePedido !== insObj.nombre &&
+      (masterCatalog.insumos || []).some(
+        (i) => i.id !== insObj.id && (normalizarTexto(i.nombre) === normalizarTexto(nombrePedido) ||
+          claveCanonicaComparacion(i.nombre) === claveCanonicaComparacion(nombrePedido))
+      );
+    const nuevoNombre = nombreBloqueado ? insObj.nombre : nombrePedido;
     const nuevaUnidad = String(nuevaUnidadRaw || '').trim() || insObj.unidad || 'u';
 
     setEditingInsumoId(null);
@@ -2405,10 +3338,19 @@ export default function App() {
         });
       }
       setCustomInsumosExtra((prev) => actualizarUnidad(prev));
+      if (customInsumosExtra.some((i) => i.id === insObj.id)) {
+        setPreciosFijados((prev) => (prev ? { ...prev, insumos: actualizarUnidad(prev.insumos) } : prev));
+        const propio = customInsumosExtra.find((i) => i.id === insObj.id);
+        recordarCambioPropio({ insumo: { ...propio, nombre: nuevoNombre, unidad: nuevaUnidad, actualizado: HOY_ISO } });
+      }
     }
 
     await actualizarPrecioInsumoConValidacion({ ...insObj, nombre: nuevoNombre, unidad: nuevaUnidad }, nuevoPrecioUsd);
-    mostrarToast(`Material "${nuevoNombre}" guardado`);
+    if (nombreBloqueado) {
+      mostrarToast(`Se guardó el resto. Ya existe otro material llamado "${nombrePedido}": elegí otro nombre`, 'warn');
+    } else {
+      mostrarToast(`Material "${nuevoNombre}" guardado`);
+    }
   };
 
   // Guardar cambios de una propuesta pendiente sin aprobarla aún (botón Editar -> Guardar en Admin)
@@ -2446,6 +3388,15 @@ export default function App() {
           claveCanonicaComparacion(r.rubro) === claveCanonicaComparacion(nuevoNombre))
     );
 
+    if (coincidenteExistente && !isAdminSession) {
+      mostrarToast(`"${coincidenteExistente.rubro}" ya existe en el catálogo: elegí otro nombre`, 'warn');
+      return;
+    }
+    if (!isAdminSession && (masterCatalog.recetas || []).some((r) => r.id === recObj.id)) {
+      guardarNombrePropio('recetas', recObj.id, { nombre: nuevoNombre });
+      mostrarToast(`Ahora lo ves como "${nuevoNombre}" en todas tus obras`);
+      return;
+    }
     if (coincidenteExistente) {
       await fusionarRecetasGlobalmente(coincidenteExistente.id, recObj.id, nuevoNombre);
       return;
@@ -2471,10 +3422,18 @@ export default function App() {
         insumos: masterCatalog.insumos || [],
         recetas: nextRecetas
       });
-      setSubrubrosObra((prev) => reconciliarSubrubrosDeObraConCatalogo(prev, nextRecetas));
+      setSubrubrosObra((prev) =>
+        reconciliarSubrubrosProtegidos(prev, nextRecetas, preciosFijados).map((x) =>
+          x.recetaId === recObj.id ? { ...x, nombre: formatearTextoOracion(nuevoNombre) } : x
+        )
+      );
     }
 
     setCustomRecetasExtra((prev) => actualizarListaRecetas(prev));
+    recordarCambioPropio({ receta: actualizarListaRecetas(customRecetasExtra.filter((r) => r.id === recObj.id))[0] });
+    if (!existeEnMaster) {
+      setSubrubrosObra((prev) => nombrarSubrubrosPropios(prev, { [recObj.id]: { nombre: nuevoNombre } }));
+    }
     mostrarToast(`Sub-rubro actualizado a "${nuevoNombre}" (presupuestos anteriores quedan vinculados)`);
   };
 
@@ -2492,159 +3451,33 @@ export default function App() {
     setConfig((prev) => ({ ...prev, moneda: nuevaMoneda }));
   };
 
-  const insumosEfectivos = useMemo(() => {
-    const ownerId = currentAccount?.id;
-    const globales = (masterCatalog.insumos || []).filter(
-      (i) => !i.scope || i.scope === 'GLOBAL' || i.ownerId === ownerId || isAdminSession
-    );
-    const globalesPorId = new Map(globales.map((g) => [g.id, g]));
-    const buscarGlobalPorAlias = (nombreRaw) => {
-      const n = normalizarTexto(nombreRaw);
-      if (!n) return null;
-      return (
-        globales.find(
-          (g) =>
-            normalizarTexto(g.nombre) === n ||
-            (Array.isArray(g.nombresAnteriores) &&
-              g.nombresAnteriores.some((ant) => normalizarTexto(ant) === n))
-        ) || null
-      );
-    };
+  // El administrador trabaja sobre el catálogo vivo; las empresas, sobre los precios fijados en cada obra.
+  const fijadosVigentes = isAdminSession ? null : preciosFijados;
 
-    const locales = (customInsumosExtra || []).filter(
-      (i) => !i.ownerId || i.ownerId === ownerId || isAdminSession
-    );
-    const mapa = new Map();
-    globales.forEach((ins) => mapa.set(ins.id, ins));
-    locales.forEach((ins) => {
-      const oficial =
-        globalesPorId.get(ins.id) ||
-        globales.find((g) => Array.isArray(g.idsAnteriores) && g.idsAnteriores.includes(ins.id)) ||
-        buscarGlobalPorAlias(ins.nombre);
-      if (oficial) {
-        mapa.set(oficial.id, { ...ins, ...oficial, nombre: oficial.nombre });
-      } else {
-        mapa.set(ins.id, ins);
-      }
-    });
+  const insumosEfectivos = useMemo(
+    () =>
+      construirInsumosEfectivos({
+        insumosMaestros: masterCatalog.insumos,
+        customInsumosExtra,
+        customInsumoPrices,
+        ownerId: currentAccount?.id,
+        isAdminSession,
+        preciosFijados: fijadosVigentes
+      }),
+    [masterCatalog.insumos, customInsumosExtra, customInsumoPrices, currentAccount, isAdminSession, fijadosVigentes]
+  );
 
-    // Garantizar siempre disponibles Jornal Instalador y Jornal Capataz aunque la matriz Excel no los trajera
-    const tieneInstalador = Array.from(mapa.values()).some(
-      (i) => i.id === 'ins-mo-instalador' || i.esInstaladorMatriz || normalizarTexto(i.nombre).includes('instalador')
-    );
-    if (!tieneInstalador) {
-      mapa.set('ins-mo-instalador', {
-        id: 'ins-mo-instalador',
-        codigo: 'MO-INST',
-        familia: 'Mano de Obra',
-        nombre: 'Jornal Instalador (Vidriero / Marmolero / Carpintero)',
-        unidad: 'jornal',
-        precio: 145.0,
-        esInstaladorMatriz: true,
-        ordenMatriz: 2,
-        vigenciaDias: 60,
-        actualizado: HOY_ISO,
-        scope: 'GLOBAL'
-      });
-    }
-
-    const tieneCapataz = Array.from(mapa.values()).some(
-      (i) => i.id === 'ins-mo-capataz' || i.esCapatazMatriz || normalizarTexto(i.nombre).includes('capataz')
-    );
-    if (!tieneCapataz) {
-      mapa.set('ins-mo-capataz', {
-        id: 'ins-mo-capataz',
-        codigo: 'MO-CAP',
-        familia: 'Mano de Obra',
-        nombre: 'Jornal Capataz de Obra',
-        unidad: 'jornal',
-        precio: 155.0,
-        esCapatazMatriz: true,
-        ordenMatriz: 3,
-        vigenciaDias: 60,
-        actualizado: HOY_ISO,
-        scope: 'GLOBAL'
-      });
-    }
-
-    // Garantizar siempre disponibles Oficial Herrero y consumibles/aceros para Vigas y Pilares de Hierro
-    const insumosHierroGarantizados = [
-      { id: 'ins-mo-herrero', codigo: 'MO-HERR', familia: 'Mano de Obra', nombre: 'Hora Mano de Obra - Oficial Herrero', unidad: 'hs', precio: 17.5, esHerreroMatriz: true, ordenMatriz: 4, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-      { id: 'ins-acero-estructural', codigo: 'MAT-ACERO', familia: 'Aceros', nombre: 'Acero estructural / Perfiles de hierro (kg)', unidad: 'kg', precio: 2.35, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-      { id: 'ins-acero-galvanizado', codigo: 'MAT-GALV', familia: 'Aceros', nombre: 'Perfiles de acero galvanizado C / PGC (kg)', unidad: 'kg', precio: 2.85, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-      { id: 'ins-electrodos', codigo: 'MAT-ELEC', familia: 'Aceros', nombre: 'Electrodos soldadura E6013 / E7018 (kg)', unidad: 'kg', precio: 6.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-      { id: 'ins-discos-corte', codigo: 'MAT-DISC', familia: 'Aceros', nombre: 'Discos de corte y desbaste para hierro (u)', unidad: 'u', precio: 2.2, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
-      { id: 'ins-antioxido', codigo: 'MAT-ANTI', familia: 'Pintura', nombre: 'Pintura antióxido / fondo convertidor (lt)', unidad: 'lt', precio: 14.5, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' }
-    ];
-    insumosHierroGarantizados.forEach((itemGar) => {
-      if (!mapa.has(itemGar.id)) {
-        mapa.set(itemGar.id, itemGar);
-      }
-    });
-
-    return Array.from(mapa.values()).map((ins) => {
-      const esMatrizHoras =
-        Boolean(ins.esPeonMatriz) ||
-        Boolean(ins.esOficialMatriz) ||
-        Boolean(ins.esHerreroMatriz) ||
-        ins.id === 'ins-mo-peon' ||
-        ins.id === 'ins-mo-oficial' ||
-        ins.id === 'ins-mo-herrero';
-      return {
-        ...ins,
-        unidad: esMatrizHoras ? 'hs' : ins.unidad,
-        precioEfectivo:
-          customInsumoPrices[ins.id] !== undefined ? Number(customInsumoPrices[ins.id]) : Number(ins.precio) || 0
-      };
-    });
-  }, [masterCatalog.insumos, customInsumosExtra, customInsumoPrices, currentAccount, isAdminSession]);
-
-  const recetasEfectivas = useMemo(() => {
-    const ownerId = currentAccount?.id;
-    const globales = (masterCatalog.recetas || []).filter(
-      (r) => !r.scope || r.scope === 'GLOBAL' || r.ownerId === ownerId || isAdminSession
-    );
-    const locales = (customRecetasExtra || []).filter(
-      (r) => !r.ownerId || r.ownerId === ownerId || isAdminSession
-    );
-    const mapa = new Map();
-    [...globales, ...locales].forEach((rec) => {
-      mapa.set(rec.id, {
-        ...rec,
-        rubro: formatearTextoOracion(rec.rubro),
-        rubroPadre: inferirRubroPadre(rec)
-      });
-    });
-
-    if (!mapa.has('rec-capataz')) {
-      mapa.set('rec-capataz', {
-        id: 'rec-capataz',
-        codigo: 'ADM-01',
-        rubroPadre: '01. Implantación y trabajos preliminares',
-        rubro: 'Capataz de obra (1 jornal por día de trabajo)',
-        unidad: 'jornal',
-        rendimientoHs: 8,
-        scope: 'GLOBAL',
-        insumos: [{ insumoId: 'ins-mo-capataz', cantidad: 1 }]
-      });
-    }
-
-    // Garantizar rubros completos de Pilares de Hierro, Vigas de Hierro y Perfiles Galvanizados
-    const recetasHierroGarantizadas = INITIAL_RECETAS.filter((r) =>
-      ['rec-pilares-hierro', 'rec-vigas-hierro', 'rec-vigas-galvanizado'].includes(r.id)
-    );
-    recetasHierroGarantizadas.forEach((recGar) => {
-      if (!mapa.has(recGar.id)) {
-        mapa.set(recGar.id, {
-          ...recGar,
-          rubro: formatearTextoOracion(recGar.rubro),
-          rubroPadre: inferirRubroPadre(recGar)
-        });
-      }
-    });
-
-    return Array.from(mapa.values());
-  }, [masterCatalog.recetas, customRecetasExtra, currentAccount, isAdminSession]);
+  const recetasEfectivas = useMemo(
+    () =>
+      construirRecetasEfectivas({
+        recetasMaestras: masterCatalog.recetas,
+        customRecetasExtra,
+        ownerId: currentAccount?.id,
+        isAdminSession,
+        preciosFijados: fijadosVigentes
+      }),
+    [masterCatalog.recetas, customRecetasExtra, currentAccount, isAdminSession, fijadosVigentes]
+  );
 
   const insumosVinculadosMap = useMemo(() => {
     const recMap = new Map(recetasEfectivas.map((r) => [r.id, r]));
@@ -2675,91 +3508,19 @@ export default function App() {
     return Array.from(setNombres).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
   }, [recetasEfectivas, subrubrosObra]);
 
-  const factorRendimientoMO = useMemo(() => {
-    const pct = parseNumeroSeguro(config.rendimientoMoPct);
-    if (!Number.isFinite(pct) || pct <= 0) return 1;
-    return 100 / pct;
-  }, [config.rendimientoMoPct]);
+  const { factorRendimientoMO, factorDesperdicioMat, factorBeneficio, factorLLSS } = factoresDeConfig(config);
 
-  const factorDesperdicioMat = useMemo(() => {
-    const pct = parseNumeroSeguro(config.desperdicioMatPct);
-    return 1 + pct / 100;
-  }, [config.desperdicioMatPct]);
-
-  const factorBeneficio = useMemo(() => {
-    const ben = parseNumeroSeguro(config.beneficioPct);
-    const gg = parseNumeroSeguro(config.gastosGeneralesPct);
-    return 1 + (ben + gg) / 100;
-  }, [config.beneficioPct, config.gastosGeneralesPct]);
-
-  const factorLLSS = useMemo(() => {
-    return parseNumeroSeguro(config.llssPct) / 100;
-  }, [config.llssPct]);
-
-  const calcularDesgloseUnitarioReceta = useMemo(() => {
-    const insMap = new Map(insumosEfectivos.map((i) => [i.id, i]));
-    const precioHoraOficial = Number(insMap.get('ins-6')?.precioEfectivo) || 14;
-
-    return (rec) => {
-      if (!rec) {
-        return { matUnit: 0, moUnit: 0, horasUnit: 0, directoUnit: 0, unitarioConBeneficio: 0 };
-      }
-
-      let matBase = 0;
-      let moBase = 0;
-      let horasInsumosMO = 0;
-
-      if (Array.isArray(rec.insumos) && rec.insumos.length > 0) {
-        rec.insumos.forEach((comp) => {
-          const ins = insMap.get(comp.insumoId);
-          if (!ins) return;
-          const cant = parseNumeroSeguro(comp.cantidad);
-          const precio = Number(ins.precioEfectivo ?? ins.precio) || 0;
-          const esMO = esInsumoManoDeObra(ins);
-          if (esMO) {
-            moBase += cant * precio;
-            horasInsumosMO += normalizarTexto(ins.unidad) === 'jornal' ? cant * 8 : cant;
-          } else {
-            matBase += cant * precio;
-          }
-        });
-      }
-
-      const horasDeclaradas = parseNumeroSeguro(rec.rendimientoHs);
-      const horasBase = horasInsumosMO > 0 ? horasInsumosMO : horasDeclaradas;
-
-      if (moBase === 0 && horasBase > 0) {
-        moBase = horasBase * precioHoraOficial;
-      }
-      if (matBase === 0 && parseNumeroSeguro(rec.precioBaseMat) > 0) {
-        matBase = parseNumeroSeguro(rec.precioBaseMat);
-      }
-
-      const matUnit = matBase * factorDesperdicioMat;
-      const moUnit = moBase * factorRendimientoMO;
-      const horasUnit = horasBase * factorRendimientoMO;
-      const directoBase = matUnit + moUnit;
-
-      const override = recetaOverrides[rec.id];
-      const directoUnit =
-        override !== undefined
-          ? Number(override) / (factorBeneficio || 1)
-          : directoBase > 0
-          ? directoBase
-          : 0;
-
-      const unitarioConBeneficio =
-        override !== undefined ? Number(override) : Number((directoUnit * factorBeneficio).toFixed(2));
-
-      return {
-        matUnit: directoBase > 0 ? matUnit : directoUnit * 0.6,
-        moUnit: directoBase > 0 ? moUnit : directoUnit * 0.4,
-        horasUnit: horasUnit > 0 ? horasUnit : ((directoBase > 0 ? moUnit : directoUnit * 0.4) / precioHoraOficial),
-        directoUnit,
-        unitarioConBeneficio
-      };
-    };
-  }, [insumosEfectivos, recetaOverrides, factorDesperdicioMat, factorRendimientoMO, factorBeneficio]);
+  const calcularDesgloseUnitarioReceta = useMemo(
+    () =>
+      crearDesgloseReceta({
+        insumosEfectivos,
+        recetaOverrides,
+        factorDesperdicioMat,
+        factorRendimientoMO,
+        factorBeneficio
+      }),
+    [insumosEfectivos, recetaOverrides, factorDesperdicioMat, factorRendimientoMO, factorBeneficio]
+  );
 
   const catalogoSubrubros = useMemo(() => {
     return recetasEfectivas.map((rec) => {
@@ -2813,56 +3574,14 @@ export default function App() {
   // ============================================================================
   const recMapGlobal = useMemo(() => new Map(recetasEfectivas.map((r) => [r.id, r])), [recetasEfectivas]);
 
-  const obtenerPrecioUnitarioUsdSubrubro = (sr) => {
-    if (sr.precioManualUsd !== undefined && sr.precioManualUsd !== null) {
-      return Number(sr.precioManualUsd) || 0;
-    }
-    const rec = recetaConCercha(sr.recetaId ? recMapGlobal.get(sr.recetaId) : null, sr);
-    if (rec) {
-      return calcularDesgloseUnitarioReceta(rec).unitarioConBeneficio;
-    }
-    return Number(sr.precioUnitario) || 0;
+  const ctxMetricas = {
+    recMap: recMapGlobal,
+    desgloseReceta: calcularDesgloseUnitarioReceta,
+    factorBeneficio,
+    factorLLSS
   };
-
-  const calcularMetricasSubrubro = (sr) => {
-    const cant = parseNumeroSeguro(sr.cantidad);
-    const pUnitUsd = obtenerPrecioUnitarioUsdSubrubro(sr);
-    const subUsd = cant * pUnitUsd;
-
-    const rec = recetaConCercha(sr.recetaId ? recMapGlobal.get(sr.recetaId) : null, sr);
-    const desglose = calcularDesgloseUnitarioReceta(rec);
-    const unitSugerido = desglose.unitarioConBeneficio || 1;
-    const escalaEdicion = desglose.unitarioConBeneficio > 0 ? pUnitUsd / unitSugerido : 1;
-
-    let matUsd = 0;
-    let moUsd = 0;
-    let horasMO = 0;
-
-    if (desglose.directoUnit > 0) {
-      matUsd = desglose.matUnit * cant * escalaEdicion;
-      moUsd = desglose.moUnit * cant * escalaEdicion;
-      horasMO = desglose.horasUnit * cant;
-    } else {
-      const directoLinea = subUsd / (factorBeneficio || 1);
-      matUsd = directoLinea * (1 - (sr.moPct ?? 0.4));
-      moUsd = directoLinea * (sr.moPct ?? 0.4);
-      horasMO = moUsd / 14;
-    }
-
-    const llssUsd = moUsd * factorLLSS;
-    const jornales = horasMO > 0 ? Math.max(1, Math.ceil(horasMO / 8)) : 0;
-
-    return {
-      cant,
-      pUnitUsd,
-      subUsd,
-      matUsd,
-      moUsd,
-      llssUsd,
-      horasMO,
-      jornales
-    };
-  };
+  const obtenerPrecioUnitarioUsdSubrubro = (sr) => precioUnitarioUsdDeSubrubro(sr, ctxMetricas);
+  const calcularMetricasSubrubro = (sr) => metricasDeSubrubro(sr, ctxMetricas);
 
   const rubrosActivosConSubrubros = useMemo(() => {
     const mapa = new Map();
@@ -2898,69 +3617,67 @@ export default function App() {
       });
   }, [subrubrosObra, recMapGlobal, calcularDesgloseUnitarioReceta, factorLLSS, factorBeneficio]);
 
-  const totalesObra = useMemo(() => {
-    let sumaSubtotales = 0;
-    let totalMateriales = 0;
-    let totalManoObra = 0;
-    let totalHorasMO = 0;
+  const totalesObra = useMemo(
+    () => totalizarSubrubros(subrubrosObra, ctxMetricas, config),
+    [
+      subrubrosObra,
+      recMapGlobal,
+      calcularDesgloseUnitarioReceta,
+      factorBeneficio,
+      factorLLSS,
+      config.tipoObra,
+      config.ivaPct
+    ]
+  );
 
-    subrubrosObra.forEach((sr) => {
-      const m = calcularMetricasSubrubro(sr);
-      sumaSubtotales += m.subUsd;
-      totalMateriales += m.matUsd;
-      totalManoObra += m.moUsd;
-      totalHorasMO += m.horasMO;
-    });
+  // Fija en la obra abierta los precios de cada sub-rubro en el momento en que se carga
+  useEffect(() => {
+    if (estadoCatalogo !== 'listo' || isAdminSession || !activeWorkId) return;
+    const completos = completarPreciosFijados(preciosFijados, subrubrosObra, insumosEfectivos, recetasEfectivas);
+    if (completos !== preciosFijados) setPreciosFijados(completos);
+  }, [estadoCatalogo, isAdminSession, activeWorkId, preciosFijados, subrubrosObra, insumosEfectivos, recetasEfectivas]);
 
-    const costoDirecto = totalMateriales + totalManoObra;
-    const beneficio = Math.max(0, sumaSubtotales - costoDirecto);
-    const neto = sumaSubtotales;
-    const llssMonto = totalManoObra * factorLLSS;
-
-    const esAdministracion = (config.tipoObra || 'CONTRATO') === 'ADMINISTRACION';
-    const baseIva = esAdministracion
-      ? totalMateriales
-      : totalMateriales + totalManoObra + beneficio;
-    const ivaMonto = baseIva * (parseNumeroSeguro(config.ivaPct) / 100);
-
-    const totalCostoObra = sumaSubtotales + llssMonto + ivaMonto;
-
-    return {
-      costoDirecto,
-      neto,
-      totalMateriales,
-      totalManoObra,
-      totalHorasMO: Number(totalHorasMO.toFixed(1)),
-      totalJornalesMO: totalHorasMO > 0 ? Math.ceil(totalHorasMO / 8) : 0,
-      beneficio,
-      sumaSubtotales,
-      llssMonto,
-      baseIva,
-      ivaMonto,
-      totalCostoObra
-    };
-  }, [
-    subrubrosObra,
-    recMapGlobal,
-    calcularDesgloseUnitarioReceta,
-    factorBeneficio,
-    factorLLSS,
-    config.tipoObra,
-    config.ivaPct
-  ]);
-
-  const estimarMontoObraGuardada = (obra) => {
-    const cfg = { ...INITIAL_CONFIG, ...(obra?.config || {}) };
-    const subs = extraerSubrubrosDeObraGuardada(obra);
-    const sumaUsd = subs.reduce(
-      (acc, s) => acc + parseNumeroSeguro(s.cantidad) * parseNumeroSeguro(s.precioUnitario),
-      0
+  // Monto real de cada obra de la lista: el mismo cálculo que se ve al abrirla
+  const montosObras = useMemo(() => {
+    if (!modalMisObrasOpen) return new Map();
+    return new Map(
+      userWorks.map((obra) => {
+        const { cfg, totales } = calcularObraGuardada(obra, masterCatalog, {
+          ownerId: currentAccount?.id,
+          isAdminSession
+        });
+        return [obra.id, formatMoney(totales.totalCostoObra, cfg, 0)];
+      })
     );
-    const llssAprox = sumaUsd * 0.35 * (parseNumeroSeguro(cfg.llssPct) / 100);
-    const ivaAprox =
-      (cfg.tipoObra === 'ADMINISTRACION' ? sumaUsd * 0.55 : sumaUsd) *
-      (parseNumeroSeguro(cfg.ivaPct) / 100);
-    return formatMoney(sumaUsd + llssAprox + ivaAprox, cfg, 0);
+  }, [modalMisObrasOpen, userWorks, masterCatalog, currentAccount, isAdminSession]);
+
+  const actualizarPreciosDeObra = () => {
+    const { datos, totales } = renovarPreciosFijados(
+      {
+        config,
+        ...sumarCatalogoPropio(
+          { customInsumoPrices, customInsumosExtra, customRecetasExtra },
+          companyProfile.catalogoPropio
+        ),
+        recetaOverrides,
+        subrubrosObra,
+        preciosFijados
+      },
+      masterCatalog,
+      currentAccount?.id
+    );
+    if (
+      !window.confirm(
+        `¿Actualizar esta obra a los precios de hoy del catálogo?\n\nTotal actual: ${fmtMoney(totalesObra.totalCostoObra)}\nTotal nuevo: ${fmtMoney(totales.totalCostoObra)}\n\nSe usan tus propios precios y rendimientos donde los hayas cambiado. Los unitarios escritos a mano en el presupuesto no cambian.`
+      )
+    )
+      return;
+    setPreciosFijados(datos.preciosFijados);
+    setCustomInsumoPrices(datos.customInsumoPrices);
+    setCustomInsumosExtra(datos.customInsumosExtra);
+    setCustomRecetasExtra(datos.customRecetasExtra);
+    setSubrubrosObra(datos.subrubrosObra);
+    mostrarToast('Precios de la obra actualizados al catálogo de hoy');
   };
 
   // ============================================================================
@@ -3350,6 +4067,8 @@ export default function App() {
       return;
     }
 
+    if (precioNuevoUsd !== precioAnteriorUsd) recordarCambioPropio({ precio: { [insObj.id]: precioNuevoUsd } });
+
     if (Math.abs(precioNuevoUsd - precioAnteriorUsd) > 0.01) {
       const propId = `prop-precio-${insObj.id}-${currentAccount?.id || 'usr'}`;
       const propPrecio = {
@@ -3729,6 +4448,7 @@ export default function App() {
       });
     } else {
       setCustomInsumosExtra((prev) => [...prev, nuevoIns]);
+      recordarCambioPropio({ insumo: nuevoIns });
     }
 
     const cantRubro = Math.max(0.0001, parseNumeroSeguro(editorSubForm.cantidadRubro) || 1);
@@ -3826,10 +4546,18 @@ export default function App() {
             : prev
         );
       } else {
+        const cambioPropio = {
+          ...(nombreLimpio !== original.rubro && { nombre: nombreLimpio }),
+          ...(rubroPadreElegido !== original.rubroPadre && { rubroPadre: rubroPadreElegido })
+        };
+        if (Object.keys(cambioPropio).length && (masterCatalog.recetas || []).some((r) => r.id === editada.id)) {
+          guardarNombrePropio('recetas', editada.id, cambioPropio);
+        }
         setCustomRecetasExtra((prev) => {
           const existe = prev.some((x) => x.id === editada.id);
           return existe ? prev.map((x) => (x.id === editada.id ? editada : x)) : [...prev, editada];
         });
+        recordarCambioPropio({ receta: editada });
       }
 
       const nuevoDesglose = calcularDesgloseUnitarioReceta(editada);
@@ -3884,6 +4612,7 @@ export default function App() {
       });
     } else {
       setCustomRecetasExtra((prev) => [...prev, nuevaReceta]);
+      recordarCambioPropio({ receta: nuevaReceta });
       await registrarPropuestaEnNube({
         id: 'prop-' + Date.now(),
         status: 'PENDIENTE',
@@ -4149,9 +4878,8 @@ export default function App() {
         empresaTelefono: companyProfile.empresaTelefono || '',
         fechaPresupuesto: HOY_ISO
       },
-      customInsumoPrices: {},
-      customInsumosExtra: [],
-      customRecetasExtra: [],
+      ...sumarCatalogoPropio({}, companyProfile.catalogoPropio),
+      preciosFijados: null,
       recetaOverrides: {},
       subrubrosObra: [],
       ganttPlan: {},
@@ -4161,9 +4889,9 @@ export default function App() {
     if (db) {
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, nuevaId), nuevaData);
     } else {
-      const next = [{ id: nuevaId, ...nuevaData }, ...userWorks];
-      setUserWorks(next);
-      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+      setUserWorks(
+        modificarObrasLocales(coleccionObrasCuenta, (lista) => [{ id: nuevaId, ...nuevaData }, ...lista])
+      );
     }
     cargarObraEnMemoria({ id: nuevaId, ...nuevaData });
     setModalMisObrasOpen(false);
@@ -4189,9 +4917,9 @@ export default function App() {
     if (db) {
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, nuevaId), copia);
     } else {
-      const next = [{ id: nuevaId, ...copia }, ...userWorks];
-      setUserWorks(next);
-      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+      setUserWorks(
+        modificarObrasLocales(coleccionObrasCuenta, (lista) => [{ id: nuevaId, ...copia }, ...lista])
+      );
     }
     cargarObraEnMemoria({ id: nuevaId, ...copia });
     mostrarToast('Presupuesto duplicado');
@@ -4203,14 +4931,20 @@ export default function App() {
       mostrarToast('Debe mantener al menos un presupuesto activo', 'warn');
       return;
     }
+    if (obraId === activeWorkIdRef.current) {
+      // Un guardado pendiente (también el que hace "Salir") volvería a crear la obra borrada
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+      guardadoObraPendienteRef.current = null;
+    }
     if (db) {
       await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', coleccionObrasCuenta, obraId));
     } else {
-      const next = userWorks.filter((w) => w.id !== obraId);
-      setUserWorks(next);
-      localStorage.setItem(`presu_${coleccionObrasCuenta}`, JSON.stringify(next));
+      setUserWorks(
+        modificarObrasLocales(coleccionObrasCuenta, (lista) => lista.filter((w) => w.id !== obraId))
+      );
     }
-    if (obraId === activeWorkId) {
+    if (obraId === activeWorkIdRef.current) {
       const otra = userWorks.find((w) => w.id !== obraId);
       if (otra) cargarObraEnMemoria(otra);
     }
@@ -4289,48 +5023,17 @@ export default function App() {
     const cuenta = registeredUsers.find((u) => u.id === obra.ownerAccountId) || {};
     const perfil = cuenta.companyProfile || {};
     const dato = (k) => cfg[k] || perfil[k] || '';
-    const ins = new Map(insumosEfectivos.map((i) => [i.id, i]));
-    (obra.customInsumosExtra || []).forEach((i) => ins.has(i.id) || ins.set(i.id, i));
-    const recs = new Map([...recetasEfectivas, ...(obra.customRecetasExtra || [])].map((r) => [r.id, r]));
-    const precio = (i) => Number(obra.customInsumoPrices?.[i.id] ?? i.precio) || 0;
-    const fRend = n(cfg.rendimientoMoPct) > 0 ? 100 / n(cfg.rendimientoMoPct) : 1;
-    const fDesp = 1 + n(cfg.desperdicioMatPct) / 100;
-    const fBen = 1 + (n(cfg.beneficioPct) + n(cfg.gastosGeneralesPct)) / 100;
-    const fLl = n(cfg.llssPct) / 100;
+    const { datos, ctx, totales } = calcularObraGuardada(obra, masterCatalog);
+    const total = totales.sumaSubtotales;
+    const llss = totales.llssMonto;
+    const iva = totales.ivaMonto;
     const grupos = new Map();
-    let total = 0, mat = 0, mob = 0, llss = 0;
-    reconciliarSubrubrosDeObraConCatalogo(extraerSubrubrosDeObraGuardada(obra), [...recs.values()]).forEach((s) => {
-      const r = recetaConCercha(recs.get(s.recetaId), s);
-      let m = 0, mo = 0, hs = 0;
-      (r?.insumos || []).forEach((c) => {
-        const i = ins.get(c.insumoId);
-        if (!i) return;
-        const v = n(c.cantidad) * precio(i);
-        if (esInsumoManoDeObra(i)) { mo += v; hs += n(c.cantidad) * (normalizarTexto(i.unidad) === 'jornal' ? 8 : 1); }
-        else m += v;
-      });
-      if (!mo) mo = (hs || n(r?.rendimientoHs)) * (n(ins.get('ins-6')?.precio) || 14);
-      if (!m) m = n(r?.precioBaseMat);
-      m *= fDesp; mo *= fRend;
-      const override = obra.recetaOverrides?.[s.recetaId];
-      const calc = r ? Number(override ?? (m + mo) * fBen) : 0;
-      const unit = s.precioManualUsd ?? (r ? calc : n(s.precioUnitario));
-      const cant = n(s.cantidad);
-      const importe = cant * unit;
-      let matL, moL;
-      if (r && (m + mo > 0)) {
-        const escala = calc > 0 ? unit / calc : 1;
-        matL = m * cant * escala; moL = mo * cant * escala;
-      } else {
-        matL = (importe / fBen) * (1 - (s.moPct ?? 0.4)); moL = (importe / fBen) * (s.moPct ?? 0.4);
-      }
-      total += importe; mat += matL; mob += moL; llss += moL * fLl;
+    datos.subrubrosObra.forEach((s) => {
+      const m = metricasDeSubrubro(s, ctx);
       const rubro = normalizarRubroPadre(s.rubroPadre) || '13. Equipamiento y exteriores';
       if (!grupos.has(rubro)) grupos.set(rubro, []);
-      grupos.get(rubro).push({ s, cant, unit, importe, ll: moL * fLl });
+      grupos.get(rubro).push({ s, cant: m.cant, unit: m.pUnitUsd, importe: m.subUsd, ll: m.llssUsd });
     });
-    const beneficio = Math.max(0, total - mat - mob);
-    const iva = (cfg.tipoObra === 'ADMINISTRACION' ? mat : mat + mob + beneficio) * n(cfg.ivaPct) / 100;
     const $ = (v) => formatMoney(v, cfg, 0);
     const factor = obtenerFactorMoneda(cfg);
     let nro = 0;
@@ -4384,7 +5087,6 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
     return (
       <>
         <AuthPortalMinimalista
-          fbUser={fbUser}
           registeredUsers={registeredUsers}
           systemSettings={systemSettings}
           onRegisterLocalUser={(nuevaCuentaConId) => {
@@ -4403,11 +5105,14 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
             setPlacaManualIdx(0);
             setModalManualOpen(true);
           }}
-          onLoginSuccess={(cuenta, comoAdmin) => {
+          onLoginSuccess={(cuenta, comoAdmin, aviso, conFallas) => {
             setCurrentAccount(cuenta);
             setIsAdminSession(Boolean(comoAdmin));
             setVistaActiva(comoAdmin ? 5 : 0);
-            mostrarToast(comoAdmin ? 'Sesión iniciada como Administrador' : `Bienvenido, ${cuenta.nombre}`);
+            mostrarToast(
+              aviso || (comoAdmin ? 'Sesión iniciada como Administrador' : `Bienvenido, ${cuenta.nombre}`),
+              conFallas ? 'warn' : 'ok'
+            );
           }}
         />
         {modalManualOpen && (
@@ -4463,6 +5168,9 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
   const telefonoEmpresaImpresion =
     config.empresaTelefono?.trim() || companyProfile.empresaTelefono?.trim() || '';
 
+  // Validez del presupuesto en días corridos desde su fecha. Con 0 no se imprime.
+  const validezDiasImpresion = Math.max(0, Math.round(Number(config.vigenciaDias ?? INITIAL_CONFIG.vigenciaDias) || 0));
+
   const etiquetaImprimirActual =
     vistaActiva === 4
       ? 'Imprimir Gantt'
@@ -4499,10 +5207,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
         <div className="flex flex-col items-center gap-1.5 pb-2 border-b border-slate-800 w-full">
           <button
             type="button"
-            onClick={() => {
-              setCurrentAccount(null);
-              setIsAdminSession(false);
-            }}
+            onClick={cerrarSesion}
             aria-label="Salir"
             className="relative group/btn w-9 h-9 rounded-xl bg-rose-600/15 hover:bg-rose-600 text-rose-300 hover:text-white flex items-center justify-center transition"
           >
@@ -4680,6 +5385,14 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 <div className="text-xs text-neutral-600">
                   Plazo de obra: <strong className="text-neutral-900">{resumenPlazo(datosGanttCalculados.tareas).dias} días laborables</strong>
                 </div>
+                {validezDiasImpresion > 0 && (
+                  <div className="text-xs text-neutral-600">
+                    Validez:{' '}
+                    <strong className="text-neutral-900">
+                      {validezDiasImpresion} {validezDiasImpresion === 1 ? 'día' : 'días'} (hasta {sumarDiasIso(config.fechaPresupuesto || HOY_ISO, validezDiasImpresion)})
+                    </strong>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -4811,6 +5524,18 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     {fmtMoney(totalesObra.totalCostoObra)}
                   </td>
                   <td className="pt-2 pb-1 pl-2"></td>
+                </tr>
+                {/* La firma va en el mismo bloque que los totales para no quedar sola en otra hoja */}
+                <tr>
+                  <td colSpan={7} className="pt-20">
+                    <div className="ml-auto w-64 border-t border-neutral-900 pt-1.5 text-center text-xs text-neutral-600">
+                      {representanteEmpresaImpresion && (
+                        <div className="font-semibold text-neutral-950">{representanteEmpresaImpresion}</div>
+                      )}
+                      {nombreEmpresaImpresion !== representanteEmpresaImpresion && <div>{nombreEmpresaImpresion}</div>}
+                      <div className="text-[10px] uppercase tracking-wider text-neutral-500">Firma del representante</div>
+                    </div>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -5280,6 +6005,16 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                   </div>
 
                   <div>
+                    <label className="text-[11px] font-semibold text-blue-300 uppercase">Validez (días)</label>
+                    <DecimalTextInput
+                      value={config.vigenciaDias ?? INITIAL_CONFIG.vigenciaDias}
+                      onValueChange={(num) => setConfig({ ...config, vigenciaDias: Math.max(0, Math.round(num || 0)) })}
+                      title="Días corridos desde la fecha del presupuesto. Con 0 no se imprime."
+                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
+                    />
+                  </div>
+
+                  <div>
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Versión PDF</label>
                     <DecimalTextInput
                       value={config.versionPdf ?? 1}
@@ -5323,6 +6058,17 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <button type="button" onClick={() => setAberturasOpen(true)} className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold">
                       + Aberturas
                     </button>
+                    {!isAdminSession && preciosFijados && subrubrosObra.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={actualizarPreciosDeObra}
+                        disabled={estadoCatalogo !== 'listo'}
+                        className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold disabled:opacity-50"
+                        title="Esta obra conserva sus precios aunque cambie el catálogo. Tocá para pasarla a los precios de hoy."
+                      >
+                        Precios fijados al {formatearFechaCorta(preciosFijados.fecha)} · Actualizar
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -5711,7 +6457,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                       Insumos y Materiales
                     </h2>
                     <p className="text-[11px] text-slate-500">
-                      Cambiá entre <strong>$</strong> y <strong>USD</strong> para verificar o cargar precios. Doble clic en el nombre para renombrar o unificar si coincide con otro existente.
+                      Cambiá entre <strong>$</strong> y <strong>USD</strong> para verificar o cargar precios. Doble clic en el nombre para renombrar{isAdminSession ? ' o unificar si coincide con otro existente' : ': el cambio lo ves solo vos'}.
                     </p>
                   </div>
 
@@ -6164,7 +6910,8 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 mostrarToast('Se mantiene privado para la empresa');
               }}
               onUpdateSystemSettings={async (parcial) => {
-                const nuevo = { ...systemSettings, ...parcial, updatedAt: HOY_ISO };
+                const { claveMaestra: _claveVieja, ...actuales } = systemSettings;
+                const nuevo = { ...actuales, ...parcial, updatedAt: HOY_ISO };
                 setSystemSettings(nuevo);
                 if (db) {
                   await setDoc(
@@ -7388,7 +8135,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                     <div className="text-xs text-slate-500">
                       N° <strong>#{w.config?.codigo}</strong> · Cliente:{' '}
                       <strong>{w.config?.comitente || 'Particular'}</strong> · Monto:{' '}
-                      <strong className="text-emerald-700">{estimarMontoObraGuardada(w)}</strong>
+                      <strong className="text-emerald-700">{w.id === activeWorkId ? fmtMoney(totalesObra.totalCostoObra) : montosObras.get(w.id)}</strong>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -7524,8 +8271,14 @@ function ModalVisorManual({ placaIdx, setPlacaIdx, onClose }) {
   );
 }
 
+const CUENTA_ADMIN = {
+  id: 'acc_admin_obra',
+  nombre: 'Dirección / Administrador',
+  email: 'administrador',
+  isAdmin: true
+};
+
 function AuthPortalMinimalista({
-  fbUser,
   registeredUsers,
   systemSettings,
   onRegisterLocalUser,
@@ -7538,59 +8291,129 @@ function AuthPortalMinimalista({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [avisoMsg, setAvisoMsg] = useState('');
+  const [comoAdmin, setComoAdmin] = useState(false);
+  // Primer ingreso de una cuenta nueva: faltan los datos de la empresa
+  const [faltanDatos, setFaltanDatos] = useState(false);
   const [procesando, setProcesando] = useState(false);
 
+  const entrarComoEmpresa = async (cuentaNube, mail) => {
+    const { cuenta, subidas, fallidas } = await subirDatosDelNavegador(cuentaNube, mail);
+    const aviso = fallidas
+      ? `No se pudieron subir ${fallidas} elementos de este navegador. No borres sus datos y avisá al administrador`
+      : subidas
+      ? `Se subieron a la nube ${subidas} presupuestos de este navegador`
+      : '';
+    onLoginSuccess(cuenta, false, aviso, fallidas > 0);
+  };
+
+  const procesarEnNube = async (mail) => {
+    if (!esCorreoValido(mail)) {
+      setErrorMsg('Ingresá un correo electrónico válido.');
+      return;
+    }
+
+    if (modoRegistro) {
+      await enviarEnlaceDeClave(mail);
+      setModoRegistro(false);
+      setPassword('');
+      setAvisoMsg(`Te enviamos un correo a ${mail} para elegir tu contraseña. Después volvé acá e ingresá. Si no lo ves, revisá el correo no deseado.`);
+      return;
+    }
+
+    if (!password) {
+      setErrorMsg('Completá correo y contraseña.');
+      return;
+    }
+    const { user } = await signInWithEmailAndPassword(auth, mail, password);
+
+    try {
+      if (comoAdmin) {
+        const permiso = await getDoc(doc(db, ...rutaDatos('admins', user.uid)));
+        if (!permiso.exists()) {
+          await signOut(auth);
+          setErrorMsg('Ese usuario no tiene permiso de administrador.');
+          return;
+        }
+        onLoginSuccess({ ...CUENTA_ADMIN }, true);
+        return;
+      }
+
+      if (!user.emailVerified) {
+        await sendEmailVerification(user);
+        await signOut(auth);
+        setAvisoMsg(`Falta confirmar tu correo. Te enviamos un enlace a ${mail}: abrilo y volvé a ingresar.`);
+        return;
+      }
+
+      // La cuenta se busca por correo: así cada empresa recupera la que ya tenía, con sus presupuestos.
+      const cuentasRef = collection(db, ...rutaDatos('registered_accounts'));
+      const propias = await getDocs(query(cuentasRef, where('email', '==', user.email)));
+      const idAnterior = idCuentaPorCorreo(mail);
+      const encontrada = propias.docs.find((d) => d.id === idAnterior) || propias.docs[0];
+      if (encontrada) {
+        const { passwordHash: _hashViejo, ...cuenta } = encontrada.data();
+        await entrarComoEmpresa({ ...cuenta, id: encontrada.id }, mail);
+        return;
+      }
+
+      const cuentaLocal = (leerDelNavegador('presu_reg_users_v4') || []).find((u) => u.id === idAnterior);
+      const nombreEmpresa = nombre.trim() || cuentaLocal?.nombre || '';
+      const telefono = movil.trim() || cuentaLocal?.companyProfile?.empresaTelefono || '';
+      if (!nombreEmpresa || (!telefono && !cuentaLocal)) {
+        await signOut(auth);
+        if (faltanDatos) setErrorMsg('Completá el nombre de la empresa y el móvil.');
+        else setAvisoMsg('Es tu primer ingreso: completá el nombre de tu empresa y el móvil, y tocá Ingresar.');
+        setFaltanDatos(true);
+        return;
+      }
+      const nuevaCuenta = {
+        id: `acc_${user.uid}`,
+        nombre: nombreEmpresa,
+        email: user.email,
+        companyProfile: cuentaLocal
+          ? {}
+          : { empresaNombre: nombreEmpresa, empresaCorreo: user.email, empresaTelefono: telefono },
+        createdAt: HOY_ISO
+      };
+      await setDoc(doc(cuentasRef, nuevaCuenta.id), nuevaCuenta);
+      await entrarComoEmpresa(nuevaCuenta, mail);
+    } catch (err) {
+      await signOut(auth);
+      throw err;
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setAvisoMsg('');
     setProcesando(true);
 
     try {
       const mailLimpio = email.trim().toLowerCase();
+
+      if (db) {
+        await procesarEnNube(mailLimpio);
+        return;
+      }
+
+      // Modo local (sin Firebase): los datos no salen de este navegador.
+      if (comoAdmin) {
+        if ((await hashSeguro(password.trim())) !== HASH_ADMIN) {
+          setErrorMsg('Contraseña incorrecta.');
+          return;
+        }
+        onLoginSuccess({ ...CUENTA_ADMIN }, true);
+        return;
+      }
       if (!mailLimpio || !password.trim()) {
         setErrorMsg('Completá correo y contraseña.');
         return;
       }
 
-      // Acceso oculto de administrador escribiendo "administrador" en el correo y la clave maestra abajo
-      if (!modoRegistro && mailLimpio === 'administrador') {
-        if ((await hashSeguro(password.trim())) !== HASH_ADMIN) {
-          setErrorMsg('Contraseña incorrecta.');
-          return;
-        }
-        const cuentaAdmin = {
-          id: 'acc_admin_obra',
-          nombre: 'Dirección / Administrador',
-          email: 'administrador',
-          isAdmin: true
-        };
-        if (db) {
-          try {
-            await setDoc(
-              doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', cuentaAdmin.id),
-              { ...cuentaAdmin, lastLoginAt: new Date().toISOString() },
-              { merge: true }
-            );
-          } catch {}
-        }
-        onRegisterLocalUser?.(cuentaAdmin);
-        onLoginSuccess(cuentaAdmin, true);
-        return;
-      }
-
-      if (modoRegistro && (mailLimpio === 'administrador' || mailLimpio === 'adminsitrador')) {
-        setErrorMsg('Ingresá un correo electrónico válido para crear tu cuenta.');
-        return;
-      }
-
       const accId = 'acc_' + mailLimpio.replace(/[^a-z0-9]/g, '_');
-      const ref = db ? doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', accId) : null;
-      let existente = registeredUsers.find((u) => u.id === accId || u.email === mailLimpio);
-      if (ref) {
-        const snap = await getDoc(ref);
-        if (snap.exists()) existente = { id: snap.id, ...snap.data() };
-      }
+      const existente = registeredUsers.find((u) => u.id === accId || u.email === mailLimpio);
       const hash = await hashSeguro(password);
 
       if (modoRegistro) {
@@ -7610,7 +8433,6 @@ function AuthPortalMinimalista({
           companyProfile: { empresaNombre: nombre.trim(), empresaCorreo: mailLimpio, empresaTelefono: movil.trim() },
           createdAt: HOY_ISO
         };
-        if (ref) await setDoc(ref, nuevaCuenta);
         onRegisterLocalUser?.(nuevaCuenta);
         onLoginSuccess(nuevaCuenta, false);
       } else {
@@ -7620,13 +8442,12 @@ function AuthPortalMinimalista({
           return;
         }
         if (existente.passwordHash === viejo) {
-          if (ref) await setDoc(ref, { passwordHash: hash }, { merge: true });
           onRegisterLocalUser?.({ id: existente.id, passwordHash: hash });
         }
         onLoginSuccess(existente, false);
       }
     } catch (err) {
-      setErrorMsg(err?.message || 'No se pudo procesar el ingreso.');
+      setErrorMsg(mensajeErrorAcceso(err));
     } finally {
       setProcesando(false);
     }
@@ -7677,12 +8498,24 @@ function AuthPortalMinimalista({
               modoRegistro ? 'bg-slate-950 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Crear cuenta
+            {db ? 'Crear cuenta o recuperar contraseña' : 'Crear cuenta'}
           </button>
         </div>
 
+        {!db && (
+          <div className="text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 font-semibold">
+            Sin conexión a la nube: lo que cargues queda solo en este navegador. Avisá al administrador.
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-3">
-          {modoRegistro && (
+          {db && modoRegistro && (
+            <p className="text-xs text-slate-600">
+              Escribí tu correo y te enviamos un enlace para elegir tu contraseña. Si tu empresa ya usaba el
+              presupuestador, usá el mismo correo y esta misma computadora: tus presupuestos se suben solos.
+            </p>
+          )}
+          {(db ? faltanDatos && !modoRegistro : modoRegistro) && (
             <input
               type="text"
               placeholder="Nombre de Empresa o Estudio"
@@ -7698,7 +8531,7 @@ function AuthPortalMinimalista({
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
           />
-          {modoRegistro && (
+          {(db ? faltanDatos && !modoRegistro : modoRegistro) && (
             <input
               type="tel"
               placeholder="Móvil"
@@ -7707,13 +8540,27 @@ function AuthPortalMinimalista({
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
             />
           )}
-          <input
-            type="password"
-            placeholder="Contraseña"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
-          />
+          {!(db && modoRegistro) && (
+            <input
+              type="password"
+              placeholder="Contraseña"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
+            />
+          )}
+          {!modoRegistro && (
+            <label className="flex items-center gap-2 text-xs text-slate-500">
+              <input type="checkbox" checked={comoAdmin} onChange={(e) => setComoAdmin(e.target.checked)} />
+              <span>Entrar como administrador</span>
+            </label>
+          )}
+
+          {avisoMsg && (
+            <div className="text-xs text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-xl px-3 py-2 font-semibold">
+              {avisoMsg}
+            </div>
+          )}
 
           {errorMsg && (
             <div className="text-xs text-slate-800 bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 font-semibold">
@@ -7727,15 +8574,15 @@ function AuthPortalMinimalista({
             className="w-full py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-bold text-sm disabled:opacity-60 transition"
           >
             {procesando
-              ? 'Ingresando...'
+              ? (modoRegistro ? 'Enviando...' : 'Ingresando...')
               : modoRegistro
-              ? 'Crear cuenta'
+              ? (db ? 'Enviarme el enlace' : 'Crear cuenta')
               : 'Ingresar'}
           </button>
         </form>
 
         <div className="text-[11px] text-slate-400 text-center">
-          Sincronización: {fbUser?.uid ? 'Nube activa' : 'Local'}
+          Sincronización: {db ? 'Nube activa' : 'Local'}
         </div>
       </div>
     </div>
@@ -7767,6 +8614,157 @@ function CompactKpiButton({ label, value, sub, highlight = false }) {
 }
 
 // ============================================================================
+// SEGURIDAD DE CUENTAS (SOLO ADMINISTRADOR): RESPALDO, ENLACES DE CONTRASEÑA Y LIMPIEZA
+// ============================================================================
+function PanelSeguridadCuentas({ registeredUsers }) {
+  const [resumen, setResumen] = useState('');
+  const [trabajando, setTrabajando] = useState(false);
+
+  const empresas = registeredUsers.filter((u) => u.id !== CUENTA_ADMIN.id);
+  const cantidadPorCorreo = new Map();
+  empresas.forEach((u) => {
+    const mail = String(u.email || '').toLowerCase();
+    cantidadPorCorreo.set(mail, (cantidadPorCorreo.get(mail) || 0) + 1);
+  });
+  // Cuentas que las reglas nuevas no podrían vincular bien con su correo
+  const aRevisar = empresas.filter(
+    (u) =>
+      !esCorreoValido(u.email) ||
+      u.email !== u.email.trim().toLowerCase() ||
+      cantidadPorCorreo.get(u.email) > 1 ||
+      coleccionObrasDe(u.id) !== `works_${u.id}`
+  );
+  const sinEnlace = empresas.filter((u) => u.passwordHash && !u.enlaceEnviadoEl && !aRevisar.includes(u));
+  const conClaveVieja = registeredUsers.filter((u) => u.passwordHash);
+
+  const ejecutar = async (tarea) => {
+    setTrabajando(true);
+    try {
+      await tarea();
+    } catch (err) {
+      setResumen(`No se pudo completar: ${mensajeErrorAcceso(err)}`);
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
+  const descargarRespaldo = () =>
+    ejecutar(async () => {
+      setResumen('Preparando el respaldo...');
+      const leer = async (nombre) => {
+        const snap = await getDocs(collection(db, ...rutaDatos(nombre)));
+        return Object.fromEntries(
+          snap.docs.map((d) => {
+            const { passwordHash: _h, claveMaestra: _c, ...datos } = d.data();
+            return [d.id, datos];
+          })
+        );
+      };
+      const respaldo = {};
+      for (const nombre of ['registered_accounts', 'master_catalog', 'catalog_proposals', 'system_config']) {
+        respaldo[nombre] = await leer(nombre);
+      }
+      let obras = 0;
+      for (const id of Object.keys(respaldo.registered_accounts)) {
+        const nombre = coleccionObrasDe(id);
+        respaldo[nombre] = await leer(nombre);
+        obras += Object.keys(respaldo[nombre]).length;
+      }
+      const url = URL.createObjectURL(new Blob([JSON.stringify(respaldo, null, 1)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `respaldo_presupuestador_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setResumen(`Respaldo descargado: ${Object.keys(respaldo.registered_accounts).length} cuentas y ${obras} presupuestos.`);
+    });
+
+  const enviarEnlaces = () => {
+    if (!window.confirm(`Se enviará un correo real a ${sinEnlace.length} empresas para que elijan su contraseña. ¿Continuar?`)) return;
+    ejecutar(async () => {
+      let enviados = 0;
+      const fallidos = [];
+      for (const u of sinEnlace) {
+        setResumen(`Enviando ${enviados + 1} de ${sinEnlace.length}...`);
+        try {
+          await enviarEnlaceDeClave(u.email);
+        } catch (err) {
+          if (['auth/too-many-requests', 'auth/quota-exceeded', 'auth/network-request-failed', 'auth/operation-not-allowed'].includes(err?.code)) {
+            setResumen(`Se enviaron ${enviados}. ${mensajeErrorAcceso(err)} Después tocá de nuevo: sigue con las que faltan.`);
+            return;
+          }
+          fallidos.push(u.email);
+          continue;
+        }
+        await setDoc(
+          doc(db, ...rutaDatos('registered_accounts', u.id)),
+          { enlaceEnviadoEl: new Date().toISOString() },
+          { merge: true }
+        );
+        enviados += 1;
+      }
+      setResumen(`Enlaces enviados: ${enviados}.${fallidos.length ? ` No se pudo con: ${fallidos.join(', ')}.` : ''}`);
+    });
+  };
+
+  const catalogoLocal = leerDelNavegador('presu_master_catalog_v4');
+  const subirCatalogo = () => {
+    if (!window.confirm(`Se publicará para todas las empresas el catálogo guardado en este navegador (${catalogoLocal.recetas?.length || 0} sub-rubros y ${catalogoLocal.insumos?.length || 0} materiales). Reemplaza al de la nube. ¿Continuar?`)) return;
+    ejecutar(async () => {
+      await setDoc(doc(db, ...rutaDatos('master_catalog', 'v1')), { ...catalogoLocal, updatedAt: new Date().toISOString() });
+      const { claveMaestra: _c, ...ajustes } = leerDelNavegador('presu_sys_settings_v4') || {};
+      if (Object.keys(ajustes).length) await setDoc(doc(db, ...rutaDatos('system_config', 'global')), ajustes, { merge: true });
+      setResumen('Catálogo de este navegador publicado en la nube.');
+    });
+  };
+
+  const borrarClavesViejas = () => {
+    if (!window.confirm(`Se borrarán las contraseñas viejas de ${conClaveVieja.length} cuentas. Los presupuestos no se tocan. ¿Continuar?`)) return;
+    ejecutar(async () => {
+      for (const u of conClaveVieja) {
+        await setDoc(doc(db, ...rutaDatos('registered_accounts', u.id)), { passwordHash: deleteField() }, { merge: true });
+      }
+      await setDoc(doc(db, ...rutaDatos('system_config', 'global')), { claveMaestra: deleteField() }, { merge: true });
+      setResumen('Contraseñas viejas borradas.');
+    });
+  };
+
+  const claseBoton = 'px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-semibold disabled:opacity-50';
+  return (
+    <div className="bg-slate-50 border border-slate-300 rounded-2xl p-4 space-y-3 text-xs">
+      <div className="font-extrabold text-slate-900">Seguridad de las cuentas</div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={trabajando} onClick={descargarRespaldo} className={claseBoton}>
+          Descargar respaldo
+        </button>
+        {sinEnlace.length > 0 && (
+          <button type="button" disabled={trabajando} onClick={enviarEnlaces} className={claseBoton}>
+            Enviar enlace de contraseña ({sinEnlace.length})
+          </button>
+        )}
+        {conClaveVieja.length > 0 && (
+          <button type="button" disabled={trabajando} onClick={borrarClavesViejas} className={claseBoton}>
+            Borrar contraseñas viejas ({conClaveVieja.length})
+          </button>
+        )}
+        {catalogoLocal?.insumos?.length > 0 && (
+          <button type="button" disabled={trabajando} onClick={subirCatalogo} className={claseBoton}>
+            Subir el catálogo de este navegador
+          </button>
+        )}
+      </div>
+      {resumen && <div className="font-bold text-slate-700">{resumen}</div>}
+      {aRevisar.length > 0 && (
+        <div className="text-amber-900 bg-amber-50 border border-amber-300 rounded-lg p-2">
+          Cuentas para revisar a mano (correo repetido, inválido o con mayúsculas):{' '}
+          {aRevisar.map((u) => `${u.nombre || 'Sin nombre'} (${u.email || 'sin correo'})`).join(', ')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
 // PANEL ADMINISTRADOR:
 // - CARGA Y DESCARGA DIRECTA DE MATRIZ EXCEL (rendimientos + materiales.xlsx)
 // - DEPURADOR / UNIFICADOR DE RUBROS Y MATERIALES REPETIDOS O SIMILARES (SIN PÉRDIDA)
@@ -7791,7 +8789,6 @@ function PanelAdministradorView({
   onDeleteEmpresa,
   onPdfObra
 }) {
-  const [clave, setClave] = useState(systemSettings?.claveMaestra || 'admin123');
   const [filtroRendimientos, setFiltroRendimientos] = useState('');
   const [filtroMateriales, setFiltroMateriales] = useState('');
   const [monedaMatAdmin, setMonedaMatAdmin] = useState('USD'); // 'URU' | 'USD'
@@ -7806,10 +8803,6 @@ function PanelAdministradorView({
   const [editRecNombre, setEditRecNombre] = useState('');
   const [editMatId, setEditMatId] = useState(null);
   const [editMatNombre, setEditMatNombre] = useState('');
-
-  useEffect(() => {
-    if (systemSettings?.claveMaestra) setClave(systemSettings.claveMaestra);
-  }, [systemSettings?.claveMaestra]);
 
   // Estados del unificador manual y pares ignorados en el Depurador (persistidos en nube y local)
   const [tipoFusionManual, setTipoFusionManual] = useState('MATERIAL');
@@ -8285,6 +9278,8 @@ function PanelAdministradorView({
         </div>
       </div>
 
+      {db && <PanelSeguridadCuentas registeredUsers={registeredUsers} />}
+
       {/* MOTOR DIRECTO DE MATRIZ EXCEL (rendimientos + materiales.xlsx) */}
       <div className="bg-blue-50/70 border-2 border-blue-200 rounded-2xl p-4 space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -8677,10 +9672,7 @@ function PanelAdministradorView({
                   {presupuestosEmpresas.map((obra) => {
                     const cfg = { ...INITIAL_CONFIG, ...(obra.config || {}) };
                     const subs = Array.isArray(obra.subrubrosObra) ? obra.subrubrosObra : [];
-                    const sumaUsd = subs.reduce(
-                      (acc, s) => acc + parseNumeroSeguro(s.cantidad) * parseNumeroSeguro(s.precioUnitario),
-                      0
-                    );
+                    const sumaUsd = calcularObraGuardada(obra, masterCatalog).totales.sumaSubtotales;
                     return (
                       <tr key={`${obra.ownerAccountId}-${obra.id}`} className="hover:bg-slate-50">
                         <td className="px-3 py-2 font-bold text-slate-900">
