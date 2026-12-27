@@ -1101,6 +1101,17 @@ function inferirGremioPorRubro(rubroPadre = '', nombreSub = '') {
   return 'A';
 }
 
+// A: Albañilería | S: Sanitaria | E: Eléctrica | I: Instaladores
+const GREMIOS_GANTT = ['A', 'S', 'E', 'I'];
+
+// Carpintero, vidriero, marmolero y otras instalaciones: no son trabajo del albañil
+function esTareaDeInstalador(rubroPadre = '', nombreSub = '') {
+  return (
+    /carpinter|abertura|instalacion/.test(normalizarTexto(rubroPadre)) ||
+    /^(puerta|ventana|porton|abertura|mampara|vidrio|marmol|mesada|placard|aire acondicionado|calefaccion)/.test(normalizarTexto(nombreSub))
+  );
+}
+
 function esInsumoManoDeObra(ins) {
   if (!ins) return false;
   if (typeof ins.esMoFijado === 'boolean') return ins.esMoFijado;
@@ -3773,9 +3784,9 @@ export default function App() {
       )
         .trim()
         .toUpperCase();
-      const gremio = ['A', 'S', 'E'].includes(gremioRaw) ? gremioRaw : 'A';
+      const gremio = GREMIOS_GANTT.includes(gremioRaw) ? gremioRaw : 'A';
 
-      const cuadrillaDefault = gremio === 'A' ? Math.min(genteDefaultAlba, jornalesRedondeados) : 2;
+      const cuadrillaDefault = gremio === 'A' || gremio === 'I' ? Math.min(genteDefaultAlba, jornalesRedondeados) : 2;
       const cuadrillaDia = Math.max(
         1,
         Math.round(parseNumeroSeguro(planGuardado.cuadrillaDia ?? cuadrillaDefault) || cuadrillaDefault)
@@ -3831,11 +3842,7 @@ export default function App() {
     });
 
     const semanas = Array.from({ length: maxSemana }, (_, i) => i + 1);
-    const personalPorSemana = {
-      A: semanas.map(() => 0),
-      S: semanas.map(() => 0),
-      E: semanas.map(() => 0)
-    };
+    const personalPorSemana = Object.fromEntries(GREMIOS_GANTT.map((g) => [g, semanas.map(() => 0)]));
 
     tareas.forEach((t) => {
       for (let s = t.semanaInicio; s < t.semanaInicio + t.semanasDuracion; s++) {
@@ -3857,6 +3864,7 @@ export default function App() {
     config.jornalesAlbaSemana,
     config.genteS,
     config.genteE,
+    config.genteI,
     recMapGlobal,
     calcularDesgloseUnitarioReceta,
     factorLLSS
@@ -10371,7 +10379,8 @@ function diasHabiles(base, cantidad) {
 const capacidadGremios = (config) => ({
   A: Math.max(1, Math.round(parseNumeroSeguro(config.jornalesAlbaDia) || 3)),
   S: Math.max(1, Math.round(parseNumeroSeguro(config.genteS) || 2)),
-  E: Math.max(1, Math.round(parseNumeroSeguro(config.genteE) || 2))
+  E: Math.max(1, Math.round(parseNumeroSeguro(config.genteE) || 2)),
+  I: Math.max(1, Math.round(parseNumeroSeguro(config.genteI) || 2))
 });
 
 const resumenPlazo = (tareas) => ({
@@ -10404,12 +10413,15 @@ function armarGantt(tareas, plan, config) {
     .flatMap((t) => {
       const etapas = Math.min(8, Math.max(1, plan[t.id]?.etapas || 1));
       const jornales = Math.ceil(t.jornales / etapas);
-      const cuadrillaDia = Math.min(t.cuadrillaDia, cap[t.gremio]);
+      // Las aberturas agrupadas guardan su gremio en el renglón del grupo
+      const propio = plan[t.id]?.gremio === 'I' ? plan[t.id] : {};
+      const gremio = propio.gremio || t.gremio;
+      const cuadrillaDia = Math.min(propio.cuadrillaDia || t.cuadrillaDia, cap[gremio]);
       const diasTrabajo = Math.max(1, Math.ceil(jornales / cuadrillaDia));
       return Array.from({ length: etapas }, (_, k) => {
         const id = k ? `${t.id}#${k}` : t.id;
         return {
-          ...t, id, base: t.id, etapa: k, etapas, jornales, cuadrillaDia, diasTrabajo,
+          ...t, id, base: t.id, etapa: k, etapas, jornales, gremio, cuadrillaDia, diasTrabajo,
           nombre: etapas > 1 ? `${t.nombre} (etapa ${k + 1}/${etapas})` : t.nombre,
           inicio: plan[id]?.inicio ?? (t.semanaInicio - 1) * 5 + k * diasTrabajo
         };
@@ -10430,20 +10442,73 @@ function armarGantt(tareas, plan, config) {
   return { tareas: listas, fechas, semanas: Array.from({ length: Math.ceil(fechas.length / 5) }, (_, i) => i + 1) };
 }
 
-// Ubica cada tarea, en el orden de la lista, en el primer hueco con gente libre
+const compararRubros = (a, b) => a.rubroPadre.localeCompare(b.rubroPadre, 'es', { numeric: true });
+
+// Deja las tareas nuevas junto a su rubro y no al final de la lista
+function ordenarTareasNuevas(tareas, orden = []) {
+  const lista = tareas.filter((t) => orden.includes(t.id));
+  if (!lista.length) return tareas;
+  tareas.filter((t) => !orden.includes(t.id)).forEach((t) => {
+    const i = lista.findIndex((x) => compararRubros(x, t) > 0);
+    lista.splice(i < 0 ? lista.length : i, 0, t);
+  });
+  return lista;
+}
+
+// Rubro de albañilería con el que conviene que se superponga cada gremio
+function rubroDeApoyo(t) {
+  if (t.gremio === 'I') return 7; // pisos y revestimientos
+  if (t.gremio === 'S' && /desague|saneamiento|cloaca/.test(normalizarTexto(t.nombre))) return 2; // cimentaciones
+  return 5; // revoques
+}
+
+// Primera tarea de ese rubro; si no hay, la del rubro siguiente más cercano
+function tareaDeApoyo(alba, t) {
+  const numero = (x) => parseInt(x.rubroPadre, 10);
+  const siguientes = alba.filter((x) => numero(x) >= rubroDeApoyo(t));
+  const cercano = Math.min(...siguientes.map(numero));
+  return siguientes.find((x) => numero(x) === cercano) || alba[alba.length - 1];
+}
+
+// La albañilería va en fila, en el orden de la lista y según la gente disponible.
+// Los demás gremios se superponen con ella y, si hay lugar, terminan dentro de su plazo.
 function organizarPlazos(tareas, cap) {
-  const uso = { A: [], S: [], E: [] };
+  const uso = Object.fromEntries(GREMIOS_GANTT.map((g) => [g, []]));
   const finBase = {};
   const inicios = {};
-  let ultimoInicio = 0;
-  tareas.forEach((t) => {
-    let d = Math.max(ultimoInicio, finBase[t.base] || 0);
-    const libre = (desde) => Array.from({ length: t.diasTrabajo }).every((_, k) => (uso[t.gremio][desde + k] || 0) + t.cuadrillaDia <= cap[t.gremio]);
-    while (!libre(d)) d++;
+  const libre = (t, desde) => Array.from({ length: t.diasTrabajo }).every((_, k) => (uso[t.gremio][desde + k] || 0) + t.cuadrillaDia <= cap[t.gremio]);
+  const ubicar = (t, d) => {
     for (let k = d; k < d + t.diasTrabajo; k++) uso[t.gremio][k] = (uso[t.gremio][k] || 0) + t.cuadrillaDia;
     inicios[t.id] = d;
     finBase[t.base] = d + t.diasTrabajo;
+  };
+
+  const alba = tareas.filter((t) => t.gremio === 'A');
+  let ultimoInicio = 0;
+  alba.forEach((t) => {
+    let d = Math.max(ultimoInicio, finBase[t.base] || 0);
+    while (!libre(t, d)) d++;
+    ubicar(t, d);
     ultimoInicio = d;
+  });
+  const finAlba = Math.max(0, ...alba.map((t) => inicios[t.id] + t.diasTrabajo));
+
+  tareas.forEach((t, i) => {
+    if (t.gremio === 'A') return;
+    const arriba = tareas.slice(0, i).filter((x) => x.gremio === 'A').pop();
+    const abajo = tareas.slice(i + 1).find((x) => x.gremio === 'A');
+    // Si está fuera del orden de los rubros es porque la movieron: acompaña a la albañilería que tiene arriba
+    const movida = (arriba && compararRubros(arriba, t) > 0) || (abajo && compararRubros(abajo, t) < 0);
+    const apoyo = movida ? arriba : tareaDeApoyo(alba, t);
+    const minimo = finBase[t.base] || 0;
+    let d = Math.max(minimo, apoyo ? inicios[apoyo.id] : 0);
+    while (!libre(t, d)) d++;
+    if (d + t.diasTrabajo > finAlba) {
+      let antes = Math.min(d, finAlba - t.diasTrabajo);
+      while (antes >= minimo && !libre(t, antes)) antes--;
+      if (antes >= minimo) d = antes;
+    }
+    ubicar(t, d);
   });
   return inicios;
 }
@@ -10477,17 +10542,23 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
     setGanttPlan((p) => ({ ...p, __orden: bloques.flat() }));
   };
   const organizar = () => {
-    const inicios = organizarPlazos(tareas, cap);
     setGanttPlan((p) => {
-      const nuevo = { ...p, __orden: tareas.map((t) => t.id) };
-      Object.entries(inicios).forEach(([id, inicio]) => { nuevo[id] = { ...nuevo[id], inicio }; });
+      const nuevo = { ...p };
+      const lista = ordenarTareasNuevas(tareas, p.__orden).map((t) => {
+        if (t.gremio !== 'A' || p[t.base]?.gremio || !esTareaDeInstalador(t.rubroPadre, t.nombre)) return t;
+        const cuadrillaDia = Math.min(t.cuadrillaDia, cap.I);
+        nuevo[t.base] = { ...nuevo[t.base], gremio: 'I', cuadrillaDia };
+        return { ...t, gremio: 'I', cuadrillaDia, diasTrabajo: Math.max(1, Math.ceil(t.jornales / cuadrillaDia)) };
+      });
+      nuevo.__orden = lista.map((t) => t.id);
+      Object.entries(organizarPlazos(lista, cap)).forEach(([id, inicio]) => { nuevo[id] = { ...nuevo[id], inicio }; });
       return nuevo;
     });
   };
   const activa = (f, c) => !!c && f.items.some((t) => t.inicio < c.fin && t.inicio + t.diasTrabajo > c.ini);
   const gente = (g, c) => Math.max(0, ...Array.from({ length: c.fin - c.ini }, (_, k) =>
     tareas.filter((t) => t.gremio === g && t.inicio <= c.ini + k && t.inicio + t.diasTrabajo > c.ini + k).reduce((a, t) => a + t.cuadrillaDia, 0)));
-  const colores = { A: 'bg-blue-300', S: 'bg-teal-300', E: 'bg-amber-300' };
+  const colores = { A: 'bg-blue-300', S: 'bg-teal-300', E: 'bg-amber-300', I: 'bg-violet-300' };
   const ancho = nivel === 'SUB' ? 'w-[440px] min-w-[440px]' : 'w-[300px] min-w-[300px]';
   const fija = `sticky left-0 border-r border-slate-300 px-2 py-1 text-left ${ancho}`;
   const caja = 'rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold';
@@ -10506,7 +10577,7 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
           <option value="SUB">Sub-rubros</option><option value="RUBRO">Rubros</option>
         </select>
         <label>Inicio <input type="date" value={config.fechaInicioObra || HOY_ISO} onChange={(e) => setConfig((p) => ({ ...p, fechaInicioObra: e.target.value }))} className={caja} /></label>
-        {[['A', 'jornalesAlbaDia', 'Albañiles'], ['S', 'genteS', 'Sanitarios'], ['E', 'genteE', 'Electricistas']].map(([g, campo, titulo]) => (
+        {[['A', 'jornalesAlbaDia', 'Albañiles'], ['S', 'genteS', 'Sanitarios'], ['E', 'genteE', 'Electricistas'], ['I', 'genteI', 'Instaladores']].map(([g, campo, titulo]) => (
           <label key={g}>{titulo}/día <DecimalTextInput value={cap[g]} onValueChange={(v) => setConfig((p) => ({ ...p, [campo]: v }))} className={`${caja} w-12 text-right`} /></label>
         ))}
         <button type="button" onClick={organizar} className="rounded-lg bg-blue-600 text-white font-bold px-3 py-1.5">Organizar plazos</button>
@@ -10524,7 +10595,7 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
               </th>
               {columnas.map((c) => <th key={c.clave} className="px-1 py-2 min-w-[36px]">{c.titulo}</th>)}
             </tr>
-            {['A', 'S', 'E'].map((g) => (
+            {GREMIOS_GANTT.map((g) => (
               <tr key={g} className="bg-slate-100">
                 <td className={`${fija} bg-slate-100 font-bold`}>Personas/día {g}</td>
                 {columnas.map((c) => {
@@ -10546,7 +10617,7 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
                     {nivel === 'SUB' && (
                       <>
                         <select value={f.gremio} onChange={(e) => guardar(f.base, { gremio: e.target.value })} className="w-9">
-                          <option>A</option><option>S</option><option>E</option>
+                          {GREMIOS_GANTT.map((g) => <option key={g}>{g}</option>)}
                         </select>
                         <DecimalTextInput value={f.cuadrillaDia} onValueChange={(v) => guardar(f.base, { cuadrillaDia: Math.max(1, Math.round(v || 1)) })} className="w-10 text-center border rounded" />
                         <select value={f.etapas} onChange={(e) => guardar(f.base, { etapas: Number(e.target.value) })} className="w-10">
