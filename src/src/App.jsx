@@ -4616,6 +4616,9 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700 shrink-0">
                   #{config.codigo}
                 </span>
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700 shrink-0">
+                  {resumenPlazo(datosGanttCalculados.tareas).dias} días de obra
+                </span>
               </div>
             </div>
 
@@ -4673,6 +4676,9 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 </div>
                 <div className="text-xs text-neutral-600">
                   Moneda: <strong className="text-neutral-900">{etiquetaMonedaCompleta(config.moneda)}</strong>
+                </div>
+                <div className="text-xs text-neutral-600">
+                  Plazo de obra: <strong className="text-neutral-900">{resumenPlazo(datosGanttCalculados.tareas).dias} días laborables</strong>
                 </div>
               </div>
             </div>
@@ -4920,7 +4926,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                   Listado de Materiales · Presupuesto N° {config.codigo || '—'}
                 </div>
                 <div className="text-xs text-neutral-600">
-                  Fecha: <strong>{config.fechaPresupuesto || HOY_ISO}</strong> (incl. +{config.desperdicioMatPct ?? 5}% desperdicio)
+                  Fecha: <strong>{config.fechaPresupuesto || HOY_ISO}</strong> (incl. +{config.desperdicioMatPct ?? 5}% desperdicio) · Plazo: {resumenPlazo(datosGanttCalculados.tareas).dias} días laborables
                 </div>
               </div>
             </div>
@@ -5533,7 +5539,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                                         {sr.referenciasCalc
                                           .slice(0, 3)
                                           .map((r) =>
-                                            r.perfilNombre
+                                            r.perfilNombre && tipoDimensionUnidad(sr.unidad) === 'KG'
                                               ? `${r.referencia} (${r.perfilNombre})`
                                               : r.referencia
                                           )
@@ -5622,7 +5628,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                           <td colSpan={4} className="px-3 py-2 text-right uppercase text-[11px] text-slate-300">
                             Subtotales + LLSS ({config.llssPct ?? 71.8}%) + IVA ({config.ivaPct ?? 22}%)
                           </td>
-                          <td className="px-3 py-2 text-right text-sm font-extrabold text-white">
+                          <td className="px-3 py-2 text-right text-sm font-extrabold text-white whitespace-nowrap">
                             {fmtMoney(totalesObra.totalCostoObra)}
                           </td>
                           <td className="px-3 py-2 text-right text-xs text-blue-300">
@@ -6194,7 +6200,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 print:hidden">
           <form
             onSubmit={terminarYGuardarEditorSubrubro}
-            className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden"
+            className="bg-white rounded-2xl max-w-6xl w-full shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden"
           >
             {(() => {
               const tcActual = parseNumeroSeguro(config.tcUyu) || 42.5;
@@ -6731,7 +6737,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
 
                                 {/* PARCIAL + QUITAR */}
                                 <div className="col-span-1 flex items-center justify-end gap-1">
-                                  <span className="font-bold text-slate-900 truncate">
+                                  <span className="font-bold text-slate-900 whitespace-nowrap">
                                     {insActual
                                       ? parcialDisplay.toLocaleString('es-UY', { maximumFractionDigits: 1 })
                                       : '—'}
@@ -6921,7 +6927,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
           <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 print:hidden">
             <div
               className={`bg-white rounded-2xl w-full p-5 space-y-4 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto ${
-                esModoPerfiles ? 'max-w-5xl' : 'max-w-3xl'
+                esModoPerfiles ? 'max-w-7xl' : 'max-w-5xl'
               }`}
             >
               <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
