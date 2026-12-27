@@ -55,7 +55,7 @@ import {
   Eye,
   EyeOff
 } from 'lucide-react';
-import fondoIngreso from './ingreso-mesa-de-trabajo.jpg';
+import fondoIngreso from './ingreso-obra.jpg';
 
 // ============================================================================
 // INICIALIZACIÓN SEGURA DE FIREBASE
@@ -8496,208 +8496,218 @@ function AuthPortalMinimalista({
     ? 'Ingreso del administrador'
     : faltanDatos
     ? 'Completá los datos de tu empresa'
-    : 'Cada obra empieza con un buen presupuesto.';
+    : 'Entrá a tu cuenta';
   const claseEtiqueta = 'block text-sm font-semibold text-slate-900 mb-1.5';
   const claseCampo =
     'w-full h-12 rounded-xl border border-slate-400 bg-white px-3.5 text-base text-slate-900 focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-amber-400';
   const claseBoton =
-    'w-full h-[52px] rounded-xl bg-slate-900 hover:bg-slate-700 text-white font-bold text-base disabled:opacity-60 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2';
+    'w-full h-[52px] rounded-xl bg-[#f6b20a] hover:bg-[#ffc02e] text-slate-900 font-bold text-base disabled:opacity-60 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2';
   const claseEnlace = 'font-semibold text-blue-800 hover:underline';
   const claseEnlaceGris = 'py-1 font-semibold text-slate-600 hover:text-slate-900 hover:underline';
 
   return (
-    <div className="ingreso min-h-screen bg-[#fbfaf7] text-slate-900 lg:grid lg:grid-cols-[minmax(480px,36%)_1fr]">
+    <div className="ingreso relative min-h-screen bg-white lg:bg-[#1a1513] text-slate-900">
       <div
         aria-hidden="true"
-        className="h-[30vh] min-h-[180px] max-h-[300px] lg:order-2 lg:h-screen lg:max-h-none lg:sticky lg:top-0 bg-[#7a4f30] bg-cover bg-[position:50%_12%] lg:bg-center"
+        className="h-[30vh] min-h-[180px] max-h-[300px] lg:fixed lg:inset-0 lg:h-auto lg:max-h-none bg-[#7d6a68] bg-cover bg-[position:22%_100%] lg:bg-[position:0%_50%]"
         style={{ backgroundImage: `url(${fondoIngreso})` }}
-      />
+      >
+        <div className="hidden lg:block absolute inset-0 bg-[linear-gradient(to_top,rgba(18,12,10,.86),rgba(18,12,10,.5)_24%,transparent_46%)]" />
+      </div>
 
-      <div className="flex flex-col w-full max-w-md mx-auto px-6 py-6 lg:max-w-none lg:min-h-screen lg:px-12 xl:px-[72px] lg:py-10">
-        <div className="flex items-center gap-3">
-          <div className="w-[42px] h-[42px] rounded-xl bg-[#f6b20a] flex items-center justify-center">
-            <Building2 className="w-[22px] h-[22px]" />
-          </div>
-          <span className="font-bold text-lg">Presupuestador de Obra</span>
-        </div>
+      <div className="relative lg:min-h-screen lg:grid lg:grid-cols-[1fr_440px] lg:gap-10 lg:pl-14 lg:pr-[7vw] lg:py-8">
+        <p className="hidden lg:block self-end pb-6 text-white font-bold tracking-tight leading-[1.04] text-[clamp(38px,4vw,64px)] max-w-[11.5em] [text-wrap:balance]">
+          Presupuestá tu obra, de los cimientos al techo.
+        </p>
 
-        <div className="mt-6 lg:my-auto lg:py-8">
-          <h1 className="text-[27px] lg:text-[38px] leading-[1.1] font-bold tracking-tight mb-6 lg:mb-8 [text-wrap:balance]">
-            {titulo}
-          </h1>
-
-          {!db && (
-            <div className="text-sm text-amber-900 bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 mb-5 font-semibold">
-              Sin conexión a la nube: lo que cargues queda solo en este navegador. Avisá al administrador.
-            </div>
-          )}
-
-          {enlaceEnviadoA ? (
-            <div className="space-y-5">
-              <div className="bg-emerald-50 rounded-xl p-4 text-[15px] leading-relaxed">
-                <p className="font-bold [overflow-wrap:anywhere]">Te enviamos un enlace a {enlaceEnviadoA}</p>
-                <p>Abrilo para elegir tu contraseña y después volvé a esta pantalla.</p>
+        <div className="-mt-7 lg:mt-0 lg:self-center w-full bg-white rounded-t-3xl lg:rounded-3xl px-6 pt-8 pb-6 lg:px-9">
+          <div className="max-w-md mx-auto">
+            <div className="flex items-center gap-3">
+              <div className="w-[42px] h-[42px] rounded-xl bg-[#f6b20a] flex items-center justify-center">
+                <Building2 className="w-[22px] h-[22px]" />
               </div>
-              <p className="text-[15px] leading-relaxed text-slate-600">
-                <strong className="text-slate-900">¿No lo ves?</strong> Mirá en la carpeta de Spam o correo no
-                deseado. A veces llega ahí.
-              </p>
+              <span className="font-bold text-lg">Presupuestador de Obra</span>
             </div>
-          ) : null}
 
-          <form onSubmit={handleSubmit} className={enlaceEnviadoA ? 'hidden' : 'space-y-4'}>
-            {db && modoRegistro && (
-              <p className="text-[15px] leading-relaxed text-slate-600">
-                Escribí tu correo y te enviamos un enlace para elegir tu contraseña.
-                {!recuperando &&
-                  ' Si tu empresa ya usaba el presupuestador, usá el mismo correo y esta misma computadora: tus presupuestos se suben solos.'}
-              </p>
-            )}
-            {pideDatosEmpresa && (
-              <div>
-                <label htmlFor="ingreso-empresa" className={claseEtiqueta}>
-                  Nombre de la empresa o estudio
-                </label>
-                <input
-                  id="ingreso-empresa"
-                  type="text"
-                  autoComplete="organization"
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  className={claseCampo}
-                />
-              </div>
-            )}
-            <div>
-              <label htmlFor="ingreso-correo" className={claseEtiqueta}>
-                Correo electrónico
-              </label>
-              <input
-                id="ingreso-correo"
-                type="text"
-                inputMode="email"
-                autoCapitalize="none"
-                autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={claseCampo}
-              />
-            </div>
-            {pideDatosEmpresa && (
-              <div>
-                <label htmlFor="ingreso-movil" className={claseEtiqueta}>
-                  Móvil
-                </label>
-                <input
-                  id="ingreso-movil"
-                  type="tel"
-                  autoComplete="tel"
-                  value={movil}
-                  onChange={(e) => setMovil(e.target.value)}
-                  className={claseCampo}
-                />
-              </div>
-            )}
-            {pideClave && (
-              <div>
-                <div className="flex items-baseline justify-between">
-                  <label htmlFor="ingreso-clave" className={claseEtiqueta}>
-                    Contraseña
-                  </label>
-                  {db && (
-                    <button
-                      type="button"
-                      onClick={() => irA({ registro: true, recuperar: true })}
-                      className={`text-sm ${claseEnlace}`}
-                    >
-                      ¿La olvidaste?
-                    </button>
-                  )}
+            <div className="mt-7">
+              <h1 className="text-[27px] leading-[1.15] font-bold tracking-tight mb-5 [text-wrap:balance]">
+                {titulo}
+              </h1>
+
+              {!db && (
+                <div className="text-sm text-amber-900 bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 mb-5 font-semibold">
+                  Sin conexión a la nube: lo que cargues queda solo en este navegador. Avisá al administrador.
                 </div>
-                <div className="relative">
+              )}
+
+              {enlaceEnviadoA ? (
+                <div className="space-y-5">
+                  <div className="bg-emerald-50 rounded-xl p-4 text-[15px] leading-relaxed">
+                    <p className="font-bold [overflow-wrap:anywhere]">Te enviamos un enlace a {enlaceEnviadoA}</p>
+                    <p>Abrilo para elegir tu contraseña y después volvé a esta pantalla.</p>
+                  </div>
+                  <p className="text-[15px] leading-relaxed text-slate-600">
+                    <strong className="text-slate-900">¿No lo ves?</strong> Mirá en la carpeta de Spam o correo no
+                    deseado. A veces llega ahí.
+                  </p>
+                </div>
+              ) : null}
+
+              <form onSubmit={handleSubmit} className={enlaceEnviadoA ? 'hidden' : 'space-y-4'}>
+                {db && modoRegistro && (
+                  <p className="text-[15px] leading-relaxed text-slate-600">
+                    Escribí tu correo y te enviamos un enlace para elegir tu contraseña.
+                    {!recuperando &&
+                      ' Si tu empresa ya usaba el presupuestador, usá el mismo correo y esta misma computadora: tus presupuestos se suben solos.'}
+                  </p>
+                )}
+                {pideDatosEmpresa && (
+                  <div>
+                    <label htmlFor="ingreso-empresa" className={claseEtiqueta}>
+                      Nombre de la empresa o estudio
+                    </label>
+                    <input
+                      id="ingreso-empresa"
+                      type="text"
+                      autoComplete="organization"
+                      value={nombre}
+                      onChange={(e) => setNombre(e.target.value)}
+                      className={claseCampo}
+                    />
+                  </div>
+                )}
+                <div>
+                  <label htmlFor="ingreso-correo" className={claseEtiqueta}>
+                    Correo electrónico
+                  </label>
                   <input
-                    id="ingreso-clave"
-                    type={verClave ? 'text' : 'password'}
-                    autoComplete={modoRegistro ? 'new-password' : 'current-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className={`${claseCampo} pr-12`}
+                    id="ingreso-correo"
+                    type="text"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={claseCampo}
                   />
+                </div>
+                {pideDatosEmpresa && (
+                  <div>
+                    <label htmlFor="ingreso-movil" className={claseEtiqueta}>
+                      Móvil
+                    </label>
+                    <input
+                      id="ingreso-movil"
+                      type="tel"
+                      autoComplete="tel"
+                      value={movil}
+                      onChange={(e) => setMovil(e.target.value)}
+                      className={claseCampo}
+                    />
+                  </div>
+                )}
+                {pideClave && (
+                  <div>
+                    <div className="flex items-baseline justify-between">
+                      <label htmlFor="ingreso-clave" className={claseEtiqueta}>
+                        Contraseña
+                      </label>
+                      {db && (
+                        <button
+                          type="button"
+                          onClick={() => irA({ registro: true, recuperar: true })}
+                          className={`text-sm ${claseEnlace}`}
+                        >
+                          ¿La olvidaste?
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="ingreso-clave"
+                        type={verClave ? 'text' : 'password'}
+                        autoComplete={modoRegistro ? 'new-password' : 'current-password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className={`${claseCampo} pr-12`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setVerClave((v) => !v)}
+                        aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                        className="absolute inset-y-0 right-0 w-12 flex items-center justify-center text-slate-600 hover:text-slate-900"
+                      >
+                        {verClave ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <button type="submit" disabled={procesando} className={claseBoton}>
+                  {procesando
+                    ? modoRegistro
+                      ? 'Enviando...'
+                      : 'Ingresando...'
+                    : modoRegistro
+                    ? db
+                      ? 'Enviarme el enlace'
+                      : 'Crear cuenta'
+                    : 'Ingresar'}
+                </button>
+              </form>
+
+              <div aria-live="polite">
+                {avisoMsg && (
+                  <div className="mt-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-xl px-3.5 py-2.5 font-semibold">
+                    {avisoMsg}
+                  </div>
+                )}
+                {errorMsg && (
+                  <div className="mt-4 text-sm text-red-900 bg-red-50 border border-red-300 rounded-xl px-3.5 py-2.5 font-semibold">
+                    {errorMsg}
+                  </div>
+                )}
+              </div>
+
+              {enlaceEnviadoA && (
+                <button type="button" onClick={() => irA()} className={`${claseBoton} mt-5`}>
+                  Volver al ingreso
+                </button>
+              )}
+
+              {!modoRegistro && !comoAdmin && !enlaceEnviadoA && (
+                <p className="mt-5 text-[15px] text-slate-600">
+                  ¿Es la primera vez que entrás?{' '}
+                  <button type="button" onClick={() => irA({ registro: true })} className={claseEnlace}>
+                    Creá tu cuenta
+                  </button>
+                </p>
+              )}
+
+              <div className="mt-6 pt-4 border-t border-slate-200 flex justify-between text-sm">
+                {enlaceEnviadoA ? (
                   <button
                     type="button"
-                    onClick={() => setVerClave((v) => !v)}
-                    aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    className="absolute inset-y-0 right-0 w-12 flex items-center justify-center text-slate-600 hover:text-slate-900"
+                    onClick={reenviarEnlace}
+                    disabled={procesando}
+                    className={`${claseEnlaceGris} disabled:opacity-60`}
                   >
-                    {verClave ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    {procesando ? 'Enviando...' : 'Enviar de nuevo'}
                   </button>
-                </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => irA({ admin: !modoRegistro && !comoAdmin })}
+                    className={claseEnlaceGris}
+                  >
+                    {modoRegistro || comoAdmin ? 'Volver al ingreso' : 'Soy administrador'}
+                  </button>
+                )}
+                <button type="button" onClick={onAbrirManual} className={claseEnlaceGris}>
+                  Ver guía
+                </button>
               </div>
-            )}
-
-            <button type="submit" disabled={procesando} className={claseBoton}>
-              {procesando
-                ? modoRegistro
-                  ? 'Enviando...'
-                  : 'Ingresando...'
-                : modoRegistro
-                ? db
-                  ? 'Enviarme el enlace'
-                  : 'Crear cuenta'
-                : 'Ingresar'}
-            </button>
-          </form>
-
-          <div aria-live="polite">
-            {avisoMsg && (
-              <div className="mt-4 text-sm text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-xl px-3.5 py-2.5 font-semibold">
-                {avisoMsg}
-              </div>
-            )}
-            {errorMsg && (
-              <div className="mt-4 text-sm text-red-900 bg-red-50 border border-red-300 rounded-xl px-3.5 py-2.5 font-semibold">
-                {errorMsg}
-              </div>
-            )}
-          </div>
-
-          {enlaceEnviadoA && (
-            <button type="button" onClick={() => irA()} className={`${claseBoton} mt-5`}>
-              Volver al ingreso
-            </button>
-          )}
-
-          {!modoRegistro && !comoAdmin && !enlaceEnviadoA && (
-            <p className="mt-5 text-[15px] text-slate-600">
-              ¿Es la primera vez que entrás?{' '}
-              <button type="button" onClick={() => irA({ registro: true })} className={claseEnlace}>
-                Creá tu cuenta
-              </button>
-            </p>
-          )}
-
-          <div className="mt-6 pt-4 border-t border-slate-200 flex justify-between text-sm">
-            {enlaceEnviadoA ? (
-              <button
-                type="button"
-                onClick={reenviarEnlace}
-                disabled={procesando}
-                className={`${claseEnlaceGris} disabled:opacity-60`}
-              >
-                {procesando ? 'Enviando...' : 'Enviar de nuevo'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => irA({ admin: !modoRegistro && !comoAdmin })}
-                className={claseEnlaceGris}
-              >
-                {modoRegistro || comoAdmin ? 'Volver al ingreso' : 'Soy administrador'}
-              </button>
-            )}
-            <button type="button" onClick={onAbrirManual} className={claseEnlaceGris}>
-              Ver guía
-            </button>
+            </div>
           </div>
         </div>
       </div>
