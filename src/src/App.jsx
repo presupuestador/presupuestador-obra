@@ -259,7 +259,7 @@ const RUBROS_PRINCIPALES_BASE = [
   { codigo: '01', nombre: '01. Implantación y trabajos preliminares' },
   { codigo: '02', nombre: '02. Cimentaciones y estructura HºAº' },
   { codigo: '03', nombre: '03. Mampostería y cerramientos' },
-  { codigo: '04', nombre: '04. Impermeabilizaciones y aislaciones' },
+  { codigo: '04', nombre: '04. Construcción en seco' },
   { codigo: '05', nombre: '05. Revoques' },
   { codigo: '06', nombre: '06. Contrapisos y carpetas' },
   { codigo: '07', nombre: '07. Pisos y revestimientos' },
@@ -1058,9 +1058,25 @@ function normalizarRubroPadre(nombre) {
   return formatearTextoOracion(conCero);
 }
 
+const RUBRO_MAMPOSTERIA = '03. Mampostería y cerramientos';
+const RUBRO_SECO = '04. Construcción en seco';
+
+// El rubro 04 juntaba albañilería, impermeabilizaciones y construcción en seco. Lo que todavía figura con
+// ese nombre viejo queda en 04 si es yeso, durlock o cielorraso, y si no pasa a 03. Cualquier otro rubro,
+// incluido el 04 nuevo elegido a mano, se respeta.
+function reubicarRubro04(rubroPadre, nombre) {
+  const rubro = normalizarTexto(rubroPadre || '');
+  if (!/^0?4\s*[.-]/.test(rubro) || !/albanil|impermeab/.test(rubro)) return rubroPadre;
+  const sub = normalizarTexto(nombre || '');
+  const esSeco =
+    /durlock|drywall|yeso|cielorraso|cielo raso|steel fram|placa cementicia|superboard|montante|solera/.test(sub) &&
+    !/ladrillo|ticholo|bloque|\bblock|impermeab|membrana/.test(sub);
+  return esSeco ? RUBRO_SECO : RUBRO_MAMPOSTERIA;
+}
+
 function inferirRubroPadre(receta) {
   if (receta?.rubroPadre && String(receta.rubroPadre).trim()) {
-    return normalizarRubroPadre(receta.rubroPadre);
+    return normalizarRubroPadre(reubicarRubro04(receta.rubroPadre, receta.rubro));
   }
   const txt = normalizarTexto(`${receta?.codigo || ''} ${receta?.rubro || ''}`);
   if (txt.includes('capataz') || txt.includes('admin') || txt.includes('prelimin') || txt.includes('excav') || txt.includes('suelo') || txt.includes('implant') || txt.includes('limpieza') || txt.includes('balasto'))
@@ -1068,9 +1084,9 @@ function inferirRubroPadre(receta) {
   if (txt.includes('platea') || txt.includes('patin') || txt.includes('viga') || txt.includes('pilar') || txt.includes('losa') || txt.includes('hormigon') || txt.includes('est-'))
     return '02. Cimentaciones y estructura HºAº';
   if (txt.includes('muro') || txt.includes('tabique') || txt.includes('ladrillo') || txt.includes('ticholo') || txt.includes('bloque') || txt.includes('mamp'))
-    return '03. Mampostería y cerramientos';
+    return RUBRO_MAMPOSTERIA;
   if (txt.includes('impermeab') || txt.includes('aisla') || txt.includes('membrana') || txt.includes('hidrof'))
-    return '04. Impermeabilizaciones y aislaciones';
+    return RUBRO_MAMPOSTERIA;
   if (txt.includes('revoq') || txt.includes('azotado') || txt.includes('rev-'))
     return '05. Revoques';
   if (txt.includes('contrapiso') || txt.includes('carpeta'))
@@ -1836,7 +1852,7 @@ function aplicarNombresPropios(lista = [], propios = {}) {
       // El nombre oficial queda como alias para no perder el vínculo de las obras guardadas
       nuevo.nombresAnteriores = Array.from(new Set([...(item.nombresAnteriores || []), item[campoNombre]]));
     }
-    if (cambio.rubroPadre) nuevo.rubroPadre = cambio.rubroPadre;
+    if (cambio.rubroPadre) nuevo.rubroPadre = reubicarRubro04(cambio.rubroPadre, nuevo[campoNombre]);
     return nuevo;
   });
 }
@@ -1848,7 +1864,9 @@ function aplicarNombresPropios(lista = [], propios = {}) {
 // ============================================================================
 function extraerSubrubrosDeObraGuardada(obra) {
   if (Array.isArray(obra?.subrubrosObra)) {
-    return obra.subrubrosObra;
+    return obra.subrubrosObra.map((sr) =>
+      sr ? { ...sr, rubroPadre: reubicarRubro04(sr.rubroPadre, sr.nombre) } : sr
+    );
   }
   const migrados = [];
   if (obra?.subrubrosPorItem && typeof obra.subrubrosPorItem === 'object') {
@@ -1861,7 +1879,7 @@ function extraerSubrubrosDeObraGuardada(obra) {
           id: sr.id || `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           codigo: sr.codigo || 'SUB',
           nombre: sr.nombre || 'Sub-rubro',
-          rubroPadre: sr.rubroPadre || nombrePadre,
+          rubroPadre: reubicarRubro04(sr.rubroPadre || nombrePadre, sr.nombre),
           unidad: sr.unidad || 'm²',
           cantidad: Number(sr.cantidad) || 1,
           precioUnitario: Number(sr.precioUnitario) || 0,
@@ -2076,6 +2094,7 @@ function construirRecetasEfectivas({
       scope: 'GLOBAL',
       ...f,
       ...(actual || {}),
+      rubroPadre: inferirRubroPadre(actual || f),
       unidad: f.unidad,
       rendimientoHs: f.rendimientoHs,
       precioBaseMat: f.precioBaseMat,
@@ -2314,11 +2333,8 @@ function nombrarSubrubrosPropios(lista, propios) {
   return lista.map((sr) => {
     const cambio = propios[sr.recetaId];
     if (!cambio) return sr;
-    return {
-      ...sr,
-      nombre: cambio.nombre ? formatearTextoOracion(cambio.nombre) : sr.nombre,
-      rubroPadre: cambio.rubroPadre || sr.rubroPadre
-    };
+    const nombre = cambio.nombre ? formatearTextoOracion(cambio.nombre) : sr.nombre;
+    return { ...sr, nombre, rubroPadre: reubicarRubro04(cambio.rubroPadre || sr.rubroPadre, nombre) };
   });
 }
 
@@ -2540,18 +2556,20 @@ export default function App() {
   });
   // Catálogo tal como lo ve quien ingresó: la empresa, con sus nombres propios; el administrador, el común.
   const nombresPropios = companyProfile.nombresPropios;
-  const masterCatalog = useMemo(
-    () =>
-      isAdminSession || !nombresPropios
-        ? catalogoComun
-        : {
-            ...catalogoComun,
-            nombresPropios,
-            insumos: aplicarNombresPropios(catalogoComun.insumos, nombresPropios.insumos),
-            recetas: aplicarNombresPropios(catalogoComun.recetas, nombresPropios.recetas)
-          },
-    [catalogoComun, nombresPropios, isAdminSession]
-  );
+  const masterCatalog = useMemo(() => {
+    const recetas = (catalogoComun.recetas || []).map((r) => ({
+      ...r,
+      rubroPadre: reubicarRubro04(r.rubroPadre, r.rubro)
+    }));
+    return isAdminSession || !nombresPropios
+      ? { ...catalogoComun, recetas }
+      : {
+          ...catalogoComun,
+          nombresPropios,
+          insumos: aplicarNombresPropios(catalogoComun.insumos, nombresPropios.insumos),
+          recetas: aplicarNombresPropios(recetas, nombresPropios.recetas)
+        };
+  }, [catalogoComun, nombresPropios, isAdminSession]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [proposals, setProposals] = useState([]);
 
