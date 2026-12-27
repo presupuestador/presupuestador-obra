@@ -10449,10 +10449,15 @@ function ordenarTareasNuevas(tareas, orden = []) {
   const lista = tareas.filter((t) => orden.includes(t.id));
   if (!lista.length) return tareas;
   tareas.filter((t) => !orden.includes(t.id)).forEach((t) => {
-    const i = lista.findIndex((x) => compararRubros(x, t) > 0);
+    // Una etapa nueva va justo después de la etapa anterior de la misma tarea
+    const previa = lista.map((x) => x.base).lastIndexOf(t.base);
+    const i = previa >= 0 ? previa + 1 : lista.findIndex((x) => compararRubros(x, t) > 0);
     lista.splice(i < 0 ? lista.length : i, 0, t);
   });
-  return lista;
+  // Las etapas de una misma tarea siempre van de la primera a la última
+  const etapas = {};
+  [...lista].sort((x, y) => x.etapa - y.etapa).forEach((t) => { (etapas[t.base] = etapas[t.base] || []).push(t); });
+  return lista.map((t) => etapas[t.base].shift());
 }
 
 // Rubro de albañilería con el que conviene que se superponga cada gremio
