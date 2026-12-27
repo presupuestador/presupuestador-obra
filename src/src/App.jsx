@@ -1805,7 +1805,8 @@ export default function App() {
       empresaCorreo:
         remoteProf.empresaCorreo || localProf.empresaCorreo || currentAccount.email || '',
       empresaTelefono: remoteProf.empresaTelefono || localProf.empresaTelefono || '',
-      empresaLogo: remoteProf.empresaLogo || localProf.empresaLogo || ''
+      empresaLogo: remoteProf.empresaLogo || localProf.empresaLogo || '',
+      opcionesAbertura: remoteProf.opcionesAbertura || localProf.opcionesAbertura || null
     };
 
     setCompanyProfile(combinado);
@@ -7309,9 +7310,12 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
           factor={factorMoneda}
           simbolo={simboloMoneda(config.moneda)}
           onClose={() => setAberturasOpen(false)}
+          opciones={companyProfile.opcionesAbertura || OPCIONES_ABERTURA}
+          onGuardarOpciones={(opcionesAbertura) => guardarPerfilEmpresaPersistente({ opcionesAbertura })}
+          cargadas={subrubrosObra.filter((x) => / m$/.test(x.nombre) && !x.recetaId && esAbertura(x))}
+          onQuitar={(id) => setSubrubrosObra((prev) => prev.filter((x) => x.id !== id))}
           onAgregar={(item) => {
             setSubrubrosObra((prev) => unificarSubrubrosDuplicados([...prev, item]).lista);
-            setAberturasOpen(false);
             mostrarToast('Abertura agregada al presupuesto');
           }}
         />
@@ -8956,19 +8960,21 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
 // ============================================================================
 const esAbertura = (x) => /carpinter|abertura/.test(normalizarTexto(x.rubroPadre)) || /^(puerta|ventana|porton|abertura)/.test(normalizarTexto(x.nombre));
 
-// [etiqueta, factor]. Valores orientativos, ajustables
+// [título, [[opción, factor]]]. En "material" el número es el precio base en US$/m². Valores orientativos
 const OPCIONES_ABERTURA = {
-  material: ['Material', [['Aluminio', 220], ['Madera', 200], ['Hierro', 180], ['Vidrio', 260]]],
+  material: ['Material', [['Aluminio', 220], ['Madera', 200], ['Hierro', 180], ['Vidrio', 260], ['PVC', 240]]],
   tipo: ['Tipo', [['Ventana', 1], ['Puerta', 1.15], ['Portón', 1.2]]],
   apertura: ['Apertura', [['Batiente', 1], ['Corrediza', 1], ['Tabaquera', 1.05], ['Guillotina', 1.2], ['Basculante', 1.25], ['Oscilobatiente', 1.35], ['Fija', 0.7]]],
   vidrio: ['Vidrio', [['Simple', 1], ['DVH', 1.25], ['Esmerilado', 1.08], ['Sin vidrio', 0.85]]],
-  linea: ['Armado', [['Simple', 1], ['Monoblock', 1.2]]]
+  sistema: ['Sistema', [['Común', 1], ['Monoblock', 1.2]]],
+  color: ['Color', [['Blanco', 1], ['Anolok', 1.12], ['Gris', 1.08]]]
 };
-const factorDe = (campo, valor) => OPCIONES_ABERTURA[campo][1].find(([n]) => n === valor)[1];
-const factorCombinado = (c) => ['tipo', 'apertura', 'vidrio', 'linea'].reduce((f, k) => f * factorDe(k, c[k]), 1);
+const BASICAS = { tipo: 'Ventana', apertura: 'Batiente', vidrio: 'Simple', sistema: 'Común', color: 'Blanco' };
+const factorDe = (ops, campo, valor) => ops[campo]?.[1].find(([n]) => n === valor)?.[1] ?? 1;
+const factorCombinado = (ops, c) => Object.keys(ops).filter((k) => k !== 'material').reduce((f, k) => f * factorDe(ops, k, c[k]), 1);
 
 // Busca en el catálogo la abertura más parecida y ajusta su precio a la combinación pedida
-function precioRecomendado(catalogo, sel) {
+function precioRecomendado(catalogo, ops, sel) {
   let mejor = null;
   catalogo.forEach((x) => {
     const nombre = normalizarTexto(x.nombre);
@@ -8979,74 +8985,139 @@ function precioRecomendado(catalogo, sel) {
       if (!d) return;
       area = Number(d[1]) * Number(d[2]);
     }
-    const ref = { tipo: 'Ventana', apertura: 'Batiente', vidrio: 'Simple', linea: 'Simple' };
+    const ref = { ...BASICAS };
     let puntos = 0;
-    Object.keys(ref).forEach((k) => {
-      const hallado = OPCIONES_ABERTURA[k][1].find(([n]) => n !== 'Simple' && nombre.includes(normalizarTexto(n)));
+    Object.keys(ops).filter((k) => k !== 'material').forEach((k) => {
+      const hallado = ops[k][1].find(([n]) => n !== BASICAS[k] && nombre.includes(normalizarTexto(n)));
       if (!hallado) return;
       ref[k] = hallado[0];
       puntos += hallado[0] === sel[k] ? 2 : -1;
     });
     if (area > 0 && x.unitarioConBeneficio > 0 && (!mejor || puntos > mejor.puntos)) {
       const mo = x.moUnit / (x.matUnit + x.moUnit);
-      mejor = { puntos, precio: (x.unitarioConBeneficio / area) * (factorCombinado(sel) / factorCombinado(ref)), origen: x.nombre, moPct: mo >= 0 ? mo : 0.1, rubroPadre: x.rubroPadre };
+      mejor = { puntos, precio: (x.unitarioConBeneficio / area) * (factorCombinado(ops, sel) / factorCombinado(ops, ref)), origen: x.nombre, moPct: mo >= 0 ? mo : 0.1, rubroPadre: x.rubroPadre };
     }
   });
-  return mejor || { precio: factorDe('material', sel.material) * factorCombinado(sel), origen: null, moPct: 0.1, rubroPadre: '09. Carpinterías y aberturas' };
+  return mejor || { precio: factorDe(ops, 'material', sel.material) * factorCombinado(ops, sel), origen: null, moPct: 0.1, rubroPadre: '09. Carpinterías y aberturas' };
 }
 
-function AberturasModal({ catalogo, factor, simbolo, onClose, onAgregar }) {
-  const [sel, setSel] = useState({ material: 'Aluminio', tipo: 'Ventana', apertura: 'Corrediza', vidrio: 'Simple', linea: 'Simple' });
+function AberturasModal({ catalogo, factor, simbolo, opciones, onGuardarOpciones, cargadas, onQuitar, onClose, onAgregar }) {
+  const [ops, setOps] = useState(opciones);
+  const [elegido, setElegido] = useState({ ...BASICAS, material: 'Aluminio', apertura: 'Corrediza' });
   const [medidas, setMedidas] = useState({ cantidad: 1, ancho: 1.2, alto: 1.2 });
   const [manual, setManual] = useState(null);
-  const rec = precioRecomendado(catalogo, sel);
+  const [editando, setEditando] = useState(false);
+  const [nuevas, setNuevas] = useState({});
+  const sel = Object.fromEntries(Object.entries(ops).map(([k, [, lista]]) => [k, lista.some(([n]) => n === elegido[k]) ? elegido[k] : lista[0]?.[0] || '']));
+  const rec = precioRecomendado(catalogo, ops, sel);
   const m2 = manual ?? Number((rec.precio * factor).toFixed(2));
   const unitario = m2 * medidas.ancho * medidas.alto;
   const caja = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-semibold';
+  const guardar = (nuevo) => { setOps(nuevo); onGuardarOpciones(nuevo); };
+
+  const sumarOpcion = (campo) => {
+    const nombre = String(nuevas[campo] || '').trim();
+    if (!nombre || ops[campo][1].some(([n]) => normalizarTexto(n) === normalizarTexto(nombre))) return;
+    guardar({ ...ops, [campo]: [ops[campo][0], [...ops[campo][1], [nombre, campo === 'material' ? 200 : 1]]] });
+    setNuevas({ ...nuevas, [campo]: '' });
+  };
+  const sumarCaracteristica = () => {
+    const titulo = String(nuevas.titulo || '').trim();
+    if (!titulo) return;
+    guardar({ ...ops, [`extra${Date.now()}`]: [titulo, [['Común', 1]]] });
+    setNuevas({ ...nuevas, titulo: '' });
+  };
 
   const agregar = () => {
     if (!(unitario > 0) || !(medidas.cantidad > 0)) return;
     const usd = Number((unitario / factor).toFixed(4));
+    const extras = Object.keys(ops).filter((k) => k.startsWith('extra')).map((k) => `, ${ops[k][0]}: ${sel[k]}`).join('');
     onAgregar({
       id: 'sr-' + Date.now(), codigo: '', recetaId: null, referenciasCalc: [], scope: 'PRIVATE',
-      nombre: `${sel.tipo} ${sel.material.toLowerCase()} ${sel.apertura.toLowerCase()}, vidrio: ${sel.vidrio.toLowerCase()}, ${sel.linea.toLowerCase()} ${medidas.ancho}x${medidas.alto} m`,
+      nombre: `${sel.tipo} ${sel.material} ${sel.apertura}, vidrio: ${sel.vidrio}, sistema: ${sel.sistema}, color: ${sel.color}${extras} ${medidas.ancho}x${medidas.alto} m`,
       rubroPadre: rec.rubroPadre, unidad: 'u', cantidad: medidas.cantidad, precioUnitario: usd, precioManualUsd: usd, moPct: rec.moPct
     });
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 print:hidden">
-      <div className="bg-white rounded-2xl w-full max-w-xl p-5 space-y-3 text-xs shadow-2xl max-h-[92vh] overflow-y-auto">
-        <div className="flex justify-between">
-          <h3 className="font-extrabold text-base">Aberturas</h3>
+      <div className="bg-white rounded-2xl w-full max-w-2xl p-5 space-y-3 text-xs shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-extrabold text-base mr-auto">Aberturas</h3>
+          <button type="button" onClick={() => setEditando(!editando)} className="font-bold text-indigo-700">{editando ? 'Volver' : 'Editar características'}</button>
           <button type="button" onClick={onClose} aria-label="Cerrar"><X className="w-5 h-5" /></button>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {Object.entries(OPCIONES_ABERTURA).map(([campo, [titulo, lista]]) => (
-            <label key={campo} className="font-bold text-slate-600">{titulo}
-              <select value={sel[campo]} onChange={(e) => { setSel({ ...sel, [campo]: e.target.value }); setManual(null); }} className={caja}>
-                {lista.map(([n]) => <option key={n}>{n}</option>)}
-              </select>
-            </label>
-          ))}
-        </div>
-        <div className="grid grid-cols-4 gap-2">
-          {[['cantidad', 'Cantidad'], ['ancho', 'Ancho (m)'], ['alto', 'Alto (m)']].map(([campo, titulo]) => (
-            <label key={campo} className="font-bold text-slate-600">{titulo}
-              <DecimalTextInput value={medidas[campo]} onValueChange={(v) => setMedidas((p) => ({ ...p, [campo]: v }))} className={`${caja} text-right`} />
-            </label>
-          ))}
-          <label className="font-bold text-slate-600">{simbolo} por m²
-            <DecimalTextInput value={m2} onValueChange={(v) => setManual(v)} className={`${caja} text-right`} />
-          </label>
-        </div>
-        <p className={rec.origen ? 'text-emerald-700' : 'text-amber-700 font-bold'}>
-          {rec.origen ? `Precio recomendado a partir de: ${rec.origen}` : 'Sin referencia en el catálogo: precio orientativo, verificalo.'}
-        </p>
-        <div className="flex justify-between items-center border-t pt-3">
-          <div>Cada una: <b>{simbolo} {unitario.toFixed(2)}</b>. Total: <b>{simbolo} {(unitario * medidas.cantidad).toFixed(2)}</b></div>
-          <button type="button" onClick={agregar} className="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Agregar</button>
-        </div>
+
+        {editando ? (
+          <div className="space-y-3">
+            <p className="text-slate-500">En Material el número es el precio base en US$/m². En el resto es un coeficiente (1 = sin recargo, 1.2 = 20% más).</p>
+            {Object.entries(ops).map(([campo, [titulo, lista]]) => (
+              <div key={campo} className="border rounded-xl p-2 space-y-1">
+                <b>{titulo}</b>
+                {lista.map(([nombre, valor], i) => (
+                  <div key={nombre} className="flex items-center gap-2">
+                    <span className="flex-1">{nombre}</span>
+                    <DecimalTextInput value={valor} onValueChange={(v) => guardar({ ...ops, [campo]: [titulo, lista.map((o, j) => (j === i ? [nombre, v] : o))] })} className="w-20 border rounded px-2 py-0.5 text-right" />
+                    <button type="button" disabled={lista.length === 1} onClick={() => guardar({ ...ops, [campo]: [titulo, lista.filter((_, j) => j !== i)] })} className="text-rose-600">Quitar</button>
+                  </div>
+                ))}
+                <div className="flex gap-2">
+                  <input value={nuevas[campo] || ''} onChange={(e) => setNuevas({ ...nuevas, [campo]: e.target.value })} placeholder="Nueva opción" className="flex-1 border rounded px-2 py-1" />
+                  <button type="button" onClick={() => sumarOpcion(campo)} className="font-bold text-blue-600">+ Opción</button>
+                </div>
+              </div>
+            ))}
+            <div className="flex gap-2">
+              <input value={nuevas.titulo || ''} onChange={(e) => setNuevas({ ...nuevas, titulo: e.target.value })} placeholder="Nueva característica (ej: Mosquitero)" className="flex-1 border rounded px-2 py-1" />
+              <button type="button" onClick={sumarCaracteristica} className="font-bold text-blue-600">+ Característica</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {Object.entries(ops).map(([campo, [titulo, lista]]) => (
+                <label key={campo} className="font-bold text-slate-600">{titulo}
+                  <select value={sel[campo]} onChange={(e) => { setElegido({ ...sel, [campo]: e.target.value }); setManual(null); }} className={caja}>
+                    {lista.map(([n]) => <option key={n}>{n}</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {[['cantidad', 'Cantidad'], ['ancho', 'Ancho (m)'], ['alto', 'Alto (m)']].map(([campo, titulo]) => (
+                <label key={campo} className="font-bold text-slate-600">{titulo}
+                  <DecimalTextInput value={medidas[campo]} onValueChange={(v) => setMedidas((p) => ({ ...p, [campo]: v }))} className={`${caja} text-right`} />
+                </label>
+              ))}
+              <label className="font-bold text-slate-600">{simbolo} por m²
+                <DecimalTextInput value={m2} onValueChange={(v) => setManual(v)} className={`${caja} text-right`} />
+              </label>
+            </div>
+            <p className={rec.origen ? 'text-emerald-700' : 'text-amber-700 font-bold'}>
+              {rec.origen ? `Precio recomendado a partir de: ${rec.origen}` : 'Sin referencia en el catálogo: precio orientativo, verificalo.'}
+            </p>
+            <div>Cada una: <b>{simbolo} {unitario.toFixed(2)}</b>. Total: <b>{simbolo} {(unitario * medidas.cantidad).toFixed(2)}</b></div>
+
+            {cargadas.length > 0 && (
+              <div className="border rounded-xl divide-y">
+                <div className="px-2 py-1 font-bold bg-slate-100">Listado de aberturas</div>
+                {cargadas.map((c) => (
+                  <div key={c.id} className="px-2 py-1.5 flex items-center gap-2">
+                    <span className="flex-1">{c.nombre}</span>
+                    <b>{c.cantidad} u</b>
+                    <span className="w-24 text-right">{simbolo} {(c.cantidad * c.precioUnitario * factor).toFixed(2)}</span>
+                    <button type="button" onClick={() => onQuitar(c.id)} aria-label="Quitar" className="text-rose-600"><Trash2 className="w-3.5 h-3.5" /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 border-t pt-3">
+              <button type="button" onClick={agregar} className="px-4 py-2 rounded-xl border border-blue-600 text-blue-700 font-bold">Agregar más</button>
+              <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Terminar</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
