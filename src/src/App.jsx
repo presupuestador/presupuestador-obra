@@ -7314,9 +7314,11 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
           onGuardarOpciones={(opcionesAbertura) => guardarPerfilEmpresaPersistente({ opcionesAbertura })}
           cargadas={subrubrosObra.filter((x) => / m$/.test(x.nombre) && !x.recetaId && esAbertura(x))}
           onQuitar={(id) => setSubrubrosObra((prev) => prev.filter((x) => x.id !== id))}
-          onAgregar={(item) => {
-            setSubrubrosObra((prev) => unificarSubrubrosDuplicados([...prev, item]).lista);
-            mostrarToast('Abertura agregada al presupuesto');
+          onAgregar={(item, idEditado) => {
+            setSubrubrosObra((prev) => unificarSubrubrosDuplicados(
+              idEditado ? prev.map((x) => (x.id === idEditado ? { ...item, id: idEditado } : x)) : [...prev, item]
+            ).lista);
+            mostrarToast(idEditado ? 'Abertura actualizada' : 'Abertura agregada al presupuesto');
           }}
         />
       )}
@@ -9008,6 +9010,23 @@ function AberturasModal({ catalogo, factor, simbolo, opciones, onGuardarOpciones
   const [manual, setManual] = useState(null);
   const [editando, setEditando] = useState(false);
   const [nuevas, setNuevas] = useState({});
+  const [editId, setEditId] = useState(null);
+
+  const editar = (c) => {
+    const nombre = normalizarTexto(c.nombre);
+    const d = nombre.match(/(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?) m$/);
+    const ancho = Number(d?.[1]) || 1;
+    const alto = Number(d?.[2]) || 1;
+    // Las cargadas antes no guardaban la elección: se recupera desde el nombre
+    const desdeNombre = Object.fromEntries(Object.entries(ops).map(([k, [titulo, lista]]) => {
+      const prefijo = ['vidrio', 'sistema', 'color'].includes(k) || k.startsWith('extra') ? `${normalizarTexto(titulo)}: ` : '';
+      return [k, lista.find(([n]) => nombre.includes(prefijo + normalizarTexto(n)))?.[0]];
+    }));
+    setElegido(c.abertura || desdeNombre);
+    setMedidas({ cantidad: parseNumeroSeguro(c.cantidad), ancho, alto });
+    setManual(Number(((c.precioUnitario * factor) / (ancho * alto)).toFixed(2)));
+    setEditId(c.id);
+  };
   const sel = Object.fromEntries(Object.entries(ops).map(([k, [, lista]]) => [k, lista.some(([n]) => n === elegido[k]) ? elegido[k] : lista[0]?.[0] || '']));
   const rec = precioRecomendado(catalogo, ops, sel);
   const m2 = manual ?? Number((rec.precio * factor).toFixed(2));
@@ -9033,15 +9052,17 @@ function AberturasModal({ catalogo, factor, simbolo, opciones, onGuardarOpciones
     const usd = Number((unitario / factor).toFixed(4));
     const extras = Object.keys(ops).filter((k) => k.startsWith('extra')).map((k) => `, ${ops[k][0]}: ${sel[k]}`).join('');
     onAgregar({
-      id: 'sr-' + Date.now(), codigo: '', recetaId: null, referenciasCalc: [], scope: 'PRIVATE',
+      id: 'sr-' + Date.now(), codigo: '', recetaId: null, referenciasCalc: [], scope: 'PRIVATE', abertura: sel,
       nombre: `${sel.tipo} ${sel.material} ${sel.apertura}, vidrio: ${sel.vidrio}, sistema: ${sel.sistema}, color: ${sel.color}${extras} ${medidas.ancho}x${medidas.alto} m`,
       rubroPadre: rec.rubroPadre, unidad: 'u', cantidad: medidas.cantidad, precioUnitario: usd, precioManualUsd: usd, moPct: rec.moPct
-    });
+    }, editId);
+    setEditId(null);
+    setManual(null);
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 print:hidden">
-      <div className="bg-white rounded-2xl w-full max-w-2xl p-5 space-y-3 text-xs shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl w-full max-w-6xl p-5 space-y-3 text-xs shadow-2xl max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-extrabold text-base mr-auto">Aberturas</h3>
           <button type="button" onClick={() => setEditando(!editando)} className="font-bold text-indigo-700">{editando ? 'Volver' : 'Editar características'}</button>
@@ -9099,21 +9120,46 @@ function AberturasModal({ catalogo, factor, simbolo, opciones, onGuardarOpciones
             <div>Cada una: <b>{simbolo} {unitario.toFixed(2)}</b>. Total: <b>{simbolo} {(unitario * medidas.cantidad).toFixed(2)}</b></div>
 
             {cargadas.length > 0 && (
-              <div className="border rounded-xl divide-y">
-                <div className="px-2 py-1 font-bold bg-slate-100">Listado de aberturas</div>
-                {cargadas.map((c) => (
-                  <div key={c.id} className="px-2 py-1.5 flex items-center gap-2">
-                    <span className="flex-1">{c.nombre}</span>
-                    <b>{c.cantidad} u</b>
-                    <span className="w-24 text-right">{simbolo} {(c.cantidad * c.precioUnitario * factor).toFixed(2)}</span>
-                    <button type="button" onClick={() => onQuitar(c.id)} aria-label="Quitar" className="text-rose-600"><Trash2 className="w-3.5 h-3.5" /></button>
-                  </div>
-                ))}
+              <div className="border rounded-xl overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-slate-100 text-[10px] uppercase text-slate-600">
+                    <tr>
+                      <th className="text-left px-2 py-1.5">Listado de aberturas</th>
+                      <th className="text-right px-2">Cant.</th>
+                      <th className="text-right px-2">Precio unitario</th>
+                      <th className="text-right px-2">Precio total</th>
+                      <th className="px-2">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {cargadas.map((c) => (
+                      <tr key={c.id} className={c.id === editId ? 'bg-blue-50' : ''}>
+                        <td className="px-2 py-1.5">{c.nombre}</td>
+                        <td className="text-right px-2 font-bold">{c.cantidad}</td>
+                        <td className="text-right px-2 whitespace-nowrap">{simbolo} {(c.precioUnitario * factor).toFixed(2)}</td>
+                        <td className="text-right px-2 whitespace-nowrap font-bold">{simbolo} {(c.cantidad * c.precioUnitario * factor).toFixed(2)}</td>
+                        <td className="px-2 text-center whitespace-nowrap">
+                          <button type="button" onClick={() => editar(c)} className="text-indigo-700 font-bold mr-3">Editar</button>
+                          <button type="button" onClick={() => { onQuitar(c.id); if (c.id === editId) setEditId(null); }} className="text-rose-600 font-bold">Quitar</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-slate-800 text-white font-bold">
+                    <tr>
+                      <td className="px-2 py-1.5">Total de aberturas</td>
+                      <td className="text-right px-2">{cargadas.reduce((a, c) => a + parseNumeroSeguro(c.cantidad), 0)}</td>
+                      <td></td>
+                      <td className="text-right px-2 whitespace-nowrap">{simbolo} {cargadas.reduce((a, c) => a + c.cantidad * c.precioUnitario * factor, 0).toFixed(2)}</td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
               </div>
             )}
 
             <div className="flex justify-end gap-2 border-t pt-3">
-              <button type="button" onClick={agregar} className="px-4 py-2 rounded-xl border border-blue-600 text-blue-700 font-bold">Agregar más</button>
+              <button type="button" onClick={agregar} className="px-4 py-2 rounded-xl border border-blue-600 text-blue-700 font-bold">{editId ? 'Guardar cambios' : 'Agregar más'}</button>
               <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Terminar</button>
             </div>
           </>
