@@ -56,6 +56,11 @@ import {
   EyeOff
 } from 'lucide-react';
 import fondoIngreso from './ingreso-obra.jpg';
+import guiaPaso1 from './guia/paso-1.webp';
+import guiaPaso2 from './guia/paso-2.webp';
+import guiaPaso3 from './guia/paso-3.webp';
+import guiaPaso4 from './guia/paso-4.webp';
+import guiaPaso5 from './guia/paso-5.webp';
 
 // ============================================================================
 // INICIALIZACIÓN SEGURA DE FIREBASE
@@ -666,11 +671,11 @@ function asegurarModuloHierroEnCatalogo(catalogo) {
 }
 
 const MANUAL_PLACAS = [
-  { titulo: '1. Logo Fijo y Perfil de Empresa', texto: 'Hacé clic arriba a la izquierda en "Subir logo" para guardar el logo de tu empresa para siempre en tu cuenta. En la pestaña Obra completá Nombre, Representante firmante, RUT, Dirección, Correo y Teléfono: quedan por defecto para todos tus presupuestos.' },
-  { titulo: '2. Matriz Excel (rendimientos + materiales.xlsx)', texto: 'Desde Administrador podés importar tu planilla matriz (A: Rubro, B: Detalle, C: Sub-rubro, D: Unidad, E: Jornal Peón, F: Jornal Oficial, G+: Materiales y precios en Fila 2). Al crear rubros o materiales nuevos se agregan automáticamente al final y podés descargar el Excel actualizado.' },
-  { titulo: '3. Unificación de Repetidos sin Pérdida', texto: 'Al importar el Excel o desde "Unificar Repetidos / Similares" en Admin, podés fusionar copias repetidas o escritas distinto en un solo ítem oficial: ningún constructor pierde esos rubros ni sus metrajes en presupuestos guardados.' },
-  { titulo: '4. Cronograma Gantt con Jornales y Cuadrillas (A / S / E)', texto: 'El Gantt calcula automáticamente los jornales desde la Mano de Obra de cada ítem. Asigná gremio (A Albañilería, S Sanitaria, E Eléctrica), cuadrilla (jornales/día) y semana de inicio: arriba verás las 3 filas con la gente por día de cada gremio en cada semana.' },
-  { titulo: '5. Impresión Minimalista Bicromática', texto: 'Al tocar Imprimir se genera una hoja sobria y bicromática con tu logo, datos de empresa y cliente, un solo renglón limpio por ítem con columna LLSS (sin códigos ni recuadros) y la firma del representante al pie.' }
+  { titulo: '1. Tu empresa, con tu logo', texto: 'Subí tu logo arriba a la izquierda y completá en Obra los datos de tu empresa: nombre, representante, RUT, dirección, correo y teléfono. Se cargan una sola vez. Cada presupuesto sale personalizado con tu logo y tus datos, pronto para enviar a tu cliente.', imagen: guiaPaso1, alt: 'Logo de la empresa en la cabecera y datos de la empresa en la pestaña Obra' },
+  { titulo: '2. Precios y rendimientos a tu medida', texto: 'Arrancás con precios y rendimientos recomendados, y todo se puede editar. En Insumos cargá los precios de tus proveedores. En Recetas ajustá los rendimientos a los de tu empresa o creá rubros nuevos completos, con sus materiales y su mano de obra.', imagen: guiaPaso2, alt: 'Precio de un material en Insumos y botones para editar o crear en Recetas' },
+  { titulo: '3. Calculadora con referencias', texto: 'En Presupuesto, tocá “+ref” y cargá las medidas de cada parte con su nombre, por ejemplo “Muro norte”. La calculadora suma los m² y guarda las referencias, así podés revisarlas y corregirlas cuando quieras. También podés agregar, modificar o eliminar rubros.', imagen: guiaPaso3, alt: 'Calculadora de metrajes con tres muros y el total en m²' },
+  { titulo: '4. Cronograma Gantt automático', texto: 'El Gantt se arma solo a partir de tu presupuesto. Cambiá las personas por día de cada tarea y la barra se ajusta. Podés dividirla en hasta 8 etapas, moverla de fecha y cambiar el orden de los rubros. Arriba ves cuántas personas de cada gremio hay por día.', imagen: guiaPaso4, alt: 'Cronograma Gantt con personas por día, etapas y barras' },
+  { titulo: '5. Impresión lista para tu cliente', texto: 'Tocá Imprimir y guardalo como PDF: un presupuesto claro, profesional y completo, con cantidad, precio unitario, subtotal y LLSS de cada rubro. Incluye los totales con IVA, el plazo de obra, la validez y la firma de tu representante.', imagen: guiaPaso5, alt: 'Presupuesto impreso con logo, cantidades, unitario, subtotal y LLSS' }
 ];
 
 // ============================================================================
@@ -8234,9 +8239,32 @@ function CurrencySwitcher({ moneda, onChange }) {
 
 function ModalVisorManual({ placaIdx, setPlacaIdx, onClose }) {
   const actual = MANUAL_PLACAS[placaIdx] || MANUAL_PLACAS[0];
+  const [ampliada, setAmpliada] = useState(false);
+
+  if (ampliada) {
+    return (
+      <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col print:hidden">
+        <div className="flex items-center justify-between gap-3 px-4 py-2 text-white">
+          <span className="text-sm font-semibold">{actual.titulo}</span>
+          <button
+            type="button"
+            onClick={() => setAmpliada(false)}
+            className="px-3 py-2 rounded-lg bg-white text-slate-900 text-sm font-semibold shrink-0"
+          >
+            Volver a la guía
+          </button>
+        </div>
+        {/* En el celular la captura queda a tamaño legible y se recorre con el dedo */}
+        <div className="flex-1 overflow-auto">
+          <img src={actual.imagen} alt={actual.alt} className="block mx-auto w-[760px] max-w-none lg:w-[1100px]" />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 print:hidden">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4 print:hidden">
+      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-full overflow-y-auto p-4 sm:p-6 space-y-3 shadow-2xl">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase text-blue-600">
             Guía Rápida ({placaIdx + 1}/{MANUAL_PLACAS.length})
@@ -8247,7 +8275,15 @@ function ModalVisorManual({ placaIdx, setPlacaIdx, onClose }) {
         </div>
         <h3 className="text-lg font-bold text-slate-900">{actual.titulo}</h3>
         <p className="text-sm text-slate-600 leading-relaxed">{actual.texto}</p>
-        <div className="flex items-center justify-between pt-2">
+        <button
+          type="button"
+          onClick={() => setAmpliada(true)}
+          className="block w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-200"
+        >
+          <img key={actual.imagen} src={actual.imagen} alt={actual.alt} className="block w-full aspect-[25/18] max-h-[50vh] object-contain" />
+          <span className="block bg-white py-1.5 text-xs font-semibold text-blue-700">Tocá la imagen para ampliarla</span>
+        </button>
+        <div className="flex items-center justify-between pt-1">
           <button
             type="button"
             disabled={placaIdx === 0}
