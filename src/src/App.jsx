@@ -26,6 +26,7 @@ import {
 import {
   Calculator,
   Building2,
+  Briefcase,
   Package,
   Layers,
   CalendarRange,
@@ -279,6 +280,11 @@ const INITIAL_COMPANY_PROFILE = {
   empresaTelefono: '',
   empresaLogo: ''
 };
+
+// Lo que cada empresa puede dejar elegido en "Mi empresa" para sus presupuestos nuevos
+const CAMPOS_VALORES_NUEVOS = ['moneda', 'beneficioPct', 'vigenciaDias', 'rendimientoMoPct'];
+const valoresParaObraNueva = (perfil) =>
+  Object.fromEntries(CAMPOS_VALORES_NUEVOS.map((c) => [c, perfil?.valoresNuevos?.[c] ?? INITIAL_CONFIG[c]]));
 
 const INITIAL_CONFIG = {
   codigo: 581,
@@ -2513,7 +2519,7 @@ export default function App() {
   const [currentAccount, setCurrentAccount] = useState(null);
   const [companyProfile, setCompanyProfile] = useState(INITIAL_COMPANY_PROFILE);
   const [isAdminSession, setIsAdminSession] = useState(false);
-  // 0: Presupuesto, 2: Insumos, 3: Recetas, 4: Gantt, 5: Admin, 6: Obra
+  // 0: Presupuesto, 1: Mi empresa, 2: Insumos, 3: Recetas, 4: Gantt, 5: Admin, 6: Obra
   const [vistaActiva, setVistaActiva] = useState(0);
 
   const [systemSettings, setSystemSettings] = useState(INITIAL_SETTINGS);
@@ -2607,6 +2613,7 @@ export default function App() {
   const [mostrarTodosInsumos, setMostrarTodosInsumos] = useState(false);
   const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
   // Doble clic para renombrar insumos/sub-rubros + edición con botón Editar/Guardar + modos de impresión
+  const [obraParaImprimir, setObraParaImprimir] = useState(null);
   const [printMode, setPrintMode] = useState('PRESUPUESTO'); // 'PRESUPUESTO' | 'GANTT' | 'MATERIALES' | 'RECETAS'
   const [editingInsumoId, setEditingInsumoId] = useState(null);
   const [editingInsumoNombre, setEditingInsumoNombre] = useState('');
@@ -2704,7 +2711,8 @@ export default function App() {
       empresaLogo: remoteProf.empresaLogo || localProf.empresaLogo || '',
       opcionesAbertura: remoteProf.opcionesAbertura || localProf.opcionesAbertura || null,
       nombresPropios: remoteProf.nombresPropios || localProf.nombresPropios || null,
-      catalogoPropio: remoteProf.catalogoPropio || localProf.catalogoPropio || null
+      catalogoPropio: remoteProf.catalogoPropio || localProf.catalogoPropio || null,
+      valoresNuevos: remoteProf.valoresNuevos || localProf.valoresNuevos || null
     };
 
     setCompanyProfile(combinado);
@@ -3647,7 +3655,7 @@ export default function App() {
 
   // Monto real de cada obra de la lista: el mismo cálculo que se ve al abrirla
   const montosObras = useMemo(() => {
-    if (!modalMisObrasOpen) return new Map();
+    if (!modalMisObrasOpen && vistaActiva !== 1) return new Map();
     return new Map(
       userWorks.map((obra) => {
         const { cfg, totales } = calcularObraGuardada(obra, masterCatalog, {
@@ -3657,7 +3665,7 @@ export default function App() {
         return [obra.id, formatMoney(totales.totalCostoObra, cfg, 0)];
       })
     );
-  }, [modalMisObrasOpen, userWorks, masterCatalog, currentAccount, isAdminSession]);
+  }, [modalMisObrasOpen, vistaActiva, userWorks, masterCatalog, currentAccount, isAdminSession]);
 
   const actualizarPreciosDeObra = () => {
     const { datos, totales } = renovarPreciosFijados(
@@ -4088,6 +4096,26 @@ export default function App() {
       window.print();
     }, 120);
   };
+
+  // "Mi empresa": abre una obra de la lista sin perder lo último escrito en la que estaba abierta
+  const guardarObraPendienteYa = () => {
+    if (!saveTimerRef.current) return;
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = null;
+    guardadoObraPendienteRef.current?.();
+  };
+  const abrirObraDeLista = (obra) => {
+    if (obra.id === activeWorkId) return;
+    guardarObraPendienteYa();
+    cargarObraEnMemoria(obra);
+  };
+
+  // La impresión espera a que la obra elegida esté cargada en pantalla
+  useEffect(() => {
+    if (!obraParaImprimir || obraParaImprimir !== activeWorkId) return;
+    setObraParaImprimir(null);
+    imprimirVistaActiva();
+  }, [obraParaImprimir, activeWorkId]);
 
   const actualizarPrecioInsumoConValidacion = async (insObj, nuevoPrecioUsdRaw) => {
     if (!insObj?.id) return;
@@ -4907,6 +4935,7 @@ export default function App() {
       firebaseUid: fbUser.uid,
       config: {
         ...INITIAL_CONFIG,
+        ...valoresParaObraNueva(companyProfile),
         codigo: nuevoCodigo,
         proyecto: `OBRA NUEVA #${nuevoCodigo}`,
         superficie: 120,
@@ -5173,6 +5202,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
         { id: 2, label: 'Insumos', icon: Package }
       ]
     : [
+        { id: 1, label: 'Mi empresa', icon: Briefcase },
         { id: 6, label: 'Obra', icon: Building2 },
         { id: 0, label: 'Presupuesto', icon: FileText },
         { id: 2, label: 'Insumos', icon: Package },
@@ -5846,7 +5876,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
             esPresupuestoFijo ? 'min-h-0 flex flex-col overflow-hidden' : ''
           }`}
         >
-          {!isAdminSession && vistaActiva !== 5 && (
+          {!isAdminSession && vistaActiva !== 5 && vistaActiva !== 1 && (
             <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 shrink-0">
               <CompactKpiButton
                 label="Costo Directo"
@@ -5880,6 +5910,50 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 highlight
               />
             </section>
+          )}
+
+          {/* ====================================================================
+              PESTAÑA "MI EMPRESA"
+          ==================================================================== */}
+          {vistaActiva === 1 && !isAdminSession && (
+            <MiEmpresaView
+              perfil={companyProfile}
+              onCampo={actualizarCampoEmpresaEnObraYPerfil}
+              onValorNuevo={(campo, valor) =>
+                guardarPerfilEmpresaPersistente((prev) => ({ valoresNuevos: { ...prev.valoresNuevos, [campo]: valor } }))
+              }
+              onCambiarLogo={() => logoInputRef.current?.click()}
+              muestra={{
+                nombre: nombreEmpresaImpresion,
+                rut: rutEmpresaImpresion,
+                direccion: direccionEmpresaImpresion,
+                telefono: telefonoEmpresaImpresion,
+                correo: correoEmpresaImpresion,
+                representante: representanteEmpresaImpresion,
+                proyecto: config.proyecto,
+                codigo: config.codigo,
+                validezDias: validezDiasImpresion,
+                rubro: rubrosActivosConSubrubros[0]
+              }}
+              fmtMoney={fmtMoney}
+              montoSubrubro={(sr) => calcularMetricasSubrubro(sr).subUsd}
+              obras={userWorks}
+              obraAbiertaId={activeWorkId}
+              montoObra={(w) => (w.id === activeWorkId ? fmtMoney(totalesObra.totalCostoObra) : montosObras.get(w.id))}
+              onNueva={async () => {
+                guardarObraPendienteYa();
+                await crearNuevaObraCloud();
+                setVistaActiva(6);
+              }}
+              onAbrir={(obra) => {
+                abrirObraDeLista(obra);
+                setVistaActiva(0);
+              }}
+              onImprimir={(obra) => {
+                abrirObraDeLista(obra);
+                setObraParaImprimir(obra.id);
+              }}
+            />
           )}
 
           {/* ====================================================================
@@ -8346,6 +8420,199 @@ function CurrencySwitcher({ moneda, onChange }) {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+function MiEmpresaView({
+  perfil,
+  onCampo,
+  onValorNuevo,
+  onCambiarLogo,
+  muestra,
+  fmtMoney,
+  montoSubrubro,
+  obras,
+  obraAbiertaId,
+  montoObra,
+  onNueva,
+  onAbrir,
+  onImprimir
+}) {
+  const caja = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900';
+  const etiqueta = 'block text-xs font-semibold text-slate-600';
+  const valores = valoresParaObraNueva(perfil);
+  const campos = [
+    ['empresaNombre', 'Nombre', 'Empresa o estudio', 'text'],
+    ['empresaRut', 'RUT', 'N° de RUT', 'text'],
+    ['empresaDireccion', 'Dirección', 'Dirección comercial', 'text'],
+    ['empresaTelefono', 'Teléfono', 'Teléfono', 'tel'],
+    ['empresaCorreo', 'Correo', 'correo@empresa.com', 'email'],
+    ['empresaRepresentante', 'Representante que firma', 'Nombre de quien firma', 'text']
+  ];
+
+  return (
+    <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-5 py-2">
+      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-4 pb-5 border-b border-slate-200">
+          {perfil.empresaLogo && (
+            <div className="border border-slate-200 rounded-xl p-4">
+              <img src={perfil.empresaLogo} alt="Logo de la empresa" className="max-h-16 max-w-[200px] object-contain" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold text-slate-900 break-words">{perfil.empresaNombre || 'Tu empresa'}</h1>
+            <button
+              type="button"
+              onClick={onCambiarLogo}
+              className="mt-2 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold"
+            >
+              {perfil.empresaLogo ? 'Cambiar logo' : 'Subir logo'}
+            </button>
+          </div>
+        </div>
+
+        <h2 className="font-bold text-slate-900 mt-5">Datos de la empresa</h2>
+        <p className="text-xs text-slate-500 mb-3">Los cambios van al presupuesto abierto y a los nuevos. Los demás conservan los suyos.</p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          {campos.map(([campo, titulo, ayuda, tipo]) => (
+            <label key={campo} className={etiqueta}>
+              {titulo}
+              <input
+                type={tipo}
+                value={perfil[campo] ?? ''}
+                onChange={(e) => onCampo(campo, e.target.value)}
+                placeholder={ayuda}
+                className={caja}
+              />
+            </label>
+          ))}
+        </div>
+
+        <h2 className="font-bold text-slate-900 mt-6">Valores para presupuestos nuevos</h2>
+        <p className="text-xs text-slate-500 mb-3">Los presupuestos ya cargados no cambian.</p>
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          <label className={etiqueta}>
+            Moneda
+            <select value={valores.moneda} onChange={(e) => onValorNuevo('moneda', e.target.value)} className={caja}>
+              <option value="USD">USD</option>
+              <option value="URU">$ URU</option>
+              <option value="UI">UI (BROU)</option>
+            </select>
+          </label>
+          <label className={etiqueta}>
+            Beneficio %
+            <DecimalTextInput value={valores.beneficioPct} onValueChange={(n) => onValorNuevo('beneficioPct', n)} className={caja} />
+          </label>
+          <label className={etiqueta}>
+            Validez (días)
+            <DecimalTextInput
+              value={valores.vigenciaDias}
+              onValueChange={(n) => onValorNuevo('vigenciaDias', Math.max(0, Math.round(n || 0)))}
+              title="Con 0 no se imprime."
+              className={caja}
+            />
+          </label>
+          <label className={etiqueta}>
+            Rendimiento %
+            <DecimalTextInput
+              value={valores.rendimientoMoPct}
+              onValueChange={(n) => onValorNuevo('rendimientoMoPct', n || INITIAL_CONFIG.rendimientoMoPct)}
+              className={caja}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="font-bold text-slate-900 mb-2">Así sale el presupuesto abierto</h2>
+        <div className="bg-white shadow-lg border border-slate-200 p-4 sm:p-5">
+          <div className="flex justify-between gap-3 border-b-2 border-slate-900 pb-3">
+            <div className="min-w-0">
+              {perfil.empresaLogo && <img src={perfil.empresaLogo} alt="" className="max-h-10 max-w-[140px] object-contain mb-2" />}
+              <div className="font-bold text-sm uppercase break-words">{muestra.nombre}</div>
+              <div className="text-[11px] text-slate-600 leading-snug break-words">
+                {muestra.rut && <div>RUT: {muestra.rut}</div>}
+                {muestra.direccion && <div>{muestra.direccion}</div>}
+                {muestra.telefono && <div>Tel.: {muestra.telefono}</div>}
+                {muestra.correo && <div>{muestra.correo}</div>}
+              </div>
+            </div>
+            <div className="text-right text-[11px] text-slate-600 max-w-[45%]">
+              <div className="font-bold text-sm text-slate-900 break-words">{muestra.proyecto || 'Obra'}</div>
+              <div>Presupuesto N° {muestra.codigo || '—'}</div>
+              {muestra.validezDias > 0 && (
+                <div>
+                  Validez: {muestra.validezDias} {muestra.validezDias === 1 ? 'día' : 'días'}
+                </div>
+              )}
+            </div>
+          </div>
+          {muestra.rubro && (
+            <div className="mt-3 text-[11px]">
+              <div className="flex gap-2 bg-slate-700 text-white font-bold px-2 py-1.5 uppercase">
+                <span className="flex-1 min-w-0">{muestra.rubro.rubroNombre}</span>
+                <span className="whitespace-nowrap">{fmtMoney(muestra.rubro.totalRubro)}</span>
+              </div>
+              {muestra.rubro.subrubros.slice(0, 3).map((sr) => (
+                <div key={sr.id} className="flex gap-2 px-2 py-1.5 border-b border-slate-200">
+                  <span className="flex-1 min-w-0">{sr.nombre}</span>
+                  <span className="font-bold whitespace-nowrap">{fmtMoney(montoSubrubro(sr))}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="mt-12 ml-auto w-44 border-t border-slate-900 pt-1 text-center text-[11px]">
+            {muestra.representante && <div className="font-bold">{muestra.representante}</div>}
+            <div className="text-slate-500">Firma del representante</div>
+          </div>
+        </div>
+      </section>
+
+      <section className="lg:col-span-2 bg-white rounded-2xl border border-slate-200">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200">
+          <h2 className="font-bold text-slate-900 flex-1">Tus presupuestos ({obras.length})</h2>
+          <button
+            type="button"
+            onClick={onNueva}
+            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+          >
+            + Presupuesto nuevo
+          </button>
+        </div>
+        <div className="divide-y divide-slate-200">
+          {obras.map((w) => (
+            <div key={w.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <div className="flex-1 min-w-[160px]">
+                <div className="font-bold text-sm text-slate-900">
+                  {w.config?.proyecto || 'Obra'}
+                  {w.id === obraAbiertaId && <span className="ml-2 text-[11px] font-semibold text-blue-700">Abierto</span>}
+                </div>
+                <div className="text-xs text-slate-500">
+                  N° {w.config?.codigo} · {w.config?.comitente || 'Particular'}
+                </div>
+              </div>
+              <div className="font-bold text-sm whitespace-nowrap">{montoObra(w)}</div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => onAbrir(w)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold"
+                >
+                  Abrir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onImprimir(w)}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                >
+                  Imprimir PDF
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
