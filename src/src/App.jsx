@@ -8708,14 +8708,38 @@ function PanelSeguridadCuentas({ registeredUsers }) {
   };
 
   const catalogoLocal = leerDelNavegador('presu_master_catalog_v4');
-  const subirCatalogo = () => {
-    if (!window.confirm(`Se publicará para todas las empresas el catálogo guardado en este navegador (${catalogoLocal.recetas?.length || 0} sub-rubros y ${catalogoLocal.insumos?.length || 0} materiales). Reemplaza al de la nube. ¿Continuar?`)) return;
+  // Sirve para el catálogo de este navegador y para una copia guardada en un archivo
+  const publicarCatalogo = (catalogo, ajustesGuardados, origen) => {
+    const completo = asegurarModuloHierroEnCatalogo(catalogo);
+    const cantidades = `${completo.recetas.length} sub-rubros y ${completo.insumos.length} materiales`;
+    if (!window.confirm(`Se publicará para todas las empresas el catálogo ${origen} (${cantidades}). Reemplaza al de la nube. ¿Continuar?`)) return;
     ejecutar(async () => {
-      await setDoc(doc(db, ...rutaDatos('master_catalog', 'v1')), { ...catalogoLocal, updatedAt: new Date().toISOString() });
-      const { claveMaestra: _c, ...ajustes } = leerDelNavegador('presu_sys_settings_v4') || {};
+      await setDoc(doc(db, ...rutaDatos('master_catalog', 'v1')), { ...completo, updatedAt: new Date().toISOString() });
+      const { claveMaestra: _c, ...ajustes } = ajustesGuardados || {};
       if (Object.keys(ajustes).length) await setDoc(doc(db, ...rutaDatos('system_config', 'global')), ajustes, { merge: true });
-      setResumen('Catálogo de este navegador publicado en la nube.');
+      setResumen(`Catálogo publicado en la nube: ${cantidades}.`);
     });
+  };
+
+  const subirCatalogo = () =>
+    publicarCatalogo(catalogoLocal, leerDelNavegador('presu_sys_settings_v4'), 'guardado en este navegador');
+
+  // Acepta la copia del navegador y también el archivo de "Descargar respaldo"
+  const cargarCatalogoDeArchivo = async (e) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!archivo) return;
+    try {
+      const copia = JSON.parse(await archivo.text());
+      const catalogo = copia.presu_master_catalog_v4 || copia.master_catalog?.v1;
+      if (!catalogo?.insumos?.length || !catalogo?.recetas?.length) {
+        setResumen(`"${archivo.name}" no tiene un catálogo guardado.`);
+        return;
+      }
+      publicarCatalogo(catalogo, copia.presu_sys_settings_v4 || copia.system_config?.global, `del archivo "${archivo.name}"`);
+    } catch {
+      setResumen(`No se pudo leer "${archivo.name}": no es una copia del presupuestador.`);
+    }
   };
 
   const borrarClavesViejas = () => {
@@ -8752,6 +8776,10 @@ function PanelSeguridadCuentas({ registeredUsers }) {
             Subir el catálogo de este navegador
           </button>
         )}
+        <label className={`${claseBoton} cursor-pointer ${trabajando ? 'opacity-50 pointer-events-none' : ''}`}>
+          Cargar catálogo desde una copia
+          <input type="file" accept=".json,application/json" onChange={cargarCatalogoDeArchivo} className="hidden" />
+        </label>
       </div>
       {resumen && <div className="font-bold text-slate-700">{resumen}</div>}
       {aRevisar.length > 0 && (
