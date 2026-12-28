@@ -4106,6 +4106,9 @@ export default function App() {
   };
   const obtenerPrecioUnitarioUsdSubrubro = (sr) => precioUnitarioUsdDeSubrubro(sr, ctxMetricas);
   const calcularMetricasSubrubro = (sr) => metricasDeSubrubro(sr, ctxMetricas);
+  // El capataz se carga por día: su cantidad ya son los jornales, sin la corrección por rendimiento
+  const jornalesEnPantalla = (sr, m) =>
+    sr.recetaId === 'rec-capataz' || normalizarTexto(sr.nombre).includes('capataz') ? m.cant : m.jornales;
 
   const rubrosActivosConSubrubros = useMemo(() => {
     const mapa = new Map();
@@ -4128,7 +4131,7 @@ export default function App() {
           const m = calcularMetricasSubrubro(x);
           totalRubro += m.subUsd;
           llssRubro += m.llssUsd;
-          jornalesRubro += m.jornales;
+          jornalesRubro += jornalesEnPantalla(x, m);
         });
 
         return {
@@ -6969,7 +6972,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                             <tr className="bg-slate-700 text-white border-t border-slate-600">
                               <td colSpan={4} className="px-3 py-2 font-extrabold text-white uppercase text-[11px] tracking-wide">
                                 {grupo.rubroNombre}{' '}
-                                <span title="Jornales de 8 horas" className="whitespace-nowrap font-semibold text-slate-200">
+                                <span title="Jornales de 8 horas" className="whitespace-nowrap text-sm text-amber-300">
                                   (J {grupo.jornalesRubro})
                                 </span>
                               </td>
@@ -6987,7 +6990,12 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                               return (
                                 <tr key={sr.id} className="hover:bg-blue-50/30">
                                   <td className="px-3 py-1.5">
-                                    <div className="font-semibold text-slate-900">{sr.nombre}</div>
+                                    <div className="font-semibold text-slate-900">
+                                      {sr.nombre}{' '}
+                                      <span title="Jornales de 8 horas" className="whitespace-nowrap font-bold text-blue-700">
+                                        (J {jornalesEnPantalla(sr, m)})
+                                      </span>
+                                    </div>
                                     {Array.isArray(sr.referenciasCalc) && sr.referenciasCalc.length > 0 && !esDestinoEstructura(sr) && (
                                       <div className="text-[10px] text-emerald-700 font-medium truncate max-w-md">
                                         {sr.referenciasCalc.length} ref.:{' '}
