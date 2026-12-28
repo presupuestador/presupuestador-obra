@@ -742,19 +742,26 @@ const RUBRO_ESTRUCTURAS = '02.1 Estructuras metálicas'; // va detrás de las ci
 const TIPOS_ESTRUCTURA = {
   ipn: 'IPN', ipe: 'IPE', upn: 'UPN', heb: 'HEB', hea: 'HEA', tubo: 'tubulares', pgc: 'PGC', angulo: 'de ángulo y planchuela'
 };
-// `partes` son las filas de cada cercha: [nombre, si va en diagonal]
+// `partes` son las filas de cada cercha. El orden no se cambia: las cargas guardan el número de su parte.
 const PARTES_ESTRUCTURA = [
   { id: 'pilares', cod: 'PIL', titulo: 'Pilares macizos', pestana: 'Pilar macizo', pieza: 'P', antioxidoLt: 0.012 },
   {
     id: 'pilaresret', cod: 'PRE', titulo: 'Pilares reticulados', pestana: 'Pilar reticulado', pieza: 'PR', antioxidoLt: 0.019,
-    cercha: true, partes: [['Cordón 1'], ['Cordón 2'], ['Travesaños'], ['Diagonales', true]]
+    cercha: true, palabras: ['pilar', 'pilares', 'otro'], partes: [
+      { nombre: 'Hierros verticales', cuantos: ['2', '4'] },
+      { nombre: 'Hierros verticales (otro perfil)', soloSiEsta: true }, // cargas con los dos lados por separado
+      { nombre: 'Travesaños' },
+      { nombre: 'Diagonales', inclinada: true }
+    ]
   },
   { id: 'vigas', cod: 'VIG', titulo: 'Vigas macizas', pestana: 'Viga maciza', pieza: 'V', antioxidoLt: 0.012 },
   {
     id: 'reticulados', cod: 'RET', titulo: 'Vigas reticuladas', pestana: 'Viga reticulada', pieza: 'VR', antioxidoLt: 0.019,
-    cercha: true, partes: [['Cordón superior'], ['Cordón inferior'], ['Verticales'], ['Diagonales', true]]
+    cercha: true, palabras: ['cercha', 'cerchas', 'otra'], partes: [{ nombre: 'Cordón superior' }, { nombre: 'Cordón inferior' }, { nombre: 'Verticales' }, { nombre: 'Diagonales', inclinada: true }]
   }
 ];
+// Largo de barra en Estructura metálica: PGC, PGU y C de 6 m; el resto, tubulares incluidos, de 12 m
+const barraDeEstructura = (tipoPerfil) => (tipoPerfil === 'GALVANIZADO' ? 6 : 12);
 const idRecetaEstructura = (parte, tipo) => `rec-est-${parte}-${tipo}`;
 // Rendimientos por kg estimados con análisis de precios publicados: 0,03 kg de electrodo, 0,014 discos y
 // 0,14 h; antióxido a dos manos de 7 m²/lt. En PGC, los que ya usaba la receta de galvanizado.
@@ -814,17 +821,11 @@ function composicionDeEstructura(rec, sr) {
   return { insumos, aReceta };
 }
 // Sub-rubros de antes, sin separar por tipo de perfil: siguen sirviendo a los presupuestos que ya los tienen
-const ESTRUCTURA_ANTERIOR = [
-  { recetaId: 'rec-pilares-hierro', titulo: 'Pilares de hierro (carga anterior)', pieza: 'P' },
-  { recetaId: 'rec-vigas-hierro', titulo: 'Vigas de hierro (carga anterior)', pieza: 'V' },
-  { recetaId: 'rec-vigas-galvanizado', titulo: 'Correas y vigas galvanizadas (carga anterior)', pieza: 'C' }
-];
-const esEstructuraAnterior = (recetaId) => ESTRUCTURA_ANTERIOR.some((d) => d.recetaId === recetaId);
+const ESTRUCTURA_ANTERIOR = ['rec-pilares-hierro', 'rec-vigas-hierro', 'rec-vigas-galvanizado'];
+const esEstructuraAnterior = (recetaId) => ESTRUCTURA_ANTERIOR.includes(recetaId);
 const esRecetaEstructura = (recetaId) => String(recetaId || '').startsWith('rec-est-');
-const parteDeReceta = (recetaId) =>
-  esRecetaEstructura(recetaId) ? recetaId.split('-')[2] : recetaId;
-const esDestinoEstructura = (x) =>
-  (esRecetaEstructura(x?.recetaId) || esEstructuraAnterior(x?.recetaId)) && tipoDimensionUnidad(x.unidad) === 'KG';
+const parteDeReceta = (recetaId) => recetaId.split('-')[2];
+const esDestinoEstructura = (x) => esRecetaEstructura(x?.recetaId) && tipoDimensionUnidad(x.unidad) === 'KG';
 
 // Si el catálogo ya tiene un rubro de estructuras metálicas, se usa ese nombre y no se crea otro
 function recetasEstructuraQueFaltan(recetas) {
@@ -4019,7 +4020,7 @@ export default function App() {
 
   const sugerenciasSubrubrosFiltradas = useMemo(() => {
     const q = normalizarTexto(busquedaSubrubro);
-    const resto = catalogoSubrubros.filter((x) => !esAbertura(x) && !esDestinoEstructura(x));
+    const resto = catalogoSubrubros.filter((x) => !esAbertura(x) && !esDestinoEstructura(x) && !esEstructuraAnterior(x.recetaId));
     const opcion = { recetaId: 'ABERTURAS', nombre: 'ABERTURAS', rubroPadre: 'Configurar puerta, ventana o portón', unidad: 'u', unitarioConBeneficio: 0 };
     // El hierro se elige por parte; el tipo y la medida del perfil se eligen en su pantalla
     const estructura = PARTES_ESTRUCTURA.map((p) => ({
@@ -4820,7 +4821,7 @@ export default function App() {
         insumos: []
       };
 
-    if (esRecetaEstructura(sr.recetaId) && esDestinoEstructura(sr) && recEncontrada.insumos.length) {
+    if (esDestinoEstructura(sr) && recEncontrada.insumos.length) {
       // Se abre con los perfiles cargados y los totales de esos kg
       const composicion = composicionDeEstructura(recEncontrada, sr);
       abrirEditorSubrubroExistente({ ...recEncontrada, insumos: composicion.insumos }, sr.id, parseNumeroSeguro(sr.cantidad) || 1);
@@ -10905,14 +10906,15 @@ function PanelAdministradorView({
 }
 
 // Reparte los cortes en barras (primero los más largos) para aprovechar sobrantes
-function contarBarras(cortes, largoBarra) {
+// Con `tolerancia` (m), lo que se come el disco no obliga a comprar otra barra: de una de 12 m salen dos de 6 m.
+function contarBarras(cortes, largoBarra, tolerancia = 0) {
   let enteras = 0;
   const libres = [];
   [...cortes].sort((a, b) => b - a).forEach((largo) => {
     enteras += Math.floor(largo / largoBarra);
     const resto = Number((largo % largoBarra).toFixed(3));
     if (!resto) return;
-    const i = libres.findIndex((l) => l >= resto);
+    const i = libres.findIndex((l) => l + tolerancia >= resto);
     if (i >= 0) libres[i] -= resto + 0.003;
     else libres.push(largoBarra - resto - 0.003);
   });
@@ -10944,7 +10946,9 @@ function calcularPerfilesAPedir(subrubros, factorDesperdicioMat) {
       if (!nombrePerfil || veces <= 0 || largo <= 0) return;
 
       const tipoPerfil = ref.tipoPerfil || (normalizarTexto(nombrePerfil).includes('galv') || normalizarTexto(nombrePerfil).includes('pgc') ? 'GALVANIZADO' : 'HIERRO');
-      const largoBarra = parseNumeroSeguro(ref.largoBarra) || (tipoPerfil === 'HIERRO' ? 12 : 6);
+      const largoBarra = esRecetaEstructura(sr.recetaId)
+        ? barraDeEstructura(tipoPerfil)
+        : parseNumeroSeguro(ref.largoBarra) || (tipoPerfil === 'HIERRO' ? 12 : 6);
       const clave = `${normalizarTexto(nombrePerfil)}__${largoBarra}`;
 
       const metrosLinea = veces * largo;
@@ -10966,6 +10970,7 @@ function calcularPerfilesAPedir(subrubros, factorDesperdicioMat) {
         });
       }
       const entry = acum.get(clave);
+      if (esRecetaEstructura(sr.recetaId)) entry.deEstructura = true;
       entry.metrosNetos += metrosLinea;
       entry.kgNetos += kgLinea;
       entry.piezas += veces;
@@ -10979,7 +10984,7 @@ function calcularPerfilesAPedir(subrubros, factorDesperdicioMat) {
       const metrosConDesp = item.metrosNetos * factorDesperdicioMat;
       const kgConDesp = item.kgNetos * factorDesperdicioMat;
       const barrasNetas = Math.ceil(item.metrosNetos / (item.largoBarra || 12));
-      const barrasConDesp = contarBarras(item.cortes, item.largoBarra || 12);
+      const barrasConDesp = contarBarras(item.cortes, item.largoBarra || 12, item.deEstructura ? 0.04 : 0);
       return {
         ...item,
         metrosNetos: Number(item.metrosNetos.toFixed(2)),
@@ -11042,7 +11047,7 @@ const datosDePerfil = (perf) =>
         perfilNombre: perf.nombre,
         perfilId: perf.id,
         pesoKgM: String(perf.pesoKgM),
-        largoBarra: perf.largoBarra,
+        largoBarra: barraDeEstructura(perf.tipo),
         tipoPerfil: perf.tipo
       }
     : { perfilNombre: '', perfilId: '', pesoKgM: '' }; // falta elegir la medida
@@ -11064,8 +11069,8 @@ const sinTocar = (fila) => !fila.perfilNombre && !fila.pesoKgM && !fila.largo;
 
 // Una cercha son varias filas con el mismo cerchaId, una por parte; `veces` sale de cerchas × perfiles por cercha
 const filaDeCercha = (seccion, datos, parteCercha) => {
-  const [nombre, inclinada = false] = seccion.partes[parteCercha];
-  const fila = { veces: '', largo: '', ancho: '1', alto: '1', ...datosDePerfil(null), porCercha: '1', ...datos, parteCercha };
+  const { nombre, inclinada = false, cuantos = ['1'] } = seccion.partes[parteCercha];
+  const fila = { veces: '', largo: '', ancho: '1', alto: '1', ...datosDePerfil(null), porCercha: cuantos.at(-1), ...datos, parteCercha };
   return {
     ...fila,
     id: `${fila.cerchaId}-${parteCercha}`,
@@ -11078,7 +11083,7 @@ const filaDeCercha = (seccion, datos, parteCercha) => {
 const cerchaNueva = (seccion, cuantas) => {
   nroFilaEstructura += 1;
   const datos = { cerchaId: `cercha-${Date.now()}${nroFilaEstructura}`, cerchaNombre: `${seccion.pieza}${cuantas + 1}`, cerchaCant: '1' };
-  return seccion.partes.map((_, i) => filaDeCercha(seccion, datos, i));
+  return seccion.partes.flatMap((p, i) => (p.soloSiEsta ? [] : [filaDeCercha(seccion, datos, i)]));
 };
 const cerchasDe = (lista) => {
   const grupos = new Map();
@@ -11101,30 +11106,26 @@ function armarCerchas(seccion, lista) {
     ...conDatos.filter((f) => !f.cerchaId),
     ...cerchasDe(conDatos).flatMap((g) => {
       const { cerchaId, cerchaNombre, cerchaCant } = g[0];
-      return seccion.partes.map(
-        (_, i) => g.find((f) => f.parteCercha === i) || filaDeCercha(seccion, { cerchaId, cerchaNombre, cerchaCant }, i)
-      );
+      return seccion.partes.flatMap((p, i) => {
+        const cargada = g.find((f) => f.parteCercha === i);
+        if (!cargada && p.soloSiEsta) return [];
+        return [cargada || filaDeCercha(seccion, { cerchaId, cerchaNombre, cerchaCant }, i)];
+      });
     })
   ];
 }
 
-// Las partes de la estructura y, si la obra los tiene, los sub-rubros de antes
-function seccionesDeEstructura(subrubros) {
-  const partes = PARTES_ESTRUCTURA.map((p) => ({
-    ...p,
-    recetas: Object.keys(TIPOS_ESTRUCTURA).map((t) => idRecetaEstructura(p.id, t)),
-    recetaDe: (fila) => idRecetaEstructura(p.id, TIPO_POR_PERFIL.get(fila.perfilId) || fila.tipoEstructura)
-  }));
-  const anteriores = ESTRUCTURA_ANTERIOR.filter((d) =>
-    subrubros.some((x) => x.recetaId === d.recetaId && esDestinoEstructura(x) && parseNumeroSeguro(x.cantidad) > 0)
-  ).map((d) => ({ ...d, id: d.recetaId, recetas: [d.recetaId], recetaDe: () => d.recetaId }));
-  return [...partes, ...anteriores];
-}
+// Las partes de la estructura, con los sub-rubros del presupuesto a los que va cada una
+const SECCIONES_ESTRUCTURA = PARTES_ESTRUCTURA.map((p) => ({
+  ...p,
+  recetas: Object.keys(TIPOS_ESTRUCTURA).map((t) => idRecetaEstructura(p.id, t)),
+  recetaDe: (fila) => idRecetaEstructura(p.id, TIPO_POR_PERFIL.get(fila.perfilId) || fila.tipoEstructura)
+}));
 
 // Filas con las que abre cada sección. Los kg puestos a mano, sin perfil, van en una fila propia.
-function filasDeEstructura(secciones, subrubros) {
+function filasDeEstructura(subrubros) {
   return Object.fromEntries(
-    secciones.map((s) => {
+    SECCIONES_ESTRUCTURA.map((s) => {
       const lista = subrubros
         .filter((x) => s.recetas.includes(x.recetaId) && esDestinoEstructura(x) && parseNumeroSeguro(x.cantidad) > 0)
         .flatMap((sr) =>
@@ -11145,8 +11146,8 @@ function filasDeEstructura(secciones, subrubros) {
 // de cada parte y tipo de perfil, y ahí se editan sus costos; el detalle va a la lista de materiales.
 function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicial, conFilaNueva, onGuardar, onClose }) {
   const filaNueva = useRef(null);
-  const [secciones] = useState(() => seccionesDeEstructura(subrubros));
-  const [inicial] = useState(() => filasDeEstructura(secciones, subrubros));
+  const secciones = SECCIONES_ESTRUCTURA;
+  const [inicial] = useState(() => filasDeEstructura(subrubros));
   const vacia = (d, lista) =>
     d.cercha ? cerchaNueva(d, cerchasDe(lista).length) : [filaDeEstructuraNueva(d, lista.length)];
   // Lo ya cargado queda arriba; las pestañas sin nada, y la que se abre para agregar, terminan en una fila para completar
@@ -11205,7 +11206,7 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
     (a, d) => a + filas[d.id].filter((f) => !sinTocar(f)).length - validas(d.id).length, 0
   );
   const pedido = calcularPerfilesAPedir(
-    secciones.map((d) => ({ unidad: 'kg', nombre: d.titulo, referenciasCalc: filas[d.id] })),
+    secciones.map((d) => ({ unidad: 'kg', recetaId: d.recetas[0], nombre: d.titulo, referenciasCalc: filas[d.id] })),
     factorDesperdicioMat
   );
   const total = secciones.reduce((a, d) => a + kgDe(d.id), 0);
@@ -11272,18 +11273,7 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
           onValueChange={(_n, txt) => cambiarFila(d.id, f.id, { largo: txt })}
           className={`${campo} col-span-3 sm:col-span-1`}
         />
-        {sinPerfil ? <span className="hidden sm:block" /> : (
-          <select
-            aria-label="Largo de la barra"
-            value={f.largoBarra || 12}
-            onChange={(e) => cambiarFila(d.id, f.id, { largoBarra: Number(e.target.value) })}
-            className="col-span-2 sm:col-span-1 rounded-lg border border-slate-300 bg-slate-50 px-1 py-1.5 font-semibold"
-          >
-            <option value={12}>12 m</option>
-            <option value={6}>6 m</option>
-          </select>
-        )}
-        <div className="col-span-3 sm:col-span-2 flex items-center justify-end gap-2 font-extrabold text-slate-900">
+        <div className="col-span-6 sm:col-span-3 flex items-center justify-end gap-2 font-extrabold text-slate-900">
           <span className="whitespace-nowrap">{num(kgDeFila(f))} kg</span>
           <button
             type="button"
@@ -11301,11 +11291,12 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
   const tarjetaCercha = (d, grupo) => {
     const { cerchaId, cerchaNombre, cerchaCant } = grupo[0];
     const cuantas = parseNumeroSeguro(cerchaCant);
+    const [uno, varios] = d.palabras;
     const kg = kgDeFilas(grupo);
     return (
-      <div key={cerchaId} ref={cerchaId === nueva?.id ? filaNueva : null} role="group" aria-label={`Cercha ${cerchaNombre}`} className="rounded-xl border border-slate-300 p-3 space-y-2">
+      <div key={cerchaId} ref={cerchaId === nueva?.id ? filaNueva : null} role="group" aria-label={`${uno} ${cerchaNombre}`} className="rounded-xl border border-slate-300 p-3 space-y-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-semibold text-slate-700">
-          <label className="flex items-center gap-2">Cercha
+          <label className="flex items-center gap-2">{uno[0].toUpperCase() + uno.slice(1)}
             <input
               type="text"
               value={cerchaNombre}
@@ -11313,10 +11304,10 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
               className="w-28 rounded-lg border border-slate-300 px-2 py-1.5"
             />
           </label>
-          <label className="flex items-center gap-2">Cantidad de cerchas iguales
+          <label className="flex items-center gap-2">Cantidad de {varios} iguales
             <span className="w-16">
               <DecimalTextInput
-                title="Cantidad de cerchas iguales"
+                title={`Cantidad de ${varios} iguales`}
                 value={cerchaCant}
                 onValueChange={(_n, txt) => cambiarCercha(d, cerchaId, { cerchaCant: txt })}
                 className={campo}
@@ -11325,7 +11316,7 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
           </label>
           <button
             type="button"
-            aria-label={`Quitar cercha ${cerchaNombre}`}
+            aria-label={`Quitar ${uno} ${cerchaNombre}`}
             onClick={() => poner(d.id, (l) => l.filter((x) => x.cerchaId !== cerchaId))}
             className="ml-auto text-rose-500 hover:text-rose-700"
           >
@@ -11341,7 +11332,7 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
         </div>
         {grupo.map((f) => (
           <div key={f.id} className="grid grid-cols-12 gap-2 items-center border-b border-slate-100 pb-2 sm:border-0 sm:pb-0">
-            <span className="col-span-12 sm:col-span-2 font-semibold text-slate-900">{d.partes[f.parteCercha][0]}</span>
+            <span className="col-span-12 sm:col-span-2 font-semibold text-slate-900">{d.partes[f.parteCercha].nombre}</span>
             <SelectorPerfil
               perfilId={f.perfilId}
               onElegir={(perf) => cambiarCercha(d, cerchaId, datosDePerfil(perf), f.parteCercha)}
@@ -11349,12 +11340,23 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
             />
             <div className="col-span-4 sm:col-span-2">
               <span className="sm:hidden text-[11px] text-slate-600">Cantidad</span>
-              <DecimalTextInput
-                title="Cantidad de perfiles por cercha"
-                value={f.porCercha}
-                onValueChange={(_n, txt) => cambiarCercha(d, cerchaId, { porCercha: txt }, f.parteCercha)}
-                className={campo}
-              />
+              {d.partes[f.parteCercha].cuantos ? (
+                <select
+                  aria-label="Cantidad de hierros verticales"
+                  value={f.porCercha}
+                  onChange={(e) => cambiarCercha(d, cerchaId, { porCercha: e.target.value }, f.parteCercha)}
+                  className={campo}
+                >
+                  {[...new Set([...d.partes[f.parteCercha].cuantos, f.porCercha])].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              ) : (
+                <DecimalTextInput
+                  title="Cantidad de perfiles por cercha"
+                  value={f.porCercha}
+                  onValueChange={(_n, txt) => cambiarCercha(d, cerchaId, { porCercha: txt }, f.parteCercha)}
+                  className={campo}
+                />
+              )}
             </div>
             <div className="col-span-4 sm:col-span-1 sm:order-2">
               <span className="sm:hidden text-[11px] text-slate-600">Largo (m)</span>
@@ -11370,8 +11372,8 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
           </div>
         ))}
         <div className="border-t border-slate-200 pt-2 text-right text-slate-600">
-          {cuantas > 1 && kg > 0 && `${num(kg / cuantas)} kg cada una · `}
-          <strong className="text-slate-900">{cuantas === 1 ? 'Total' : `Total ${num(cuantas)} cerchas`}: {num(kg)} kg</strong>
+          {cuantas > 1 && kg > 0 && `${num(kg / cuantas)} kg cada ${uno} · `}
+          <strong className="text-slate-900">{cuantas === 1 ? 'Total' : `Total ${num(cuantas)} ${varios}`}: {num(kg)} kg</strong>
         </div>
       </div>
     );
@@ -11403,7 +11405,7 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
                 d.id === activa ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
               }`}
             >
-              {d.pestana || d.titulo}
+              {d.pestana}
               <span className="block text-[11px] font-semibold">{num(kgDe(d.id))} kg</span>
             </button>
           ))}
@@ -11422,14 +11424,13 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
                     <span className="col-span-5 grid grid-cols-2 gap-1.5"><span>Tipo</span><span>Medida</span></span>
                     <span className="text-right">Cantidad</span>
                     <span className="text-right">Largo (m)</span>
-                    <span className="text-center">Barra</span>
-                    <span className="col-span-2 text-right pr-6">Peso</span>
+                    <span className="col-span-3 text-right pr-6">Peso</span>
                   </div>
                 )}
                 {sueltas.map((f) => filaSuelta(d, f))}
                 {cerchas.map((g) => tarjetaCercha(d, g))}
                 <button type="button" onClick={() => agregar(d)} className="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold">
-                  {d.cercha ? `+ Cargar ${cerchas.length ? 'otra ' : ''}cercha` : `+ Cargar ${sueltas.length ? 'otro ' : ''}perfil`}
+                  {d.cercha ? `+ Cargar ${cerchas.length ? `${d.palabras[2]} ` : ''}${d.palabras[0]}` : `+ Cargar ${sueltas.length ? 'otro ' : ''}perfil`}
                 </button>
                 {porTipo.length > 0 && (
                   <p className="text-slate-600">
