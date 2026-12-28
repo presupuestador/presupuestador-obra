@@ -6968,7 +6968,10 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                           <React.Fragment key={grupo.rubroNombre}>
                             <tr className="bg-slate-700 text-white border-t border-slate-600">
                               <td colSpan={4} className="px-3 py-2 font-extrabold text-white uppercase text-[11px] tracking-wide">
-                                {grupo.rubroNombre}
+                                {grupo.rubroNombre}{' '}
+                                <span title="Jornales de 8 horas" className="whitespace-nowrap font-semibold text-slate-200">
+                                  (J {grupo.jornalesRubro})
+                                </span>
                               </td>
                               <td className="px-3 py-2 text-right font-extrabold text-white">
                                 {fmtMoney(grupo.totalRubro)}
@@ -6976,9 +6979,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                               <td className="px-3 py-2 text-right font-bold text-slate-200">
                                 {fmtMoney(grupo.llssRubro)}
                               </td>
-                              <td className="px-2 py-2 text-center text-[10px] font-semibold text-slate-200">
-                                {grupo.jornalesRubro} jorn.
-                              </td>
+                              <td />
                             </tr>
                             {grupo.subrubros.map((sr) => {
                               const m = calcularMetricasSubrubro(sr);
