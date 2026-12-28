@@ -1502,45 +1502,105 @@ function inferirUnidadDesdeNombreMaterial(nombre) {
   return 'u';
 }
 
-// Orden de familias para Lista de Materiales (sin títulos pero ordenados):
-// 1: Barraca, 2: Electricidad, 3: Sanitaria, 4: Materiales secos, 5: Materiales húmedos, 6: Materiales a granel, 7: Hierro
-function ordenFamiliaMaterial(ins) {
-  if (esInsumoPerfil(ins?.id)) return 7;
-  const txt = normalizarTexto(`${ins?.familia || ''} ${ins?.nombre || ''}`);
-  if (txt.includes('electr') || txt.includes('cable') || txt.includes('corrugado') || txt.includes('tablero')) {
-    return 2;
-  }
-  if (txt.includes('sanit') || txt.includes('termofus') || txt.includes('pvc') || txt.includes('desague')) {
-    return 3;
-  }
-  if (txt.includes('yes') || txt.includes('placa') || txt.includes('perfil') || txt.includes('montante') || txt.includes('solera') || txt.includes('seco')) {
-    return 4;
-  }
-  if (txt.includes('arido') || txt.includes('arena') || txt.includes('pedregullo') || txt.includes('gravilla') || txt.includes('balasto') || txt.includes('tosca') || txt.includes('granel')) {
-    return 6;
-  }
-  if (txt.includes('acero') || txt.includes('hierro') || txt.includes('malla') || txt.includes('alambre') || txt.includes('adn')) {
-    return 7;
-  }
-  if (
-    txt.includes('hormigon') ||
-    txt.includes('cemento') ||
-    txt.includes('portland') ||
-    txt.includes('cal ') ||
-    txt.includes('aglomer') ||
-    txt.includes('hidrofug') ||
-    txt.includes('membrana') ||
-    txt.includes('aisla') ||
-    txt.includes('adhesivo') ||
-    txt.includes('pegamento') ||
-    txt.includes('pintura') ||
-    txt.includes('latex') ||
-    txt.includes('enduido') ||
-    txt.includes('humedo')
-  ) {
-    return 5;
-  }
-  return 1;
+// ============================================================================
+// TEMÁTICAS DE MATERIALES
+// ============================================================================
+const TEMATICAS_MATERIALES = [
+  { id: 'mano-de-obra', nombre: 'Mano de obra' },
+  { id: 'hierros', nombre: 'Hierros' },
+  { id: 'humedos', nombre: 'Húmedos (cemento, cal, morteros)' },
+  { id: 'aridos', nombre: 'Áridos (arena, piedra, balasto)' },
+  { id: 'ladrillos', nombre: 'Ladrillos y bloques' },
+  { id: 'secos', nombre: 'Secos (yeso, durlock, cielorraso)' },
+  { id: 'aislaciones', nombre: 'Aislaciones e impermeabilización' },
+  { id: 'techos', nombre: 'Techos y zinguería' },
+  { id: 'maderas', nombre: 'Maderas' },
+  { id: 'ferreteria', nombre: 'Ferretería' },
+  { id: 'sanitaria', nombre: 'Sanitaria' },
+  { id: 'electrica', nombre: 'Eléctrica' },
+  { id: 'pisos', nombre: 'Pisos y revestimientos' },
+  { id: 'pinturas', nombre: 'Pinturas' },
+  { id: 'aberturas', nombre: 'Aberturas y vidrios' },
+  { id: 'equipos', nombre: 'Aire, calefacción, incendio y ascensores' },
+  { id: 'alquileres', nombre: 'Andamios, volquetas y alquileres' },
+  { id: 'otros', nombre: 'Otros materiales' }
+];
+const TEMATICA_POR_ID = new Map(TEMATICAS_MATERIALES.map((t, orden) => [t.id, { ...t, orden }]));
+
+// Nombres cuya primera palabra engaña ("caño estructural" es hierro, no sanitaria). Se miran antes que el resto.
+const TEMATICAS_EXCEPCIONES = [
+  ['hierros', /^(cano|tubo|chapa|barra|perfil|malla)s?\b.*\b(estructural|hierro|negr[ao]|cuadrado|rectangular|electrosoldada|sima)\b/],
+  ['secos', /^(perfil|perfileria|tornillo|cinta|masilla|placa|cielorraso|cielo ?raso)s?\b.*\b(yeso|durlock|drywall|montante|solera|omega|cementicia|pvc)\b/],
+  ['sanitaria', /^(adhesivo|pegamento|cemento|cinta|soldadura|llave|grifo|canilla|bomba)s?\b.*\b(pvc|teflon|sanitari[ao]|paso|agua|desague|presurizadora)\b/],
+  ['equipos', /\b(cano|caneria|bomba|equipo|puerta|detector|rociador|manguera)s?\b.*\b(gas|incendio|bomberos?|cortafuego|aire acondicionado|calefaccion|refrigeracion)\b/],
+  ['electrica', /^(cano|tubo|cinta|llave|caja|bandeja)s?\b.*\b(electric[ao]s?|corrugad[ao]|aisladora|luz|luces|termica|termomagnetica|diferencial|portacables?)\b/],
+  ['aislaciones', /^(pintura|imprimacion|emulsion|manto|cinta|panel|placa|plancha|espuma)s?\b.*\b(asfaltic[ao]|plast|eps|xps|isopor|poliuretano|poliestireno|lana de)\b/],
+  ['pinturas', /^(cinta|papel)s?\b.*\b(pintor|enmascarar|lija)\b/],
+  ['maderas', /^(tablero|placa|panel|puntal|chapa)s?\b.*\b(osb|fenolic[ao]|mdf|melamina|multilaminad[ao]|madera|pino|eucalipt(o|us)|compensado)\b/]
+];
+
+// Se busca primero al comienzo del nombre, que dice qué es ("Bloque de hormigón"), y después en el resto.
+const TEMATICAS_PALABRAS = [
+  ['alquileres', 'alquiler|volqueta|contenedor|andamio|puntal|flete|traslado|grua|retro(excavadora)?|excavadora|minicargador|bobcat|compactador|bano quimico|cerco de obra|valla'],
+  ['equipos', 'aire acondicionado|split|calefaccion|radiador|losa radiante|piso radiante|estufa|caldera|ascensor|montacarga|extintor|incendio|sprinkler|hidrante|garrafa|extractor'],
+  ['ferreteria', 'clavo|tornillo|tirafondo|taco|bulon|tuerca|arandela|remache|bisagra|cerradura|cerrojo|herraje|tirador|manija|picaporte|pomela|pasador|candado|electrodo|soldadura|disco|mecha|broca|fijacion|silicona|grampa|abrazadera|varilla roscada|escuadra|gancho|cadena|cuerda|piola|anclaje|guante|barral|espuma'],
+  ['secos', 'yeso|durlock|drywall|montante|solera|cielo ?raso|cementicia|buna|cantonera|omega'],
+  ['aislaciones', 'aislacion|aislante|membrana|asfalt(o|ic[ao])|impermeabilizacion|poliestireno|espumaplast|isopor|eps|xps|poliuretano|lana de (vidrio|roca)|polietileno|film|nylon|naylon|geotextil|barrera de vapor'],
+  ['pinturas', 'pintura|latex|enduido|esmalte|fijador|barniz|antioxido|convertidor|aguarras|thinner|diluyente|rodillo|pincel|lija|imprimacion|entonador|lasur|impregnante'],
+  ['humedos', 'cemento|portland|cal|hormigon|micro ?hormigon|mortero|mezcla|hidrofugo|adhesivo|pegamento|pastina|revoque|revestimiento plastico|aditivo|acelerante|plastificante|curador|grout|monocapa|articor'],
+  ['aridos', 'arido|arena|pedregullo|gravilla|grava|canto rodado|balasto|tosca|piedra partida|piedra|cascote|granza|tierra|relleno|leca|arcilla expandida'],
+  ['ladrillos', 'ladrillo|ladrillon|ticholo|bloque|block|air ?block|hcca|rejillon|bovedilla|vigueta|mamposteria|tejuela|dintel|prefabricad[ao]|premoldead[ao]'],
+  ['techos', 'chapa|isopanel|panel sandwich|teja|cumbrera|canalon|zingueria|babeta|cenefa|policarbonato|quincha|paja|techo|cubierta'],
+  ['maderas', 'madera|pino|eucalipt(o|us)|tirante|tirantillo|alfajia|tabla|tablon|liston|osb|fenolico|mdf|melamina|compensado|multilaminado|deck|encofrado'],
+  ['aberturas', 'puerta|ventana|porton|abertura|mampara|vidrio|dvh|premarco|marco|persiana|cortina|celosia|espejo|claraboya|postigon|mosquitero|baranda|reja'],
+  ['electrica', 'electric[ao]|cable|conductor|corrugado|disyuntor|llave termica|termica|termomagnetic[ao]|diferencial|tomacorriente|toma|interruptor|luminaria|lampara|led|portalampara|foco|spot|aplique|plafon|jabalina|puesta a tierra|tablero|portacable|coaxial|utp|telefon(o|ia|ico)|timbre|portero|camara de seguridad'],
+  ['sanitaria', 'sanitari[ao]|termofusion|pvc|cano|caneria|desague|inodoro|bidet|lavatorio|lavamanos|griferia|grifo|canilla|ducha|duchero|banera|bacha|pileta|sifon|sopapa|cisterna|mochila|llave de paso|valvula|rejilla|codo|te|tee|cupla|union|niple|curva|ramal|reduccion|buje|teflon|tanque|flotador|camara de inspeccion|camara septica|interceptor|polipropileno|ppl?|bomba|calefon|termotanque|manguera|receptaculo|colilla|tapa'],
+  ['pisos', 'porcelanato|ceramic[ao]|piso|baldosa|monolitic[ao]|azulejo|revestimiento|zocalo|parquet|flotante|vinilic[ao]|alfombra|moquete|marmol|granito|mesada|travertino|laja|adoquin|venecita|mosaico|escalon|umbral|antepecho|pavimento'],
+  ['hierros', 'hierro|acero|adn|varilla|malla|alambre|estribo|perfil|perfileria|ipn|ipe|upn|pni|pnu|heb|hea|pgc|pgu|planchuela|angulo|tubular|metalic[ao]|galvanizad[ao]|fleje']
+].map(([id, palabras]) => [id, new RegExp(`^(?:${palabras})(?:e?s)?(?![a-z])`), new RegExp(`(?<![a-z])(?:${palabras})(?:e?s)?(?![a-z])`)]);
+
+const TEMATICA_POR_FAMILIA = {
+  aceros: 'hierros', 'perfiles metalicos': 'hierros', hormigones: 'humedos', revoques: 'humedos', aridos: 'aridos',
+  mamposteria: 'ladrillos', yeseria: 'secos', aislaciones: 'aislaciones', sanitaria: 'sanitaria', electrica: 'electrica',
+  pintura: 'pinturas', terminaciones: 'pisos'
+};
+
+function tematicaAutomatica(ins) {
+  const nombre = normalizarTexto(ins?.nombre).replace(/[^a-z0-9]+/g, ' ').trim();
+  const regla =
+    TEMATICAS_EXCEPCIONES.find(([, re]) => re.test(nombre)) ||
+    TEMATICAS_PALABRAS.find(([, alComienzo]) => alComienzo.test(nombre)) ||
+    TEMATICAS_PALABRAS.find(([, , enElResto]) => enElResto.test(nombre));
+  return regla?.[0] || TEMATICA_POR_FAMILIA[normalizarTexto(ins?.familia)] || 'otros';
+}
+
+// La temática elegida a mano por el administrador manda sobre la que sale del nombre.
+function tematicaDeMaterial(ins) {
+  if (esInsumoPerfil(ins?.id)) return 'hierros';
+  if (esInsumoManoDeObra(ins)) return 'mano-de-obra';
+  return TEMATICA_POR_ID.has(ins?.tematica) ? ins.tematica : tematicaAutomatica(ins);
+}
+
+// Dentro de cada temática van por orden alfabético; la mano de obra conserva el suyo y los perfiles van al final de Hierros.
+function agruparMaterialesPorTematica(lista) {
+  const grupos = new Map();
+  lista.forEach((ins) => {
+    const id = tematicaDeMaterial(ins);
+    if (!grupos.has(id)) grupos.set(id, { ...TEMATICA_POR_ID.get(id), materiales: [] });
+    grupos.get(id).materiales.push(ins);
+  });
+  return Array.from(grupos.values())
+    .sort((a, b) => a.orden - b.orden)
+    .map((g) => ({
+      ...g,
+      materiales: g.materiales.sort((a, b) => {
+        if (g.id === 'mano-de-obra') return prioridadOrdenInsumo(a) - prioridadOrdenInsumo(b);
+        const perfiles = esInsumoPerfil(a.id) + esInsumoPerfil(b.id);
+        if (perfiles === 2) return 0;
+        if (perfiles === 1) return esInsumoPerfil(a.id) ? 1 : -1;
+        return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { numeric: true });
+      })
+    }));
 }
 
 // ============================================================================
@@ -2951,6 +3011,8 @@ export default function App() {
   const [editingInsumoNombre, setEditingInsumoNombre] = useState('');
   const [editingInsumoUnidad, setEditingInsumoUnidad] = useState('');
   const [editingInsumoPrecio, setEditingInsumoPrecio] = useState(0);
+  const [editingInsumoTematica, setEditingInsumoTematica] = useState('');
+  const [tematicasAbiertas, setTematicasAbiertas] = useState(null); // null: todas en la obra, ninguna en el catálogo
   const [editingRecetaId, setEditingRecetaId] = useState(null);
   const [editingRecetaNombre, setEditingRecetaNombre] = useState('');
   const [propuestaEditId, setPropuestaEditId] = useState(null);
@@ -3673,6 +3735,36 @@ export default function App() {
 
     setEditingInsumoId(null);
 
+    // El administrador guarda todo junto: en pasos separados, cada uno pisaba al anterior en el catálogo.
+    if (isAdminSession) {
+      const cambiaNombre = nuevoNombre !== insObj.nombre;
+      const yaExiste = (masterCatalog.insumos || []).some(
+        (i) => i.id !== insObj.id && (normalizarTexto(i.nombre) === normalizarTexto(nuevoNombre) ||
+          claveCanonicaComparacion(i.nombre) === claveCanonicaComparacion(nuevoNombre))
+      );
+      if (cambiaNombre && yaExiste) {
+        await guardarRenombradoInsumoGlobal(insObj, nuevoNombre); // unifica los dos
+        return;
+      }
+      const cambio = { precio: nuevoPrecioUsd, actualizado: HOY_ISO };
+      if (cambiaNombre) {
+        cambio.nombre = nuevoNombre;
+        cambio.nombresAnteriores = Array.from(new Set([...(insObj.nombresAnteriores || []), insObj.nombre]));
+      }
+      if (nuevaUnidad !== insObj.unidad) cambio.unidad = nuevaUnidad;
+      if (editingInsumoTematica && editingInsumoTematica !== tematicaDeMaterial(insObj)) {
+        cambio.tematica = editingInsumoTematica;
+      }
+      setCustomInsumoPrices((prev) => ({ ...prev, [insObj.id]: nuevoPrecioUsd }));
+      setCustomInsumosExtra((prev) => prev.map((i) => (i.id === insObj.id ? { ...i, ...cambio } : i)));
+      await persistirCatalogoMaestroGlobal({
+        insumos: cambiarInsumoMaestro(masterCatalog.insumos, insObj.id, cambio),
+        recetas: masterCatalog.recetas || []
+      });
+      mostrarToast(`Material "${nuevoNombre}" guardado`);
+      return;
+    }
+
     if (nuevoNombre !== insObj.nombre) {
       await guardarRenombradoInsumoGlobal(insObj, nuevoNombre);
     }
@@ -3680,13 +3772,6 @@ export default function App() {
     if (nuevaUnidad !== insObj.unidad) {
       const actualizarUnidad = (lista = []) =>
         lista.map((item) => (item.id === insObj.id ? { ...item, unidad: nuevaUnidad, actualizado: HOY_ISO } : item));
-      const existeEnMaster = (masterCatalog.insumos || []).some((i) => i.id === insObj.id);
-      if (existeEnMaster && isAdminSession) {
-        await persistirCatalogoMaestroGlobal({
-          insumos: actualizarUnidad(masterCatalog.insumos || []),
-          recetas: masterCatalog.recetas || []
-        });
-      }
       setCustomInsumosExtra((prev) => actualizarUnidad(prev));
       if (customInsumosExtra.some((i) => i.id === insObj.id)) {
         setPreciosFijados((prev) => (prev ? { ...prev, insumos: actualizarUnidad(prev.insumos) } : prev));
@@ -4298,8 +4383,8 @@ export default function App() {
     }
   };
 
-  // Lista de materiales del presupuesto (SIN mano de obra), ordenada por familias sin títulos
-  const listaMaterialesImpresion = useMemo(() => {
+  // Lista de materiales del presupuesto (SIN mano de obra), agrupada por temática
+  const materialesImpresionPorTematica = useMemo(() => {
     const lista = insumosEfectivos
       // Los perfiles van aparte, en su tabla de barras: repetidos acá se pedirían dos veces
       .filter((ins) => insumosVinculadosMap.has(ins.id) && !esInsumoManoDeObra(ins) && !esInsumoPerfil(ins.id))
@@ -4308,17 +4393,15 @@ export default function App() {
         const cantConDesperdicio = Number((cantBase * factorDesperdicioMat).toFixed(2));
         return {
           ...ins,
-          ordenFamilia: ordenFamiliaMaterial(ins),
           cantidadObra: cantConDesperdicio
         };
       });
 
-    lista.sort((a, b) => {
-      if (a.ordenFamilia !== b.ordenFamilia) return a.ordenFamilia - b.ordenFamilia;
-      return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es');
-    });
-
-    return lista;
+    let numero = 0;
+    return agruparMaterialesPorTematica(lista).map((g) => ({
+      ...g,
+      materiales: g.materiales.map((mat) => ({ ...mat, numero: (numero += 1) }))
+    }));
   }, [insumosEfectivos, insumosVinculadosMap, factorDesperdicioMat]);
 
   // Hoja "Imprimir Recetas": la composición de cada sub-rubro cargado en la obra, por unidad
@@ -6067,15 +6150,22 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
-                {listaMaterialesImpresion.map((mat, idx) => (
-                  <tr key={mat.id}>
-                    <td className="py-1.5 pr-2 text-neutral-500">{idx + 1}</td>
-                    <td className="py-1.5 px-2 font-medium text-neutral-950">{mat.nombre}</td>
-                    <td className="py-1.5 px-2 text-center text-neutral-600">{mat.unidad}</td>
-                    <td className="py-1.5 pl-2 text-right font-semibold text-neutral-950">
-                      {mat.cantidadObra.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
-                    </td>
-                  </tr>
+                {materialesImpresionPorTematica.map((grupo) => (
+                  <React.Fragment key={grupo.id}>
+                    <tr className="break-inside-avoid break-after-avoid bg-neutral-100">
+                      <td colSpan={4} className="py-1.5 px-2 font-extrabold text-neutral-950">{grupo.nombre}</td>
+                    </tr>
+                    {grupo.materiales.map((mat) => (
+                      <tr key={mat.id} className="break-inside-avoid">
+                        <td className="py-1.5 pr-2 text-neutral-500">{mat.numero}</td>
+                        <td className="py-1.5 px-2 font-medium text-neutral-950">{mat.nombre}</td>
+                        <td className="py-1.5 px-2 text-center text-neutral-600">{mat.unidad}</td>
+                        <td className="py-1.5 pl-2 text-right font-semibold text-neutral-950">
+                          {mat.cantidadObra.toLocaleString('es-UY', { maximumFractionDigits: 2 })}
+                        </td>
+                      </tr>
+                    ))}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
@@ -7039,7 +7129,10 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     {!isAdminSession && (
                       <button
                         type="button"
-                        onClick={() => setMostrarTodosInsumos((v) => !v)}
+                        onClick={() => {
+                          setMostrarTodosInsumos((v) => !v);
+                          setTematicasAbiertas(null);
+                        }}
                         className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold"
                       >
                         {mostrarTodosInsumos ? 'Solo vinculados' : 'Ver todo el catálogo'}
@@ -7052,14 +7145,18 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                   const tcUyuActual = parseNumeroSeguro(config.tcUyu) || 42.5;
                   const esPesos = monedaInsumos === 'URU';
                   const factorIns = esPesos ? tcUyuActual : 1;
-                  const listaTabla = [
-                    ...(isAdminSession || mostrarTodosInsumos ? insumosEfectivos : insumosParaMostrar)
-                  ]
-                    .filter((ins) => {
-                      const texto = normalizarTexto(`${ins.nombre} ${ins.familia || ''} ${ins.codigo || ''}`);
-                      return normalizarBusquedaMaterial(filtroInsumos).split(/\s+/).every((t) => texto.includes(t));
-                    })
-                    .sort((a, b) => prioridadOrdenInsumo(a) - prioridadOrdenInsumo(b));
+                  const verCatalogo = isAdminSession || mostrarTodosInsumos;
+                  const palabras = normalizarBusquedaMaterial(filtroInsumos).split(/\s+/).filter(Boolean);
+                  const listaTabla = (verCatalogo ? insumosEfectivos : insumosParaMostrar).filter((ins) => {
+                    const tematica = TEMATICA_POR_ID.get(tematicaDeMaterial(ins)).nombre;
+                    const texto = normalizarTexto(`${ins.nombre} ${ins.familia || ''} ${ins.codigo || ''} ${tematica}`);
+                    return palabras.every((t) => texto.includes(t));
+                  });
+                  const grupos = agruparMaterialesPorTematica(listaTabla);
+                  const buscando = palabras.length > 0;
+                  const abiertas = tematicasAbiertas || (verCatalogo ? [] : grupos.map((g) => g.id));
+                  const todasAbiertas = grupos.every((g) => abiertas.includes(g.id));
+                  let numeroFila = 0;
 
                   if (listaTabla.length === 0 && filtroInsumos.trim()) {
                     return (
@@ -7080,7 +7177,10 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                           Cargá sub-rubros en <strong>Presupuesto</strong> o tocá{' '}
                           <button
                             type="button"
-                            onClick={() => setMostrarTodosInsumos(true)}
+                            onClick={() => {
+                              setMostrarTodosInsumos(true);
+                              setTematicasAbiertas(null);
+                            }}
                             className="text-blue-600 font-bold hover:underline"
                           >
                             Ver todo el catálogo
@@ -7092,9 +7192,22 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                   }
 
                   return (
-                    <div className="overflow-x-auto max-h-[calc(100vh-220px)] overflow-y-auto">
+                    <>
+                    {!buscando && (
+                      <div className="px-4 py-2 border-b flex items-center justify-between gap-3 text-[11px] text-slate-500">
+                        <span>Tocá una temática para ver u ocultar sus materiales.</span>
+                        <button
+                          type="button"
+                          onClick={() => setTematicasAbiertas(todasAbiertas ? [] : grupos.map((g) => g.id))}
+                          className="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold"
+                        >
+                          {todasAbiertas ? 'Cerrar todas' : 'Abrir todas'}
+                        </button>
+                      </div>
+                    )}
+                    <div className="overflow-x-auto max-h-[calc(100vh-260px)] overflow-y-auto">
                       <table className="w-full text-xs">
-                        <thead className="bg-slate-100 text-[10px] uppercase text-slate-600 border-b sticky top-0 z-10">
+                        <thead className="bg-white text-[10px] uppercase text-slate-600 border-b sticky top-0 z-10">
                           <tr>
                             <th className="text-left px-3 py-2 w-12">N°</th>
                             <th className="text-left px-3 py-2">Material / Insumo</th>
@@ -7108,8 +7221,36 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                             <th className="text-center px-3 py-2 w-24">Acción</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {listaTabla.map((ins, idx) => {
+                        {grupos.map((grupo) => {
+                          const abierto = buscando || abiertas.includes(grupo.id);
+                          const primeraFila = numeroFila;
+                          numeroFila += grupo.materiales.length;
+                          return (
+                        <tbody key={grupo.id} className="divide-y divide-slate-100">
+                          <tr>
+                            <td colSpan={isAdminSession ? 5 : 6} className="p-0">
+                              <button
+                                type="button"
+                                aria-expanded={abierto}
+                                disabled={buscando}
+                                onClick={() =>
+                                  setTematicasAbiertas(
+                                    abierto ? abiertas.filter((id) => id !== grupo.id) : [...abiertas, grupo.id]
+                                  )
+                                }
+                                className="w-full px-4 py-2.5 bg-slate-100 enabled:hover:bg-slate-200 border-b border-slate-200 flex items-center gap-2 text-left text-xs"
+                              >
+                                <ChevronRight
+                                  className={`w-4 h-4 shrink-0 text-slate-500 transition-transform ${abierto ? 'rotate-90' : ''}`}
+                                />
+                                <span className="font-extrabold text-slate-800 min-w-0 flex-1">{grupo.nombre}</span>
+                                <span className="shrink-0 text-[11px] font-semibold text-slate-500">
+                                  {grupo.materiales.length}
+                                </span>
+                              </button>
+                            </td>
+                          </tr>
+                          {abierto && grupo.materiales.map((ins, idx) => {
                             const precioMostrado = Number(((ins.precioEfectivo || 0) * factorIns).toFixed(2));
                             const cantObra = insumosVinculadosMap.get(ins.id) || 0;
                             const editandoFila = editingInsumoId === ins.id;
@@ -7117,7 +7258,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                             const pedido = isAdminSession ? null : pedidoPorInsumo.get(ins.id);
                             return (
                               <tr key={ins.id} className={editandoFila ? 'bg-blue-50/40' : 'hover:bg-slate-50'}>
-                                <td className="px-3 py-1.5 text-slate-400 font-semibold">{idx + 1}</td>
+                                <td className="px-3 py-1.5 text-slate-400 font-semibold">{primeraFila + idx + 1}</td>
                                 <td className="px-3 py-1.5">
                                   {editandoFila && !esPerfil ? (
                                     <input
@@ -7146,6 +7287,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                                         setEditingInsumoNombre(ins.nombre);
                                         setEditingInsumoUnidad(ins.unidad || 'u');
                                         setEditingInsumoPrecio(precioMostrado);
+                                        setEditingInsumoTematica(grupo.id);
                                       }}
                                       title="Tocá Editar o hacé doble clic para modificar"
                                       className="font-medium text-slate-800 cursor-pointer hover:text-blue-700 select-none"
@@ -7162,6 +7304,20 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                                         </span>
                                       )}
                                     </div>
+                                  )}
+                                  {editandoFila && isAdminSession && !esPerfil && grupo.id !== 'mano-de-obra' && (
+                                    <label className="mt-1.5 flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+                                      Temática
+                                      <select
+                                        value={editingInsumoTematica}
+                                        onChange={(e) => setEditingInsumoTematica(e.target.value)}
+                                        className="rounded border border-blue-400 bg-white px-1.5 py-1 font-bold text-slate-800"
+                                      >
+                                        {TEMATICAS_MATERIALES.filter((t) => t.id !== 'mano-de-obra').map((t) => (
+                                          <option key={t.id} value={t.id}>{t.nombre}</option>
+                                        ))}
+                                      </select>
+                                    </label>
                                   )}
                                 </td>
                                 <td className="px-2 py-1.5 text-center text-slate-500 font-semibold">
@@ -7219,6 +7375,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                                         setEditingInsumoNombre(ins.nombre);
                                         setEditingInsumoUnidad(ins.unidad || 'u');
                                         setEditingInsumoPrecio(precioMostrado);
+                                        setEditingInsumoTematica(grupo.id);
                                       }
                                     }}
                                     className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
@@ -7236,8 +7393,11 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                             );
                           })}
                         </tbody>
+                          );
+                        })}
                       </table>
                     </div>
+                    </>
                   );
                 })()}
               </div>
