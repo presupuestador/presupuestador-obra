@@ -7839,6 +7839,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
               cambiosEmpresas={cambiosEmpresas}
               tcUyu={config.tcUyu}
               onResolverCambio={resolverCambioEmpresa}
+              onAplicarAjustes={persistirCatalogoMaestroGlobal}
               onOpenNewSubrubro={() => abrirEditorSubrubroNuevo('')}
               onEditReceta={(rec) => abrirEditorSubrubroExistente(rec)}
               onRenameInsumoGlobal={guardarRenombradoInsumoGlobal}
@@ -10041,6 +10042,199 @@ function CambiosDeEmpresas({ cambios, tcUyu, onResolver }) {
   );
 }
 
+// ============================================================================
+// AJUSTES DE RECETAS DESDE UN ARCHIVO
+// Cambia solo las cantidades que trae el archivo. Cada cantidad viene con el valor que tenía
+// al prepararlo: si en el catálogo ya es otra, esa receta no se toca.
+// Archivo: { tipo: 'ajustes-recetas', nombre, recetas: [{ rubro, unidad, cambios: [{ material, antes, despues }] }] }
+// ============================================================================
+function compararAjustesConCatalogo(archivo, catalogo) {
+  const clave = (t) => normalizarTexto(t).replace(/\s+/g, ' ');
+  const igual = (a, b) => Math.abs(a - b) < 0.00001;
+  const insumos = catalogo?.insumos || [];
+  const recetas = catalogo?.recetas || [];
+  const precios = new Map(insumos.map((i) => [i.id, Number(i.precio) || 0]));
+  const costo = (lista) => lista.reduce((t, c) => t + (Number(c.cantidad) || 0) * (precios.get(c.insumoId) || 0), 0);
+
+  return archivo.recetas.map((ajuste) => {
+    const candidatas = recetas.filter(
+      (r) => clave(r.rubro) === clave(ajuste.rubro) && clave(r.unidad) === clave(ajuste.unidad)
+    );
+    const fila = { rubro: ajuste.rubro, unidad: ajuste.unidad, renglones: ajuste.cambios };
+    if (candidatas.length !== 1) {
+      return { ...fila, estado: candidatas.length ? 'está repetida en el catálogo' : 'no está en el catálogo' };
+    }
+
+    const receta = candidatas[0];
+    const renglones = ajuste.cambios.map((c) => {
+      const ids = insumos.filter((i) => clave(i.nombre) === clave(c.material)).map((i) => i.id);
+      const enReceta = (receta.insumos || []).filter((x) => ids.includes(x.insumoId));
+      return {
+        ...c,
+        insumoId: enReceta.length === 1 ? enReceta[0].insumoId : ids.length === 1 && !enReceta.length ? ids[0] : null,
+        actual: enReceta.reduce((t, x) => t + (Number(x.cantidad) || 0), 0)
+      };
+    });
+    const base = { ...fila, renglones, recetaId: receta.id };
+    if (renglones.every((c) => igual(c.actual, c.despues))) return { ...base, estado: 'ya tiene estos valores' };
+    if (renglones.some((c) => !c.insumoId)) return { ...base, estado: 'usa un material que no está en el catálogo' };
+    if (renglones.some((c) => !igual(c.actual, c.antes))) {
+      return { ...base, estado: 'cambió después de preparar el archivo' };
+    }
+
+    const nuevas = new Map(renglones.map((c) => [c.insumoId, c.despues]));
+    const lista = (receta.insumos || [])
+      .map((c) => (nuevas.has(c.insumoId) ? { ...c, cantidad: nuevas.get(c.insumoId) } : c))
+      .concat(
+        renglones
+          .filter((c) => !(receta.insumos || []).some((x) => x.insumoId === c.insumoId))
+          .map((c) => ({ insumoId: c.insumoId, cantidad: c.despues }))
+      )
+      .filter((c) => Number(c.cantidad) > 0);
+    const porId = new Map(insumos.map((i) => [i.id, i]));
+    const horas = lista.reduce((t, c) => {
+      const ins = porId.get(c.insumoId);
+      if (!ins || !esInsumoManoDeObra(ins)) return t;
+      return t + (normalizarTexto(ins.unidad) === 'jornal' ? c.cantidad * 8 : c.cantidad);
+    }, 0);
+    return {
+      ...base,
+      estado: '',
+      costoAntes: costo(receta.insumos || []),
+      costoDespues: costo(lista),
+      nueva: { ...receta, insumos: lista, rendimientoHs: Number(horas.toFixed(2)) }
+    };
+  });
+}
+
+function AjustesDeRecetas({ catalogo, tcUyu, onAplicar }) {
+  const [archivo, setArchivo] = useState(null);
+  const [aviso, setAviso] = useState('');
+  const [aplicando, setAplicando] = useState(false);
+  const moneda = { moneda: 'URU', tcUyu: parseNumeroSeguro(tcUyu) || 42.5 };
+  const pesos = (usd) => formatMoney(usd, moneda, 0);
+  const cantidad = (n) => Number(n).toLocaleString('es-UY', { maximumFractionDigits: 4 });
+  const filas = useMemo(() => (archivo ? compararAjustesConCatalogo(archivo, catalogo) : []), [archivo, catalogo]);
+  const listas = filas.filter((f) => f.nueva);
+
+  const abrir = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setArchivo(null);
+    setAviso('');
+    try {
+      const datos = JSON.parse(await file.text());
+      const valido =
+        datos?.tipo === 'ajustes-recetas' &&
+        datos.recetas?.length > 0 &&
+        datos.recetas.every(
+          (r) =>
+            r.rubro &&
+            r.cambios?.length > 0 &&
+            r.cambios.every((c) => c.material && Number.isFinite(c.antes) && Number.isFinite(c.despues) && c.despues >= 0)
+        );
+      if (!valido) throw new Error('formato');
+      setArchivo(datos);
+    } catch {
+      setAviso(`"${file.name}" no es un archivo de ajustes de recetas.`);
+    }
+  };
+
+  const aplicar = async () => {
+    setAplicando(true);
+    try {
+      const nuevas = new Map(listas.map((f) => [f.recetaId, f.nueva]));
+      const guardado = await onAplicar({
+        ...catalogo,
+        recetas: catalogo.recetas.map((r) => nuevas.get(r.id) || r)
+      });
+      if (guardado) {
+        setArchivo(null);
+        setAviso(`Listo: ${nuevas.size} recetas ajustadas para todas las empresas.`);
+      } else {
+        setAviso('No se pudo guardar en la nube. Revisá la conexión, recargá la página y probá de nuevo.');
+      }
+    } finally {
+      setAplicando(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-slate-300 overflow-hidden text-xs">
+      <div className="px-4 py-3 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold text-slate-900">Ajustes de recetas</h3>
+          <p className="text-slate-600 mt-0.5">
+            Abrí un archivo de ajustes para ver los cambios antes de aplicarlos. El resto del catálogo no se toca.
+          </p>
+        </div>
+        <label className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-800 cursor-pointer">
+          Abrir ajustes
+          <input type="file" accept=".json,application/json" onChange={abrir} className="hidden" />
+        </label>
+      </div>
+      {aviso && <p className="px-4 py-3 border-t border-slate-200 font-bold text-slate-800">{aviso}</p>}
+      {archivo && (
+        <div className="border-t border-slate-200">
+          <p className="px-4 pt-3 font-bold text-slate-900">
+            {archivo.nombre}: {listas.length} de {filas.length} recetas para ajustar
+          </p>
+          <div className="divide-y divide-slate-200">
+            {filas.map((f, i) => (
+              <div key={i} className={`px-4 py-3 ${f.nueva ? '' : 'opacity-70'}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <span className="font-bold text-slate-900">{f.rubro}</span>
+                  {f.nueva ? (
+                    <span className="text-slate-500 tabular-nums">
+                      costo por {f.unidad}: {pesos(f.costoAntes)} a{' '}
+                      <strong className="text-slate-900">{pesos(f.costoDespues)}</strong>
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-amber-800">No se toca: {f.estado}</span>
+                  )}
+                </div>
+                <table className="w-full max-w-xl mt-1 tabular-nums">
+                  <tbody>
+                    {f.renglones.map((c) => (
+                      <tr key={c.material} className="text-slate-700">
+                        <td className="py-0.5 pr-2">{c.material}</td>
+                        <td className="py-0.5 px-2 text-right text-slate-500 w-20">{cantidad(c.actual ?? c.antes)}</td>
+                        <td className="py-0.5 pl-2 text-right font-bold text-emerald-700 w-20">{cantidad(c.despues)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+          <div className="px-4 py-3 border-t border-slate-200 flex flex-wrap items-center gap-2 font-bold">
+            <button
+              type="button"
+              disabled={aplicando || !listas.length}
+              onClick={aplicar}
+              className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+            >
+              Aplicar {listas.length} ajustes para todos
+            </button>
+            <button
+              type="button"
+              disabled={aplicando}
+              onClick={() => setArchivo(null)}
+              className="px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+            <span className="font-normal text-slate-500">
+              Los presupuestos ya cargados de las empresas conservan sus precios. Los tuyos usan los valores nuevos.
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PanelSeguridadCuentas({ registeredUsers }) {
   const [resumen, setResumen] = useState('');
   const [trabajando, setTrabajando] = useState(false);
@@ -10231,6 +10425,7 @@ function PanelAdministradorView({
   cambiosEmpresas = [],
   tcUyu,
   onResolverCambio,
+  onAplicarAjustes,
   onOpenNewSubrubro,
   onEditReceta,
   onRenameInsumoGlobal,
@@ -10733,6 +10928,8 @@ function PanelAdministradorView({
       </div>
 
       <CambiosDeEmpresas cambios={cambiosEmpresas} tcUyu={tcUyu} onResolver={onResolverCambio} />
+
+      <AjustesDeRecetas catalogo={masterCatalog} tcUyu={tcUyu} onAplicar={onAplicarAjustes} />
 
       {db && <PanelSeguridadCuentas registeredUsers={registeredUsers} />}
 
