@@ -1082,6 +1082,21 @@ function rubroDeSubrubroGuardado(rubroPadre, nombre) {
   return reubicarRubro04(rubroPadre, nombre);
 }
 
+// Junta las recetas por rubro, en el orden de los rubros. Dentro de cada uno se conserva el orden del catálogo.
+function agruparRecetasPorRubro(recetas, filtro = '') {
+  const palabras = normalizarTexto(filtro).split(/\s+/).filter(Boolean);
+  const grupos = new Map();
+  recetas.forEach((rec) => {
+    const texto = normalizarTexto(`${rec.codigo} ${rec.rubro} ${rec.rubroPadre}`);
+    if (!palabras.every((p) => texto.includes(p))) return;
+    const nombre = rec.rubroPadre || 'Sin rubro';
+    const clave = normalizarTexto(nombre);
+    if (!grupos.has(clave)) grupos.set(clave, { clave, nombre, recetas: [] });
+    grupos.get(clave).recetas.push(rec);
+  });
+  return Array.from(grupos.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+}
+
 function inferirRubroPadre(receta) {
   if (receta?.rubroPadre && String(receta.rubroPadre).trim()) {
     return normalizarRubroPadre(reubicarRubro04(receta.rubroPadre, receta.rubro));
@@ -2649,6 +2664,7 @@ export default function App() {
   const [monedaInsumos, setMonedaInsumos] = useState('USD'); // 'USD' | 'URU'
   const [mostrarTodosInsumos, setMostrarTodosInsumos] = useState(false);
   const [filtroRecetasCliente, setFiltroRecetasCliente] = useState('');
+  const [rubrosRecetasAbiertos, setRubrosRecetasAbiertos] = useState([]);
   // Doble clic para renombrar insumos/sub-rubros + edición con botón Editar/Guardar + modos de impresión
   const [obraParaImprimir, setObraParaImprimir] = useState(null);
   const [printMode, setPrintMode] = useState('PRESUPUESTO'); // 'PRESUPUESTO' | 'GANTT' | 'MATERIALES' | 'RECETAS'
@@ -3574,6 +3590,13 @@ export default function App() {
       }),
     [insumosEfectivos, recetaOverrides, factorDesperdicioMat, factorRendimientoMO, factorBeneficio]
   );
+
+  const recetasPorRubro = useMemo(
+    () => agruparRecetasPorRubro(recetasEfectivas, filtroRecetasCliente),
+    [recetasEfectivas, filtroRecetasCliente]
+  );
+  const buscandoRecetas = normalizarTexto(filtroRecetasCliente).trim() !== '';
+  const todosLosRubrosAbiertos = recetasPorRubro.every((g) => rubrosRecetasAbiertos.includes(g.clave));
 
   const catalogoSubrubros = useMemo(() => {
     return recetasEfectivas.map((rec) => {
@@ -7011,10 +7034,21 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                       Recetas y Rendimientos ({recetasEfectivas.length} sub-rubros)
                     </h2>
                     <p className="text-[11px] text-slate-500">
-                      Tocá <strong>Editar</strong> para modificar materiales y mano de obra, o creá uno nuevo tomando otro de referencia.
+                      Tocá un rubro para ver sus sub-rubros, y <strong>Editar</strong> para modificar materiales y mano de obra.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!buscandoRecetas && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRubrosRecetasAbiertos(todosLosRubrosAbiertos ? [] : recetasPorRubro.map((g) => g.clave))
+                        }
+                        className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold"
+                      >
+                        {todosLosRubrosAbiertos ? 'Cerrar todos' : 'Abrir todos'}
+                      </button>
+                    )}
                     <div className="relative">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
                       <input
@@ -7037,66 +7071,91 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 </div>
 
                 <div className="divide-y divide-slate-100 max-h-[calc(100vh-220px)] overflow-y-auto">
-                  {recetasEfectivas
-                    .filter((r) => {
-                      const q = normalizarTexto(filtroRecetasCliente);
-                      if (!q) return true;
-                      return q
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .every((tok) => normalizarTexto(`${r.codigo} ${r.rubro} ${r.rubroPadre}`).includes(tok));
-                    })
-                    .map((rec) => {
-                      const d = calcularDesgloseUnitarioReceta(rec);
-                      return (
-                        <div key={rec.id} className="px-4 py-2 hover:bg-slate-50 flex items-center justify-between gap-3 text-xs">
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[10px] font-semibold text-slate-400 truncate">{rec.rubroPadre}</div>
-                            {editingRecetaId === rec.id ? (
-                              <input
-                                autoFocus
-                                type="text"
-                                value={editingRecetaNombre}
-                                onChange={(e) => setEditingRecetaNombre(e.target.value)}
-                                onBlur={() => guardarRenombradoRecetaGlobal(rec, editingRecetaNombre)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') guardarRenombradoRecetaGlobal(rec, editingRecetaNombre);
-                                  if (e.key === 'Escape') setEditingRecetaId(null);
-                                }}
-                                className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-0.5 font-bold"
-                              />
-                            ) : (
-                              <div
-                                onDoubleClick={() => {
-                                  setEditingRecetaId(rec.id);
-                                  setEditingRecetaNombre(rec.rubro);
-                                }}
-                                title="Doble clic para renombrar"
-                                className="font-bold text-slate-800 truncate cursor-pointer hover:text-blue-700"
-                              >
-                                <span className="text-blue-600 mr-1.5">{rec.codigo}</span>
-                                <span>{rec.rubro}</span>
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="text-slate-500 font-semibold w-12 text-center">{rec.unidad}</span>
-                            <span className="font-extrabold text-slate-900 w-24 text-right">
-                              {d.unitarioConBeneficio > 0 ? fmtMoney(d.unitarioConBeneficio, 2) : 'Sin precio'}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => abrirEditorSubrubroExistente(rec)}
-                              className="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px]"
-                            >
-                              Editar
-                            </button>
+                  {recetasPorRubro.length === 0 && (
+                    <p className="px-4 py-6 text-center text-xs text-slate-500">
+                      No hay recetas que coincidan con la búsqueda.
+                    </p>
+                  )}
+                  {recetasPorRubro.map((grupo) => {
+                    const abierto = buscandoRecetas || rubrosRecetasAbiertos.includes(grupo.clave);
+                    return (
+                      <div key={grupo.clave}>
+                        <button
+                          type="button"
+                          aria-expanded={abierto}
+                          disabled={buscandoRecetas}
+                          onClick={() =>
+                            setRubrosRecetasAbiertos((prev) =>
+                              abierto ? prev.filter((c) => c !== grupo.clave) : [...prev, grupo.clave]
+                            )
+                          }
+                          className="sticky top-0 z-10 w-full px-4 py-2.5 bg-slate-100 enabled:hover:bg-slate-200 border-b border-slate-200 flex items-center gap-2 text-left text-xs"
+                        >
+                          <ChevronRight
+                            className={`w-4 h-4 shrink-0 text-slate-500 transition-transform ${abierto ? 'rotate-90' : ''}`}
+                          />
+                          <span className="font-extrabold text-slate-800 min-w-0 flex-1">{grupo.nombre}</span>
+                          <span className="shrink-0 text-[11px] font-semibold text-slate-500">
+                            {grupo.recetas.length} {grupo.recetas.length === 1 ? 'sub-rubro' : 'sub-rubros'}
+                          </span>
+                        </button>
+                        {abierto && (
+                          <div className="divide-y divide-slate-100">
+                            {grupo.recetas.map((rec) => {
+                              const d = calcularDesgloseUnitarioReceta(rec);
+                              return (
+                                <div key={rec.id} className="px-4 py-2 hover:bg-slate-50 flex flex-wrap sm:flex-nowrap items-center justify-end sm:justify-between gap-x-3 gap-y-1 text-xs">
+                                  <div className="min-w-0 w-full sm:w-auto sm:flex-1">
+                                    {editingRecetaId === rec.id ? (
+                                      <input
+                                        autoFocus
+                                        type="text"
+                                        value={editingRecetaNombre}
+                                        onChange={(e) => setEditingRecetaNombre(e.target.value)}
+                                        onBlur={() => guardarRenombradoRecetaGlobal(rec, editingRecetaNombre)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') guardarRenombradoRecetaGlobal(rec, editingRecetaNombre);
+                                          if (e.key === 'Escape') setEditingRecetaId(null);
+                                        }}
+                                        className="w-full rounded border border-blue-500 bg-blue-50 px-2 py-0.5 font-bold"
+                                      />
+                                    ) : (
+                                      <div
+                                        onDoubleClick={() => {
+                                          setEditingRecetaId(rec.id);
+                                          setEditingRecetaNombre(rec.rubro);
+                                        }}
+                                        title="Doble clic para renombrar"
+                                        className="font-bold text-slate-800 sm:truncate cursor-pointer hover:text-blue-700"
+                                      >
+                                        <span className="text-blue-600 mr-1.5">{rec.codigo}</span>
+                                        <span>{rec.rubro}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-3 shrink-0">
+                                    <span className="text-slate-500 font-semibold w-12 text-center">{rec.unidad}</span>
+                                    <span className="font-extrabold text-slate-900 w-24 text-right">
+                                      {d.unitarioConBeneficio > 0 ? fmtMoney(d.unitarioConBeneficio, 2) : 'Sin precio'}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => abrirEditorSubrubroExistente(rec)}
+                                      className="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px]"
+                                    >
+                                      Editar
+                                    </button>
 {isAdminSession && (
 <button type="button" onClick={() => quitarDelCatalogo('recetas', rec)} className="ml-2 text-rose-600 text-[11px] font-bold hover:underline">Quitar</button>)}
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
-                        </div>
-                      );
-                    })}
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </section>
