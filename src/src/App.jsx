@@ -2956,6 +2956,180 @@ function sumarCatalogoPropio(obra, propio) {
   };
 }
 
+// Junta los renglones de una receta por material, con los identificadores vigentes del catálogo.
+function cantidadesDeReceta(receta, idVigente) {
+  const cantidades = new Map();
+  (receta?.insumos || []).forEach((c) => {
+    const id = idVigente(c.insumoId);
+    cantidades.set(id, (cantidades.get(id) || 0) + parseNumeroSeguro(c.cantidad));
+  });
+  return cantidades;
+}
+
+// Dos recetas con la misma firma tienen igual nombre, rubro, unidad y cantidades.
+function firmaReceta(receta, idVigente = (id) => id) {
+  const cantidades = [...cantidadesDeReceta(receta, idVigente)]
+    .map(([id, cant]) => `${id}:${Number(cant.toFixed(6))}`)
+    .sort();
+  return [
+    normalizarTexto(receta?.rubro).trim(),
+    normalizarTexto(normalizarRubroPadre(receta?.rubroPadre)),
+    normalizarTexto(receta?.unidad),
+    ...cantidades
+  ].join('|');
+}
+
+// Lo que las empresas cambiaron y el administrador todavía no revisó: recetas modificadas, precios de materiales
+// y sub-rubros nuevos. Las recetas modificadas salen de la cuenta de cada empresa (catalogoPropio), así que
+// también aparecen las que se editaron antes de que existiera esta lista.
+function listarCambiosDeEmpresas({ cuentas = [], propuestas = [], catalogo }) {
+  const maestros = construirInsumosEfectivos({ insumosMaestros: catalogo?.insumos, isAdminSession: true });
+  const recetas = construirRecetasEfectivas({ recetasMaestras: catalogo?.recetas, isAdminSession: true });
+  const buscar = (lista, id) =>
+    lista.find((x) => x.id === id) ||
+    lista.find((x) => Array.isArray(x.idsAnteriores) && x.idsAnteriores.includes(id));
+  const idVigente = (id) => buscar(maestros, id)?.id || id;
+  const revisadas = new Set(
+    propuestas
+      .filter((p) => p.receta && p.status !== 'PENDIENTE')
+      .map((p) => `${p.ownerId}|${p.receta.id}|${firmaReceta(p.receta)}`)
+  );
+
+  const armarReceta = (cuenta, receta, anterior, propuesta) => {
+    const propio = cuenta?.companyProfile?.catalogoPropio || {};
+    const privados = [...(propio.insumos || []), ...(propuesta?.insumosPrivados || [])]
+      .filter((i, idx, todos) => todos.findIndex((x) => x.id === i.id) === idx && !buscar(maestros, i.id))
+      .map((i) => {
+        const precio = Number(propio.precios?.[i.id] ?? i.precio) || 0;
+        return { ...i, precio, precioEfectivo: precio };
+      });
+    const insumos = new Map([...maestros, ...privados].map((i) => [i.id, i]));
+    const desglose = crearDesgloseReceta({
+      insumosEfectivos: [...insumos.values()],
+      factorDesperdicioMat: 1,
+      factorRendimientoMO: 1,
+      factorBeneficio: 1
+    });
+    const vigente = (r) => r && { ...r, insumos: (r.insumos || []).map((c) => ({ ...c, insumoId: idVigente(c.insumoId) })) };
+    const antes = cantidadesDeReceta(anterior, idVigente);
+    const ahora = cantidadesDeReceta(receta, idVigente);
+    const renglones = [...new Set([...antes.keys(), ...ahora.keys()])].map((id) => ({
+      id,
+      nombre: insumos.get(id)?.nombre || 'Material que ya no está en el catálogo',
+      unidad: insumos.get(id)?.unidad || '',
+      nuevo: privados.some((i) => i.id === id),
+      antes: antes.get(id),
+      ahora: ahora.get(id)
+    }));
+    return {
+      titulo: receta.rubro,
+      unidad: receta.unidad,
+      rubroPadre: normalizarRubroPadre(receta.rubroPadre),
+      receta,
+      recetaAprobable: vigente(receta),
+      anterior,
+      insumosPrivados: privados.filter((i) => ahora.has(i.id)),
+      renglones,
+      faltaMaterial: [...ahora.keys()].some((id) => !insumos.has(id)),
+      precioAntes: anterior ? desglose(vigente(anterior)).directoUnit : null,
+      precioAhora: desglose(vigente(receta)).directoUnit
+    };
+  };
+
+  const cambios = [];
+  propuestas
+    .filter((p) => p.status === 'PENDIENTE')
+    .forEach((p) => {
+      const cuenta = cuentas.find((c) => c.id === p.ownerId);
+      const datos = { id: p.id, propuesta: p, ownerId: p.ownerId, empresa: p.ownerNombre || p.ownerEmail, fecha: p.createdAt };
+      if (p.tipoPropuesta === 'PRECIO_INSUMO') {
+        const insumo = buscar(maestros, p.insumoId) || INSUMO_PERFIL_POR_ID.get(p.insumoId);
+        if (!insumo) return; // material propio de la empresa: se aprueba junto con su sub-rubro
+        const precioAntes = Number(insumo.precio ?? p.precioAnteriorUsd) || 0;
+        const precioAhora = Number(p.precioNuevoUsd) || 0;
+        if (Math.abs(precioAhora - precioAntes) <= 0.0001) return;
+        cambios.push({
+          ...datos,
+          tipo: 'PRECIO',
+          insumo,
+          titulo: insumo.nombre,
+          unidad: insumo.unidad || 'u',
+          precioAntes,
+          precioAhora
+        });
+        return;
+      }
+      if (!p.receta || buscar(recetas, p.receta.id)) return;
+      // Si la empresa la siguió editando después de enviarla, vale la última versión
+      const ultima = (cuenta?.companyProfile?.catalogoPropio?.recetas || []).find((r) => r.id === p.receta.id);
+      cambios.push({ ...datos, tipo: 'NUEVO', ...armarReceta(cuenta, ultima || p.receta, null, p) });
+    });
+
+  cuentas.forEach((cuenta) => {
+    (cuenta.companyProfile?.catalogoPropio?.recetas || []).forEach((receta) => {
+      const anterior = buscar(recetas, receta.id);
+      if (!anterior || firmaReceta(receta, idVigente) === firmaReceta(anterior, idVigente)) return;
+      if (revisadas.has(`${cuenta.id}|${receta.id}|${firmaReceta(receta)}`)) return;
+      cambios.push({
+        id: `rev-${cuenta.id}-${receta.id}`,
+        tipo: 'RECETA',
+        ownerId: cuenta.id,
+        empresa: cuenta.companyProfile?.empresaNombre || cuenta.nombre || cuenta.email,
+        fecha: receta.modificadaEl,
+        ...armarReceta(cuenta, receta, anterior)
+      });
+    });
+  });
+  return cambios.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+}
+
+// Catálogo común con el cambio de la empresa incorporado.
+function catalogoConCambioAprobado(catalogo, cambio) {
+  const insumos = catalogo?.insumos || [];
+  const recetas = catalogo?.recetas || [];
+  if (cambio.tipo === 'PRECIO') {
+    // Los materiales de fábrica (acero, capataz) pueden no estar todavía en el catálogo guardado
+    const { precioEfectivo: _e, ...insumo } = cambio.insumo;
+    const enCatalogo = insumos.some((i) => i.id === insumo.id) || INSUMO_PERFIL_POR_ID.has(insumo.id);
+    return {
+      insumos: cambiarInsumoMaestro(enCatalogo ? insumos : [...insumos, insumo], insumo.id, {
+        precio: cambio.precioAhora,
+        actualizado: HOY_ISO
+      }),
+      recetas
+    };
+  }
+  let orden = Math.max(2, ...insumos.map((i) => Number(i.ordenMatriz) || 0));
+  const agregados = cambio.insumosPrivados.map(({ precioEfectivo: _p, ...i }) => ({
+    ...i,
+    ordenMatriz: ++orden,
+    scope: 'GLOBAL',
+    status: 'APROBADO'
+  }));
+  const { modificadaEl: _m, ...receta } = cambio.recetaAprobable;
+  const idFinal = cambio.anterior?.id || receta.id;
+  const previa = recetas.find((r) => r.id === idFinal) || cambio.anterior;
+  const cambioNombre = previa && normalizarTexto(previa.rubro) !== normalizarTexto(receta.rubro);
+  const aprobada = {
+    ...(previa || receta),
+    rubro: receta.rubro,
+    rubroPadre: receta.rubroPadre,
+    unidad: receta.unidad,
+    rendimientoHs: receta.rendimientoHs,
+    insumos: receta.insumos,
+    ...(cambioNombre && { nombresAnteriores: [...new Set([...(previa.nombresAnteriores || []), previa.rubro])] }),
+    ordenMatriz: previa?.ordenMatriz ?? Math.max(0, ...recetas.map((r) => Number(r.ordenMatriz) || 0)) + 1,
+    scope: 'GLOBAL',
+    status: 'APROBADO'
+  };
+  return {
+    insumos: [...insumos, ...agregados],
+    recetas: recetas.some((r) => r.id === idFinal)
+      ? recetas.map((r) => (r.id === idFinal ? aprobada : r))
+      : [...recetas, aprobada]
+  };
+}
+
 // Vuelve a fijar la obra con los precios actuales del catálogo (solo cuando la empresa lo pide).
 // Lo que ya no existe en el catálogo conserva su precio fijado.
 function renovarPreciosFijados(obra, catalogo, ownerId) {
@@ -3115,8 +3289,6 @@ export default function App() {
   const [tematicasAbiertas, setTematicasAbiertas] = useState(null); // null: todas en la obra, ninguna en el catálogo
   const [editingRecetaId, setEditingRecetaId] = useState(null);
   const [editingRecetaNombre, setEditingRecetaNombre] = useState('');
-  const [propuestaEditId, setPropuestaEditId] = useState(null);
-  const [propuestaRecetaDraft, setPropuestaRecetaDraft] = useState(null);
 
   // Modales
   const [modalMisObrasOpen, setModalMisObrasOpen] = useState(false);
@@ -3281,7 +3453,7 @@ export default function App() {
         catalogoPropio: {
           precios: { ...(propio.precios || {}), ...(precio || {}) },
           insumos: poner(propio.insumos, insumo),
-          recetas: poner(propio.recetas, receta)
+          recetas: poner(propio.recetas, receta && { ...receta, modificadaEl: new Date().toISOString() })
         }
       };
     });
@@ -3711,7 +3883,7 @@ export default function App() {
   // PERSISTENCIA GLOBAL, FUSIÓN DE REPETIDOS Y RENOMBRADO CON DOBLE CLIC
   // ============================================================================
   const persistirCatalogoMaestroGlobal = async (nextCatalog) => {
-    if (!isAdminSession) return; // El catálogo común solo lo cambia el administrador
+    if (!isAdminSession) return false; // El catálogo común solo lo cambia el administrador
     setMasterCatalog(nextCatalog);
     if (db) {
       try {
@@ -3721,12 +3893,14 @@ export default function App() {
         });
       } catch (err) {
         console.warn('Error guardando catálogo maestro:', err);
+        return false;
       }
     } else {
       try {
         localStorage.setItem('presu_master_catalog_v4', JSON.stringify(nextCatalog));
       } catch {}
     }
+    return true;
   };
 
   const fusionarInsumosGlobalmente = async (idQueda, idAbsorbido, nombreFinalOpcional = null) => {
@@ -3897,26 +4071,6 @@ export default function App() {
     } else {
       mostrarToast(`Material "${nuevoNombre}" guardado`);
     }
-  };
-
-  // Guardar cambios de una propuesta pendiente sin aprobarla aún (botón Editar -> Guardar en Admin)
-  const guardarBorradorPropuestaAdmin = async (propId, recetaEditada) => {
-    if (!propId || !recetaEditada) return;
-    if (db) {
-      try {
-        await setDoc(
-          doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', propId),
-          { receta: recetaEditada },
-          { merge: true }
-        );
-      } catch {}
-    }
-    setProposals((prev) =>
-      prev.map((p) => (p.id === propId ? { ...p, receta: recetaEditada } : p))
-    );
-    setPropuestaEditId(null);
-    setPropuestaRecetaDraft(null);
-    mostrarToast('Cambios guardados en el rubro pendiente');
   };
 
   // Renombrar sub-rubro con doble clic: si coincide con otro sub-rubro existente de igual unidad,
@@ -4674,71 +4828,56 @@ export default function App() {
     }
   };
 
-  const validarCambioPrecioInsumoAdmin = async (prop) => {
-    const precioValidado = Number(prop.precioNuevoUsd);
-    const nextInsumos = cambiarInsumoMaestro(masterCatalog.insumos, prop.insumoId, {
-      ...(precioValidado ? { precio: precioValidado } : {}),
-      actualizado: HOY_ISO
-    });
-    await persistirCatalogoMaestroGlobal({
-      insumos: nextInsumos,
-      recetas: masterCatalog.recetas || []
-    });
+  const cambiosEmpresas = useMemo(
+    () =>
+      isAdminSession
+        ? listarCambiosDeEmpresas({ cuentas: registeredUsers, propuestas: proposals, catalogo: masterCatalog })
+        : [],
+    [isAdminSession, registeredUsers, proposals, masterCatalog]
+  );
 
-    if (db) {
-      await setDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
-        { status: 'APROBADO', reviewedAt: new Date().toISOString() },
-        { merge: true }
-      );
-    }
-
-    setProposals((prev) => prev.map((p) => (p.id === prop.id ? { ...p, status: 'APROBADO' } : p)));
-    mostrarToast(`Precio de "${prop.insumoNombre}" validado para todo el catálogo`);
+  // Deja anotado que el administrador ya vio este cambio. Si la empresa lo vuelve a cambiar, aparece otra vez.
+  const marcarCambioRevisado = async (cambio, status) => {
+    const revision = {
+      ...(cambio.propuesta || {
+        id: cambio.id,
+        tipoPropuesta: 'RECETA_EDITADA',
+        ownerId: cambio.ownerId,
+        ownerNombre: cambio.empresa,
+        createdAt: cambio.fecha || new Date().toISOString()
+      }),
+      ...(cambio.receta && { receta: cambio.receta }),
+      status,
+      reviewedAt: new Date().toISOString()
+    };
+    if (db) await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', revision.id), revision);
+    setProposals((prev) => {
+      const next = [revision, ...prev.filter((p) => p.id !== revision.id)];
+      if (!db) {
+        try {
+          localStorage.setItem('presu_proposals_v4', JSON.stringify(next));
+        } catch {}
+      }
+      return next;
+    });
   };
 
-  const aprobarPropuestaAdmin = async (prop, recetaEditadaOpcional = null) => {
-    const recetaFinal = recetaEditadaOpcional || prop.receta;
-    const nextInsumos = [...(masterCatalog.insumos || [])];
-    const listaPrivados = prop.insumosPrivados || (prop.insumoPrivado ? [prop.insumoPrivado] : []);
-    let maxOrdenMat = Math.max(2, ...nextInsumos.map((i) => Number(i.ordenMatriz) || 0));
-
-    listaPrivados.forEach((ip) => {
-      if (ip && !nextInsumos.some((i) => i.id === ip.id)) {
-        maxOrdenMat += 1;
-        nextInsumos.push({ ...ip, ordenMatriz: maxOrdenMat, scope: 'GLOBAL', status: 'APROBADO' });
+  const resolverCambioEmpresa = async (cambio, aprobar) => {
+    try {
+      if (aprobar) {
+        const guardado = await persistirCatalogoMaestroGlobal(catalogoConCambioAprobado(masterCatalog, cambio));
+        if (!guardado) throw new Error('catálogo sin guardar');
       }
-    });
-
-    const nextRecetas = [...(masterCatalog.recetas || [])];
-    let maxOrdenRec = Math.max(0, ...nextRecetas.map((r) => Number(r.ordenMatriz) || 0));
-    if (recetaFinal) {
-      const idx = nextRecetas.findIndex((r) => r.id === recetaFinal.id);
-      const aprobada = {
-        ...recetaFinal,
-        ordenMatriz: recetaFinal.ordenMatriz ?? maxOrdenRec + 1,
-        scope: 'GLOBAL',
-        status: 'APROBADO'
-      };
-      if (idx >= 0) nextRecetas[idx] = aprobada;
-      else nextRecetas.push(aprobada);
-    }
-
-    await persistirCatalogoMaestroGlobal({ insumos: nextInsumos, recetas: nextRecetas });
-
-    if (db) {
-      await setDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
-        { receta: recetaFinal, status: 'APROBADO', reviewedAt: new Date().toISOString() },
-        { merge: true }
+      await marcarCambioRevisado(cambio, aprobar ? 'APROBADO' : 'MANTENIDO_PRIVADO');
+      mostrarToast(
+        aprobar
+          ? `"${cambio.titulo}" aprobado: ya vale para todas las empresas`
+          : `"${cambio.titulo}" queda solo para ${cambio.empresa}`
       );
+    } catch (err) {
+      console.warn('No se pudo resolver el cambio:', err);
+      mostrarToast('No se pudo guardar en la nube. Revisá la conexión y probá de nuevo', 'warn');
     }
-    setProposals((prev) =>
-      prev.map((p) => (p.id === prop.id ? { ...p, receta: recetaFinal, status: 'APROBADO' } : p))
-    );
-    setPropuestaEditId(null);
-    setPropuestaRecetaDraft(null);
-    mostrarToast('Sub-rubro validado: ya está disponible para todas las empresas');
   };
 
   // ============================================================================
@@ -5686,10 +5825,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
     setTimeout(() => w.print(), 400);
   };
 
-  const propuestasPendientesCount = useMemo(
-    () => proposals.filter((p) => p.status === 'PENDIENTE').length,
-    [proposals]
-  );
+
 
   // ============================================================================
   // RENDERIZADO CONDICIONAL DE SESIÓN
@@ -5750,7 +5886,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
 
   const navItems = isAdminSession
     ? [
-        { id: 5, label: `Admin${propuestasPendientesCount ? ` (${propuestasPendientesCount})` : ''}`, icon: ShieldCheck },
+        { id: 5, label: `Admin${cambiosEmpresas.length ? ` (${cambiosEmpresas.length})` : ''}`, icon: ShieldCheck, avisos: cambiosEmpresas.length },
         { id: 3, label: 'Recetas', icon: Layers },
         { id: 2, label: 'Insumos', icon: Package }
       ]
@@ -5856,6 +5992,11 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                 }`}
               >
                 {Icon && <Icon className="w-4 h-4 shrink-0" />}
+                {item.avisos > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-bold flex items-center justify-center">
+                    {item.avisos}
+                  </span>
+                )}
                 <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-semibold whitespace-nowrap shadow-xl opacity-0 -translate-x-1 group-hover/btn:opacity-100 group-hover/btn:translate-x-0 transition-all duration-150 z-50">
                   {item.label}
                 </span>
@@ -7148,61 +7289,6 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
           ==================================================================== */}
           {vistaActiva === 2 && (
             <section className="space-y-3">
-              {isAdminSession &&
-                proposals.filter((p) => p.tipoPropuesta === 'PRECIO_INSUMO' && p.status === 'PENDIENTE').length > 0 && (
-                  <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-2 shadow-xs">
-                    <div className="text-xs font-extrabold uppercase text-amber-900">
-                      Cambios de precios de insumos pendientes de validar
-                    </div>
-                    <div className="divide-y divide-amber-200 bg-white rounded-lg border border-amber-200">
-                      {proposals
-                        .filter((p) => p.tipoPropuesta === 'PRECIO_INSUMO' && p.status === 'PENDIENTE')
-                        .map((prop) => (
-                          <div key={prop.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div>
-                              <span className="font-bold text-slate-900">{prop.insumoNombre}</span>{' '}
-                              <span className="text-slate-500">({prop.insumoUnidad})</span> · Empresa:{' '}
-                              <strong>{prop.ownerNombre}</strong>
-                              <div className="text-[11px] text-slate-600">
-                                Anterior: <strong>US$ {Number(prop.precioAnteriorUsd || 0).toFixed(2)}</strong> → Nuevo:{' '}
-                                <strong className="text-emerald-700">
-                                  US$ {Number(prop.precioNuevoUsd || 0).toFixed(2)} ($ {((Number(prop.precioNuevoUsd) || 0) * (parseNumeroSeguro(config.tcUyu) || 42.5)).toFixed(2)})
-                                </strong>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => validarCambioPrecioInsumoAdmin(prop)}
-                                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                              >
-                                Validar cambio de precio
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (db) {
-                                    await setDoc(
-                                      doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
-                                      { status: 'DESCARTADO', reviewedAt: new Date().toISOString() },
-                                      { merge: true }
-                                    );
-                                  }
-                                  setProposals((prev) =>
-                                    prev.map((x) => (x.id === prop.id ? { ...x, status: 'DESCARTADO' } : x))
-                                  );
-                                }}
-                                className="px-2.5 py-1 rounded-lg border border-slate-300 text-slate-600 font-semibold"
-                              >
-                                Descartar
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                )}
-
               <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                 <div className="px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-3 bg-slate-50">
                   <div>
@@ -7601,40 +7687,6 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
           ==================================================================== */}
           {vistaActiva === 3 && (
             <section className="space-y-3">
-              {isAdminSession &&
-                proposals.filter((p) => p.tipoPropuesta !== 'PRECIO_INSUMO' && p.status === 'PENDIENTE').length > 0 && (
-                  <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 space-y-2.5 text-xs">
-                    <div className="font-extrabold uppercase text-amber-950">
-                      Sub-rubros nuevos enviados por empresas pendientes de aprobar
-                    </div>
-                    <div className="divide-y divide-amber-200 bg-white rounded-xl border border-amber-200">
-                      {proposals
-                        .filter((p) => p.tipoPropuesta !== 'PRECIO_INSUMO' && p.status === 'PENDIENTE')
-                        .map((prop) => (
-                          <div key={prop.id} className="p-3 flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <div className="font-bold text-slate-900">
-                                {prop.receta?.rubro || 'Sub-rubro'} ({prop.receta?.unidad || 'u'})
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                Rubro: {prop.receta?.rubroPadre} · Enviado por: <strong>{prop.ownerNombre}</strong>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => aprobarPropuestaAdmin(prop)}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                              >
-                                Aprobar para todos
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                )}
-
               <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                 <div className="px-4 py-2.5 border-b bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -7784,27 +7836,15 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
               systemSettings={systemSettings}
               registeredUsers={registeredUsers}
               masterCatalog={masterCatalog}
-              proposals={proposals}
-              onApproveProposal={aprobarPropuestaAdmin}
+              cambiosEmpresas={cambiosEmpresas}
+              tcUyu={config.tcUyu}
+              onResolverCambio={resolverCambioEmpresa}
               onOpenNewSubrubro={() => abrirEditorSubrubroNuevo('')}
               onEditReceta={(rec) => abrirEditorSubrubroExistente(rec)}
               onRenameInsumoGlobal={guardarRenombradoInsumoGlobal}
               onRenameRecetaGlobal={guardarRenombradoRecetaGlobal}
               onMergeInsumosGlobal={fusionarInsumosGlobalmente}
               onMergeRecetasGlobal={fusionarRecetasGlobalmente}
-              onKeepPrivateProposal={async (prop) => {
-                if (db) {
-                  await setDoc(
-                    doc(db, 'artifacts', appId, 'public', 'data', 'catalog_proposals', prop.id),
-                    { status: 'MANTENIDO_PRIVADO', reviewedAt: new Date().toISOString() },
-                    { merge: true }
-                  );
-                }
-                setProposals((prev) =>
-                  prev.map((p) => (p.id === prop.id ? { ...p, status: 'MANTENIDO_PRIVADO' } : p))
-                );
-                mostrarToast('Se mantiene privado para la empresa');
-              }}
               onUpdateSystemSettings={async (parcial) => {
                 const { claveMaestra: _claveVieja, ...actuales } = systemSettings;
                 const nuevo = { ...actuales, ...parcial, updatedAt: HOY_ISO };
@@ -9843,6 +9883,164 @@ function CompactKpiButton({ label, value, sub, highlight = false }) {
 // ============================================================================
 // SEGURIDAD DE CUENTAS (SOLO ADMINISTRADOR): RESPALDO, ENLACES DE CONTRASEÑA Y LIMPIEZA
 // ============================================================================
+function CambiosDeEmpresas({ cambios, tcUyu, onResolver }) {
+  const [resolviendo, setResolviendo] = useState(false);
+  const [abiertos, setAbiertos] = useState([]);
+  const moneda = { moneda: 'URU', tcUyu: parseNumeroSeguro(tcUyu) || 42.5 };
+  const pesos = (usd) => formatMoney(usd, moneda, usd * moneda.tcUyu < 100 ? 2 : 0);
+  const cantidad = (n) => (n === undefined ? '—' : n.toLocaleString('es-UY', { maximumFractionDigits: 4 }));
+  const etiquetas = { RECETA: 'Receta modificada', PRECIO: 'Precio de material', NUEVO: 'Sub-rubro nuevo' };
+
+  const resolver = async (cambio, aprobar) => {
+    setResolviendo(true);
+    try {
+      await onResolver(cambio, aprobar);
+    } finally {
+      setResolviendo(false);
+    }
+  };
+
+  const variacion = (c) => {
+    if (c.tipo === 'NUEVO') return 'no estaba en el catálogo';
+    if (!c.precioAntes) return 'antes sin precio';
+    const pct = (c.precioAhora / c.precioAntes - 1) * 100;
+    if (Math.abs(pct) < 0.05) return 'mismo costo';
+    return `${pct > 0 ? 'sube' : 'baja'} ${Math.abs(pct).toLocaleString('es-UY', { maximumFractionDigits: Math.abs(pct) < 1 ? 1 : 0 })} %`;
+  };
+
+  if (!cambios.length) {
+    return <p className="text-xs text-slate-500">No hay cambios de empresas para aprobar.</p>;
+  }
+
+  return (
+    <div className="rounded-2xl border border-amber-300 overflow-hidden">
+      <div className="bg-amber-50 px-4 py-3 border-b border-amber-300">
+        <h3 className="text-sm font-bold text-amber-950">Cambios de empresas para aprobar ({cambios.length})</h3>
+        <p className="text-xs text-amber-900 mt-0.5">
+          Hoy cada cambio vale solo para la empresa que lo hizo. Al aprobarlo pasa al catálogo de todas. Los
+          presupuestos ya cargados conservan sus precios.
+        </p>
+      </div>
+      <div className="divide-y divide-slate-200">
+        {cambios.map((c) => {
+          const cambioNombre = c.anterior && normalizarTexto(c.anterior.rubro) !== normalizarTexto(c.titulo);
+          const cambioRubro =
+            c.anterior && normalizarTexto(normalizarRubroPadre(c.anterior.rubroPadre)) !== normalizarTexto(c.rubroPadre);
+          const cambioUnidad = c.anterior && normalizarTexto(c.anterior.unidad) !== normalizarTexto(c.unidad);
+          const verRenglones = c.tipo === 'RECETA' || abiertos.includes(c.id);
+          return (
+            <div key={c.id} className="p-4">
+              <div className="sm:flex items-start justify-between gap-6">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-500">{etiquetas[c.tipo]}</div>
+                  <div className="text-sm font-bold text-slate-900">{c.titulo}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">
+                    {[
+                      c.rubroPadre || `Unidad: ${c.unidad}`,
+                      c.empresa,
+                      c.fecha && new Date(c.fecha).toLocaleDateString('es-UY', { day: '2-digit', month: '2-digit', year: 'numeric' })
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                  {cambioNombre && <div className="text-xs text-slate-700 mt-1">Antes se llamaba: {c.anterior.rubro}</div>}
+                  {cambioRubro && (
+                    <div className="text-xs text-slate-700 mt-1">Antes estaba en: {normalizarRubroPadre(c.anterior.rubroPadre)}</div>
+                  )}
+                  {cambioUnidad && <div className="text-xs text-slate-700 mt-1">Antes se medía en: {c.anterior.unidad}</div>}
+                </div>
+                <div className="mt-2 sm:mt-0 sm:text-right shrink-0">
+                  <div className="text-sm">
+                    {c.tipo !== 'NUEVO' && (
+                      <>
+                        <span className="text-slate-500 line-through">{pesos(c.precioAntes)}</span>
+                        <span className="text-slate-500 mx-1.5">a</span>
+                      </>
+                    )}
+                    <strong className="text-base text-slate-900">{pesos(c.precioAhora)}</strong>
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {c.tipo === 'PRECIO' ? 'por' : 'costo por'} {c.unidad} · {variacion(c)}
+                  </div>
+                </div>
+              </div>
+
+              {c.tipo === 'NUEVO' && (
+                <button
+                  type="button"
+                  aria-expanded={verRenglones}
+                  onClick={() =>
+                    setAbiertos((prev) => (prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]))
+                  }
+                  className="mt-2 text-xs font-bold text-blue-700 hover:underline"
+                >
+                  {verRenglones ? 'Ocultar' : 'Ver'} materiales y mano de obra
+                </button>
+              )}
+              {verRenglones && (
+                <div className="mt-3 bg-slate-50 rounded-lg px-3 py-1">
+                  <table className="w-full text-xs tabular-nums">
+                    <thead>
+                      <tr className="text-slate-500">
+                        <th className="text-left font-semibold py-1.5 pr-2">Cantidad por {c.unidad}</th>
+                        {c.tipo === 'RECETA' && <th className="text-right font-semibold px-2">Antes</th>}
+                        <th className="text-right font-semibold pl-2">{c.tipo === 'RECETA' ? 'Ahora' : 'Cantidad'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {c.renglones.map((r) => {
+                        const cambio = c.tipo === 'RECETA' && Math.abs((r.antes ?? -1) - (r.ahora ?? -1)) > 0.000001;
+                        return (
+                          <tr
+                            key={r.id}
+                            className={`border-t border-slate-200 ${cambio ? 'font-bold text-slate-900' : 'text-slate-600'}`}
+                          >
+                            <td className="py-1.5 pr-2">
+                              {r.nombre}
+                              {r.unidad && ` (${r.unidad})`}
+                              {r.nuevo && <span className="text-blue-700"> · material nuevo</span>}
+                            </td>
+                            {c.tipo === 'RECETA' && <td className="text-right px-2">{cantidad(r.antes)}</td>}
+                            <td className={`text-right pl-2 ${cambio ? 'text-emerald-700' : ''}`}>{cantidad(r.ahora)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {c.faltaMaterial && (
+                <p className="mt-2 text-xs font-semibold text-rose-700">
+                  Usa un material que ya no está en el catálogo, por eso no se puede aprobar.
+                </p>
+              )}
+
+              <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
+                <button
+                  type="button"
+                  disabled={resolviendo || c.faltaMaterial}
+                  onClick={() => resolver(c, true)}
+                  className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                >
+                  Aprobar para todos
+                </button>
+                <button
+                  type="button"
+                  disabled={resolviendo}
+                  onClick={() => resolver(c, false)}
+                  className="px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Dejar solo para esta empresa
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function PanelSeguridadCuentas({ registeredUsers }) {
   const [resumen, setResumen] = useState('');
   const [trabajando, setTrabajando] = useState(false);
@@ -10030,15 +10228,15 @@ function PanelAdministradorView({
   systemSettings,
   registeredUsers,
   masterCatalog,
-  proposals = [],
-  onApproveProposal,
+  cambiosEmpresas = [],
+  tcUyu,
+  onResolverCambio,
   onOpenNewSubrubro,
   onEditReceta,
   onRenameInsumoGlobal,
   onRenameRecetaGlobal,
   onMergeInsumosGlobal,
   onMergeRecetasGlobal,
-  onKeepPrivateProposal,
   onUpdateSystemSettings,
   onSaveMasterCatalog,
   onDeleteEmpresa,
@@ -10533,6 +10731,8 @@ function PanelAdministradorView({
           </button>
         </div>
       </div>
+
+      <CambiosDeEmpresas cambios={cambiosEmpresas} tcUyu={tcUyu} onResolver={onResolverCambio} />
 
       {db && <PanelSeguridadCuentas registeredUsers={registeredUsers} />}
 
