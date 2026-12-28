@@ -1048,7 +1048,7 @@ const MANUAL_PLACAS = [
   { titulo: '1. Tu empresa, con tu logo', texto: 'En Mi empresa subí tu logo y completá tus datos: nombre, representante, RUT, dirección, correo y teléfono. Se cargan una sola vez. Cada presupuesto sale personalizado con tu logo y tus datos, pronto para enviar a tu cliente.', imagen: guiaPaso1, alt: 'Página Mi empresa con el logo y los datos de la empresa' },
   { titulo: '2. Precios y rendimientos a tu medida', texto: 'Arrancás con precios y rendimientos recomendados, y todo se puede editar. En Insumos cargá los precios de tus proveedores. En Recetas ajustá los rendimientos a los de tu empresa o creá rubros nuevos completos, con sus materiales y su mano de obra.', imagen: guiaPaso2, alt: 'Precio de un material en Insumos y botones para editar o crear en Recetas' },
   { titulo: '3. Calculadora con referencias', texto: 'En Presupuesto, tocá “+ref” y cargá las medidas de cada parte con su nombre, por ejemplo “Muro norte”. La calculadora suma los m² y guarda las referencias, así podés revisarlas y corregirlas cuando quieras. También podés agregar, modificar o eliminar rubros.', imagen: guiaPaso3, alt: 'Calculadora de metrajes con tres muros y el total en m²' },
-  { titulo: '4. Cronograma Gantt automático', texto: 'El Gantt se arma solo a partir de tu presupuesto. Cambiá las personas por día de cada tarea y la barra se ajusta. Podés dividirla en hasta 8 etapas, moverla de fecha y cambiar el orden de los rubros. Arriba ves cuántas personas de cada gremio hay por día.', imagen: guiaPaso4, alt: 'Cronograma Gantt con personas por día, etapas y barras' },
+  { titulo: '4. Cronograma Gantt automático', texto: 'El Gantt se arma solo a partir de tu presupuesto. Cambiá las personas por día de cada tarea y la barra se ajusta. Podés dividirla en hasta 8 etapas, moverla de fecha y cambiar el orden de los rubros. Arriba ves cuántas personas de cada gremio hay por día, o los jornales por semana o por mes, y el tope de cada uno.', imagen: guiaPaso4, alt: 'Cronograma Gantt con personas por día, etapas y barras' },
   { titulo: '5. Impresión lista para tu cliente', texto: 'Tocá Imprimir y guardalo como PDF: un presupuesto claro, profesional y completo, con cantidad, precio unitario, subtotal y LLSS de cada rubro. Incluye los totales con IVA, el plazo de obra, la validez y la firma de tu representante.', imagen: guiaPaso5, alt: 'Presupuesto impreso con logo, cantidades, unitario, subtotal y LLSS' }
 ];
 
@@ -11600,6 +11600,16 @@ function diasHabiles(base, cantidad) {
   return fechas;
 }
 
+// Días de lunes a viernes desde esa fecha hasta fin de mes
+function diasHabilesHastaFinDeMes(iso) {
+  let dias = 0;
+  for (let f = iso; f.slice(0, 7) === iso.slice(0, 7); f = sumarDiasIso(f, 1)) {
+    const dia = new Date(`${f}T00:00:00Z`).getUTCDay();
+    if (dia > 0 && dia < 6) dias++;
+  }
+  return dias;
+}
+
 const capacidadGremios = (config) => ({
   A: Math.max(1, Math.round(parseNumeroSeguro(config.jornalesAlbaDia) || 3)),
   S: Math.max(1, Math.round(parseNumeroSeguro(config.genteS) || 2)),
@@ -11785,8 +11795,16 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
     });
   };
   const activa = (f, c) => !!c && f.items.some((t) => t.inicio < c.fin && t.inicio + t.diasTrabajo > c.ini);
-  const gente = (g, c) => Math.max(0, ...Array.from({ length: c.fin - c.ini }, (_, k) =>
-    tareas.filter((t) => t.gremio === g && t.inicio <= c.ini + k && t.inicio + t.diasTrabajo > c.ini + k).reduce((a, t) => a + t.cuadrillaDia, 0)));
+  // Por día se cuentan personas; por semana y por mes, jornales. El último día de una tarea puede llevar menos
+  const uso = (g, c) => tareas.filter((t) => t.gremio === g).reduce((total, t) => {
+    const desde = Math.max(c.ini, t.inicio) - t.inicio;
+    const hasta = Math.min(c.fin, t.inicio + t.diasTrabajo) - t.inicio;
+    if (hasta <= desde) return total;
+    if (escala === 'DIA') return total + t.cuadrillaDia;
+    return total + Math.min(t.jornales, hasta * t.cuadrillaDia) - desde * t.cuadrillaDia;
+  }, 0);
+  const diasDeColumna = (c) => (escala === 'DIA' ? 1 : escala === 'SEMANA' ? 5 : diasHabilesHastaFinDeMes(fechas[c.ini]));
+  const tituloUso = { DIA: 'Personas/día', SEMANA: 'Jornales/semana', MES: 'Jornales/mes' }[escala];
   const colores = { A: 'bg-blue-300', S: 'bg-teal-300', E: 'bg-amber-300', I: 'bg-violet-300' };
   const ancho = nivel === 'SUB' ? 'w-[440px] min-w-[440px]' : 'w-[300px] min-w-[300px]';
   const fija = `sticky left-0 border-r border-slate-300 px-2 py-1 text-left ${ancho}`;
@@ -11826,10 +11844,17 @@ function GanttPlanilla({ datos, config, setConfig, setGanttPlan }) {
             </tr>
             {GREMIOS_GANTT.map((g) => (
               <tr key={g} className="bg-slate-100">
-                <td className={`${fija} bg-slate-100 font-bold`}>Personas/día {g}</td>
+                <td className={`${fija} bg-slate-100 font-bold`}>
+                  {tituloUso} {g} <span className="font-semibold text-slate-500">· tope {escala === 'MES' ? `${cap[g]} por día hábil` : cap[g] * (escala === 'SEMANA' ? 5 : 1)}</span>
+                </td>
                 {columnas.map((c) => {
-                  const n = gente(g, c);
-                  return <td key={c.clave} className={`text-center font-bold ${n > cap[g] ? 'text-rose-600' : 'text-slate-600'}`}>{n || '·'}</td>;
+                  const n = uso(g, c);
+                  const tope = cap[g] * diasDeColumna(c);
+                  return (
+                    <td key={c.clave} title={`${n} de ${tope}`} className={`px-1 text-center font-bold whitespace-nowrap ${n > tope ? 'text-rose-600' : 'text-slate-600'}`}>
+                      {n || '·'}{n > 0 && escala === 'MES' && <span className="font-normal">/{tope}</span>}
+                    </td>
+                  );
                 })}
               </tr>
             ))}
