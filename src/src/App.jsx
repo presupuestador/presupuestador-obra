@@ -379,74 +379,99 @@ const INITIAL_INSUMOS = [
 // BIBLIOTECA DE PERFILES DE HIERRO Y GALVANIZADOS (MEDIDAS, KG/M, LARGO BARRA)
 // Perfiles laminados de hierro: largo comercial 12 m | Tubos y Galvanizados: 6 m
 // ============================================================================
-// Medidas que completan la biblioteca. En tubos, ángulos, planchuelas, PGC, PGU y C el peso es el teórico
-// (desarrollo x espesor x densidad del acero); el de los laminados es el de tabla.
-function completarBibliotecaPerfiles() {
+// Completa cada serie con su peso por metro. Laminados: peso nominal de tabla (cotejado con el prontuario de
+// Ferrolan). Ángulos: catálogo de Tubocenter. Tubos, planchuelas, PGC, PGU y C: peso teórico (desarrollo x
+// espesor x densidad del acero). Las medidas que ya estaban en la biblioteca conservan su peso.
+function completarBibliotecaPerfiles(yaCargados) {
   const DENSIDAD = 0.00785; // kg por metro y mm² de sección
-  const fila = (id, nombre, familia, kgM, extra = {}) => ({
-    id, nombre, tipo: 'HIERRO', familia, pesoKgM: Number(kgM.toFixed(2)), largoBarra: 6, precioRefUsdKg: 2.35, ...extra
-  });
   const esp = (t) => (Number.isInteger(t) ? t.toFixed(1) : String(t));
-  const laminados = {
-    IPN: { 280: 47.9, 320: 61, 340: 68, 360: 76.1, 380: 84, 400: 92.4 },
-    UPN: { 240: 33.2, 260: 37.9, 280: 41.8, 300: 46.2 },
-    IPE: { 80: 6, 270: 36.1, 300: 42.2, 330: 49.1, 360: 57.1, 400: 66.3, 450: 77.6, 500: 90.7 },
-    HEB: { 260: 93, 280: 103, 300: 117 },
-    HEA: { 100: 16.7, 120: 19.9, 140: 24.7, 160: 30.4, 180: 35.5, 200: 42.3, 220: 50.5, 240: 60.3, 260: 68.2, 280: 76.4, 300: 88.3 }
-  };
-  const cuadrados = {
-    20: [1.2, 1.6], 25: [1.2, 1.6], 30: [1.2, 1.6, 2], 40: [1.2, 1.6, 2, 3.2], 50: [1.6, 2, 3.2], 60: [1.6, 3.2],
-    70: [2, 3.2], 80: [3.2, 4], 90: [2, 3.2], 100: [2, 4, 4.8], 120: [4, 4.8], 150: [4.8, 6.35]
-  };
-  const rectangulares = {
-    '30x20': [1.2, 1.6], '40x20': [1.2, 1.6, 2], '40x30': [1.6, 2], '50x20': [1.2, 1.6], '50x30': [1.6, 2],
-    '60x20': [1.6], '60x30': [1.6, 2], '60x40': [1.6, 2, 3.2], '70x30': [1.6, 2], '80x40': [1.6, 2, 3.2],
-    '100x40': [2, 3.2], '100x50': [1.6, 3.2], '120x60': [2, 4], '140x60': [3.2], '150x50': [2, 3.2],
-    '150x100': [3.2, 4, 4.8], '160x80': [3.2, 4], '200x100': [4.8, 6.35]
-  };
-  const redondos = {
-    25.4: [1.2, 1.6], 31.8: [1.6], 38.1: [1.6, 2], 50.8: [1.6, 2, 3.2], 63.5: [1.6, 2, 3.2], 76.2: [2, 3.2],
-    88.9: [3.2], 101.6: [2, 3.2], 114.3: [3.2, 4], 168.3: [4, 4.8]
-  };
-  const angulos = { 20: [3.2], 25: [3.2], 32: [3.2], 38: [3.2, 4.8], 44: [4.8], 50: [3.2, 6.35], 63: [4.8], 76: [6.35, 9.5], 100: [6.35, 9.5] };
-  const planchuelas = { 12.7: [3.2], 19: [3.2], 25: [3.2, 4.8, 6.35], 32: [3.2, 4.8], 38: [3.2, 4.8, 6.35], 50: [3.2, 4.8, 6.35, 9.5], 63: [6.35], 76: [6.35, 9.5], 100: [6.35, 9.5, 12.7] };
-  const galv = { tipo: 'GALVANIZADO', precioRefUsdKg: 2.85 };
+  const vistos = new Set(yaCargados.map((p) => p.nombre));
   const lista = [];
-  const cada = (tabla, hacer) => Object.entries(tabla).forEach(([k, espesores]) => espesores.forEach((t) => hacer(k, t)));
+  const sumar = (id, nombre, familia, kgM, extra = {}) => {
+    if (vistos.has(nombre)) return;
+    vistos.add(nombre);
+    lista.push({
+      id, nombre, tipo: 'HIERRO', familia, pesoKgM: Number(kgM.toFixed(2)), largoBarra: 6, precioRefUsdKg: 2.35, ...extra
+    });
+  };
 
+  const laminados = {
+    IPN: { 280: 47.9, 320: 61, 340: 68, 360: 76.1, 380: 84, 400: 92.4, 450: 115, 500: 141, 550: 167, 600: 199 },
+    UPN: { 240: 33.2, 260: 37.9, 280: 41.8, 300: 46.2, 320: 59.5, 350: 60.6, 380: 63.1, 400: 71.8 },
+    IPE: { 80: 6, 270: 36.1, 300: 42.2, 330: 49.1, 360: 57.1, 400: 66.3, 450: 77.6, 500: 90.7, 550: 106, 600: 122 },
+    HEB: {
+      260: 93, 280: 103, 300: 117, 320: 127, 340: 134, 360: 142, 400: 155, 450: 171, 500: 187, 550: 199, 600: 212,
+      650: 225, 700: 241, 800: 262, 900: 291, 1000: 314
+    },
+    HEA: {
+      100: 16.7, 120: 19.9, 140: 24.7, 160: 30.4, 180: 35.5, 200: 42.3, 220: 50.5, 240: 60.3, 260: 68.2, 280: 76.4,
+      300: 88.3, 320: 97.6, 340: 105, 360: 112, 400: 125, 450: 140, 500: 155, 550: 166, 600: 178, 650: 190, 700: 204,
+      800: 224, 900: 252, 1000: 272
+    }
+  };
   Object.entries(laminados).forEach(([familia, medidas]) =>
     Object.entries(medidas).forEach(([h, kgM]) =>
-      lista.push(fila(`${familia.toLowerCase()}-${h}`, `${familia} ${h}`, familia, kgM, { largoBarra: 12 }))
+      sumar(`${familia.toLowerCase()}-${h}`, `${familia} ${h}`, familia, kgM, { largoBarra: 12 })
     )
   );
-  const tubo = (a, b, t, nombre) =>
-    lista.push(fila(`tubo-${a}x${b}x${t}`, `${nombre} ${a}x${b}x${esp(t)}`, 'TUBO', 2 * (a + b - 2 * t) * t * DENSIDAD));
-  cada(cuadrados, (a, t) => tubo(Number(a), Number(a), t, 'Tubo Estructural'));
-  cada(rectangulares, (m, t) => tubo(...m.split('x').map(Number), t, 'Tubo Rectangular'));
-  cada(redondos, (d, t) =>
-    lista.push(fila(`tubo-red-${d}x${t}`, `Tubo Redondo ${d}x${esp(t)}`, 'REDONDO', Math.PI * (d - t) * t * DENSIDAD))
+
+  // Espesores que se fabrican según el tamaño: ni tan finos ni tan gruesos que el tubo no exista
+  const espesoresDeTubo = (mayor, menor) => {
+    const minimo = mayor <= 40 ? 0.9 : mayor <= 80 ? 1.25 : mayor <= 100 ? 1.6 : mayor <= 150 ? 2 : 3.2;
+    return [0.9, 1.25, 1.6, 2, 2.5, 3.2, 4, 4.75, 6.35].filter((t) => t >= minimo && t <= menor / 8);
+  };
+  const tubo = (a, b, nombre) =>
+    espesoresDeTubo(Math.max(a, b), Math.min(a, b)).forEach((t) =>
+      sumar(`tubo-${a}x${b}x${t}`, `${nombre} ${a}x${b}x${esp(t)}`, 'TUBO', 2 * (a + b - 2 * t) * t * DENSIDAD)
+    );
+  [10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 120, 140, 150, 175, 200].forEach((a) => tubo(a, a, 'Tubo Estructural'));
+  (
+    '20x10 25x10 30x10 40x10 20x15 25x15 30x15 30x20 40x20 50x20 60x20 70x20 80x20 100x20 30x25 35x25 40x25 50x25 ' +
+    '40x30 50x30 60x30 70x30 90x30 50x40 60x40 80x40 100x40 120x40 70x50 100x50 150x50 100x60 120x60 140x60 100x80 ' +
+    '120x80 140x80 160x80 120x100 140x100 150x100 180x100 200x100 250x100 160x120 180x120 160x140 200x150'
+  ).split(' ').forEach((m) => tubo(...m.split('x').map(Number), 'Tubo Rectangular'));
+  [
+    9.5, 12.7, 15.9, 19.1, 22.2, 25.4, 28.6, 31.8, 34.9, 38.1, 41.3, 44.5, 47.6, 50.8, 54, 57.2, 60.3, 63.5, 69.9, 73,
+    76.2, 88.9, 101.6, 114.3, 127, 139.7, 152.4, 165.1, 168.3, 177.8, 190.5
+  ].forEach((d) =>
+    espesoresDeTubo(d, d).forEach((t) =>
+      sumar(`tubo-red-${d}x${t}`, `Tubo Redondo ${d}x${esp(t)}`, 'REDONDO', Math.PI * (d - t) * t * DENSIDAD)
+    )
   );
-  cada(angulos, (a, t) =>
-    lista.push(fila(`ang-${a}x${a}x${t}`, `Ángulo Hierro L ${a}x${a}x${t}`, 'ANGULO', (2 * a - t) * t * DENSIDAD))
+
+  const angulos = {
+    13: { 3.2: 0.6 }, 16: { 3.2: 0.7 }, 19: { 3.2: 0.9 }, 22: { 3.2: 1 }, 25: { 3.2: 1.2, 4.8: 1.8, 6.35: 2.2 },
+    32: { 3.2: 1.5, 4.8: 2.2 }, 38: { 3.2: 1.8, 4.8: 2.7, 6.35: 3.4 }, 44: { 3.2: 2.1, 4.8: 3.1 },
+    50: { 3.2: 2.4, 6.35: 4.7 }, 57: { 4.8: 4.1, 6.35: 5.4 }, 63: { 4.8: 4.6 }, 76: { 6.35: 7.3, 7.9: 9.1, 9.5: 10.7 },
+    89: { 6.35: 8.6, 7.9: 10.7, 9.5: 12.6 }, 102: { 6.35: 9.8, 7.9: 12.2, 9.5: 14.6, 12.7: 19 }
+  };
+  Object.entries(angulos).forEach(([a, espesores]) =>
+    Object.entries(espesores).forEach(([t, kgM]) =>
+      sumar(`ang-${a}x${a}x${t}`, `Ángulo Hierro L ${a}x${a}x${t}`, 'ANGULO', kgM)
+    )
   );
-  cada(planchuelas, (a, t) =>
-    lista.push(fila(`planch-${a}x${t}`, `Planchuela ${a}x${t}`, 'PLANCHUELA', a * t * DENSIDAD))
+  [12.7, 15.9, 19, 22, 25.4, 32, 38, 44, 50.8, 63.5, 76, 89, 102].forEach((a) =>
+    [3.2, 4.75, 6.35, 7.9, 9.5, 12.7].filter((t) => t <= a / 2).forEach((t) =>
+      sumar(`planch-${a}x${t}`, `Planchuela ${a}x${t}`, 'PLANCHUELA', a * t * DENSIDAD)
+    )
   );
-  const yaEsta = new Set(['100x0.9', '150x1.25', '200x1.6']);
+
+  const galv = { tipo: 'GALVANIZADO', precioRefUsdKg: 2.85 };
   [90, 100, 140, 150, 200, 250].forEach((h) =>
-    [0.9, 1.25, 1.6, 2].forEach((t) => {
-      if (!yaEsta.has(`${h}x${t}`))
-        lista.push(fila(`pgc-${h}x40x${t}`, `PGC Galvanizado ${h}x40x${esp(t)}`, 'GALV', (h + 80 + 24 - 8 * t) * t * DENSIDAD, galv));
-      lista.push(fila(`pgu-${h}x35x${t}`, `PGU Galvanizado ${h}x35x${esp(t)}`, 'GALV', (h + 70 - 4 * t) * t * DENSIDAD, galv));
+    [0.9, 1.25, 1.6, 2, 2.5].forEach((t) => {
+      sumar(`pgc-${h}x40x${t}`, `PGC Galvanizado ${h}x40x${esp(t)}`, 'GALV', (h + 80 + 24 - 8 * t) * t * DENSIDAD, galv);
+      sumar(`pgu-${h}x35x${t}`, `PGU Galvanizado ${h}x35x${esp(t)}`, 'GALV', (h + 70 - 4 * t) * t * DENSIDAD, galv);
     })
   );
-  [[80, 40, 2], [120, 50, 1.6], [140, 50, 1.6], [160, 60, 1.6], [160, 60, 2.5], [180, 60, 2], [180, 60, 2.5], [250, 70, 2.5]].forEach(([h, b, t]) =>
-    lista.push(fila(`c-galv-${h}x${b}x${esp(t)}`, `Perfil C Galvanizado ${h}x${b}x${esp(t)}`, 'GALV', (h + 2 * b + 30 - 8 * t) * t * DENSIDAD, galv))
+  [[80, 40], [100, 50], [120, 50], [140, 50], [140, 60], [160, 60], [180, 60], [180, 70], [200, 60], [200, 70], [220, 80], [250, 80]].forEach(([h, b]) =>
+    [1.6, 2, 2.5, 3.2].forEach((t) =>
+      sumar(`c-galv-${h}x${b}x${esp(t)}`, `Perfil C Galvanizado ${h}x${b}x${esp(t)}`, 'GALV', (h + 2 * b + 30 - 8 * t) * t * DENSIDAD, galv)
+    )
   );
   return lista;
 }
 
-const BIBLIOTECA_PERFILES_METALICOS = [
+const PERFILES_DE_SIEMPRE = [
   // PERFILES LAMINADOS IPN (HIERRO - BARRA 12 m)
   { id: 'ipn-80', nombre: 'IPN 80', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 5.94, largoBarra: 12, precioRefUsdKg: 2.35 },
   { id: 'ipn-100', nombre: 'IPN 100', tipo: 'HIERRO', familia: 'IPN', pesoKgM: 8.34, largoBarra: 12, precioRefUsdKg: 2.35 },
@@ -509,26 +534,39 @@ const BIBLIOTECA_PERFILES_METALICOS = [
   { id: 'pgc-200x40x1.6', nombre: 'PGC Galvanizado 200x40x1.6', tipo: 'GALVANIZADO', familia: 'GALV', pesoKgM: 3.76, largoBarra: 6, precioRefUsdKg: 2.85 },
   // ÁNGULOS Y PLANCHUELAS DE HIERRO (BARRA 6 m)
   { id: 'ang-50x50x4.8', nombre: 'Ángulo Hierro L 50x50x4.8', tipo: 'HIERRO', familia: 'ANGULO', pesoKgM: 3.55, largoBarra: 6, precioRefUsdKg: 2.35 },
-  { id: 'ang-63x63x6.35', nombre: 'Ángulo Hierro L 63x63x6.35', tipo: 'HIERRO', familia: 'ANGULO', pesoKgM: 5.95, largoBarra: 6, precioRefUsdKg: 2.35 },
-  ...completarBibliotecaPerfiles()
+  { id: 'ang-63x63x6.35', nombre: 'Ángulo Hierro L 63x63x6.35', tipo: 'HIERRO', familia: 'ANGULO', pesoKgM: 5.95, largoBarra: 6, precioRefUsdKg: 2.35 }
 ];
+const BIBLIOTECA_PERFILES_METALICOS = [...PERFILES_DE_SIEMPRE, ...completarBibliotecaPerfiles(PERFILES_DE_SIEMPRE)];
+
+// 90x40x1.25 va antes que 90x40x1.6: se compara cada medida como número
+const porMedida = (a, b) => {
+  const [x, y] = [a, b].map((p) => (p.nombre.match(/\d+(\.\d+)?/g) || []).map(Number));
+  const i = x.findIndex((v, k) => v !== y[k]);
+  return i < 0 ? a.nombre.localeCompare(b.nombre) : x[i] - y[i];
+};
 
 // Tipos de perfil, en el orden en que se eligen y con el nombre que se usa en la barraca
 const GRUPOS_PERFILES = [
-  ['PNI', /^IPN/, 'pni'], ['PNU', /^UPN/, 'pnu'], ['IPE', /^IPE/, 'ipe'], ['HEB', /^HEB/, 'h'], ['HEA', /^HEA/, 'h'],
-  ['Tubo cuadrado', /^Tubo Estructural/, 'tubo'], ['Tubo rectangular', /^Tubo Rectangular/, 'tubo'], ['Tubo redondo', /^Tubo Redondo/, 'tubo'],
-  ['PGC galvanizado', /^PGC/, 'pgc'], ['PGU galvanizado', /^PGU/, 'pgc'], ['Perfil C galvanizado', /^Perfil C/, 'pgc'],
-  ['Ángulo', /^Ángulo/, 'angulo'], ['Planchuela', /^Planchuela/, 'angulo']
+  ['IPN', /^IPN/, 'ipn'], ['IPE', /^IPE/, 'ipe'], ['UPN', /^UPN/, 'upn'], ['HEB', /^HEB/, 'heb'], ['HEA', /^HEA/, 'hea'],
+  ['Tubular redondo', /^Tubo Redondo/, 'tubo'], ['Tubular cuadrado', /^Tubo Estructural/, 'tubo'],
+  ['Tubular rectangular', /^Tubo Rectangular/, 'tubo'], ['PGC', /^PGC/, 'pgc'], ['PGU', /^PGU/, 'pgc'],
+  ['Perfil C', /^Perfil C/, 'pgc'], ['Ángulo L', /^Ángulo/, 'angulo'], ['Planchuela', /^Planchuela/, 'angulo']
 ].map(([titulo, patron, tipo]) => ({
   titulo,
   tipo, // con qué tipo de pilar, viga o reticulado va al presupuesto
-  perfiles: BIBLIOTECA_PERFILES_METALICOS.filter((p) => patron.test(p.nombre)).sort((a, b) =>
-    a.nombre.localeCompare(b.nombre, 'es', { numeric: true })
-  )
+  perfiles: BIBLIOTECA_PERFILES_METALICOS.filter((p) => patron.test(p.nombre)).sort(porMedida)
 }));
 const PERFIL_POR_NOMBRE = new Map(BIBLIOTECA_PERFILES_METALICOS.map((p) => [p.nombre, p]));
 const TIPO_POR_PERFIL = new Map(GRUPOS_PERFILES.flatMap((g) => g.perfiles.map((p) => [p.id, g.tipo])));
-const nombreEnBarraca = (nombre) => String(nombre || '').replace(/^IPN/, 'PNI').replace(/^UPN/, 'PNU');
+const nombreEnBarraca = (nombre) =>
+  String(nombre || '')
+    .replace(/^Ángulo Hierro L/, 'L')
+    .replace(/^(PGC|PGU) Galvanizado/, '$1')
+    .replace(/^Tubo Estructural/, 'Tubular cuadrado')
+    .replace(/^Tubo Rectangular/, 'Tubular rectangular')
+    .replace(/^Tubo Redondo/, 'Tubular redondo');
+// En obra se los nombra también PNI y PNU: el buscador entiende las dos formas
+const normalizarBusquedaMaterial = (texto) => normalizarTexto(texto).replace(/\bpni\b/g, 'ipn').replace(/\bpnu\b/g, 'upn');
 const medidaDePerfil = (nombre) => String(nombre).slice(String(nombre).search(/\d/));
 
 // Cada perfil es también un material del catálogo, con su precio por kg. Mientras nadie le ponga un precio
@@ -549,6 +587,7 @@ const INSUMOS_PERFILES = GRUPOS_PERFILES.flatMap((g) =>
     heredaDe: ACERO_GENERICO[p.tipo]
   }))
 );
+const KG_POR_METRO = new Map(BIBLIOTECA_PERFILES_METALICOS.map((p) => [PREFIJO_INSUMO_PERFIL + p.id, p.pesoKgM]));
 const INSUMO_PERFIL_POR_ID = new Map(INSUMOS_PERFILES.map((i) => [i.id, i]));
 
 // Cambia un material del catálogo del administrador. Un perfil recién entra al catálogo cuando se le pone precio.
@@ -594,9 +633,9 @@ const RINDE_CERCHA = {
   cm2PorDiscoCorte: 120, mPorDiscoDesbaste: 10, extraInclinada: 1.15
 };
 const ALAS_MM = {
-  IPN: { 80: 42, 100: 50, 120: 58, 140: 66, 160: 74, 180: 82, 200: 90, 220: 98, 240: 106, 260: 113, 280: 119, 300: 125, 320: 131, 340: 137, 360: 143, 380: 149, 400: 155 },
-  UPN: { 80: 45, 100: 50, 120: 55, 140: 60, 160: 65, 180: 70, 200: 75, 220: 80, 240: 85, 260: 90, 280: 95, 300: 100 },
-  IPE: { 80: 46, 100: 55, 120: 64, 140: 73, 160: 82, 180: 91, 200: 100, 220: 110, 240: 120, 270: 135, 300: 150, 330: 160, 360: 170, 400: 180, 450: 190, 500: 200 }
+  IPN: { 80: 42, 100: 50, 120: 58, 140: 66, 160: 74, 180: 82, 200: 90, 220: 98, 240: 106, 260: 113, 280: 119, 300: 125, 320: 131, 340: 137, 360: 143, 380: 149, 400: 155, 450: 170, 500: 185, 550: 200, 600: 215 },
+  UPN: { 80: 45, 100: 50, 120: 55, 140: 60, 160: 65, 180: 70, 200: 75, 220: 80, 240: 85, 260: 90, 280: 95, 300: 100, 320: 100, 350: 100, 380: 102, 400: 110 },
+  IPE: { 80: 46, 100: 55, 120: 64, 140: 73, 160: 82, 180: 91, 200: 100, 220: 110, 240: 120, 270: 135, 300: 150, 330: 160, 360: 170, 400: 180, 450: 190, 500: 200, 550: 210, 600: 220 }
 };
 
 function consumosCercha(ref) {
@@ -609,7 +648,7 @@ function consumosCercha(ref) {
   else if (perf.familia === 'PLANCHUELA') { contorno = 2 * (a + b); mm = b >= 6 ? 6 : b >= 4 ? 4 : 3; }
   else if (perf.familia === 'GALV') { contorno = 2 * (a + 2 * b); mm = 3; }
   else if (perf.familia === 'ANGULO') { contorno = 4 * a; mm = 4; }
-  else { contorno = 2 * a + 4 * (['HEB', 'HEA'].includes(perf.familia) ? a : ALAS_MM[perf.familia]?.[a] || a / 2); mm = 6; }
+  else { contorno = 2 * a + 4 * (['HEB', 'HEA'].includes(perf.familia) ? Math.min(a, 300) : ALAS_MM[perf.familia]?.[a] || a / 2); mm = 6; }
   contorno /= 1000;
   const R = RINDE_CERCHA;
   const piezas = parseNumeroSeguro(ref.veces);
@@ -694,12 +733,12 @@ function recetaConCercha(rec, sr) {
 // ============================================================================
 const RUBRO_ESTRUCTURAS = '02.1 Estructuras metálicas'; // va detrás de las cimentaciones
 const TIPOS_ESTRUCTURA = {
-  pni: 'PNI', pnu: 'PNU', ipe: 'IPE', h: 'H (HEB y HEA)', tubo: 'tubulares', pgc: 'PGC', angulo: 'de ángulo y planchuela'
+  ipn: 'IPN', ipe: 'IPE', upn: 'UPN', heb: 'HEB', hea: 'HEA', tubo: 'tubulares', pgc: 'PGC', angulo: 'de ángulo y planchuela'
 };
 const PARTES_ESTRUCTURA = [
-  { id: 'pilares', titulo: 'Pilares', pieza: 'P', perfil: 'HEB 140', antioxidoLt: 0.012 },
-  { id: 'vigas', titulo: 'Vigas', pieza: 'V', perfil: 'IPN 160', antioxidoLt: 0.012 },
-  { id: 'reticulados', titulo: 'Reticulados', pieza: 'R', perfil: 'Tubo Rectangular 80x40x2.0', antioxidoLt: 0.019, cercha: true }
+  { id: 'pilares', titulo: 'Pilares', pieza: 'P', antioxidoLt: 0.012 },
+  { id: 'vigas', titulo: 'Vigas', pieza: 'V', antioxidoLt: 0.012 },
+  { id: 'reticulados', titulo: 'Reticulados', pieza: 'R', antioxidoLt: 0.019, cercha: true }
 ];
 const idRecetaEstructura = (parte, tipo) => `rec-est-${parte}-${tipo}`;
 // Rendimientos por kg estimados con análisis de precios publicados: 0,03 kg de electrodo, 0,014 discos y
@@ -731,12 +770,14 @@ const RECETAS_ESTRUCTURA = PARTES_ESTRUCTURA.flatMap((parte) =>
 );
 // Sub-rubros de antes, sin separar por tipo de perfil: siguen sirviendo a los presupuestos que ya los tienen
 const ESTRUCTURA_ANTERIOR = [
-  { recetaId: 'rec-pilares-hierro', titulo: 'Pilares de hierro (carga anterior)', pieza: 'P', perfil: 'HEB 140' },
-  { recetaId: 'rec-vigas-hierro', titulo: 'Vigas de hierro (carga anterior)', pieza: 'V', perfil: 'IPN 160' },
-  { recetaId: 'rec-vigas-galvanizado', titulo: 'Correas y vigas galvanizadas (carga anterior)', pieza: 'C', perfil: 'Perfil C Galvanizado 120x50x2.0' }
+  { recetaId: 'rec-pilares-hierro', titulo: 'Pilares de hierro (carga anterior)', pieza: 'P' },
+  { recetaId: 'rec-vigas-hierro', titulo: 'Vigas de hierro (carga anterior)', pieza: 'V' },
+  { recetaId: 'rec-vigas-galvanizado', titulo: 'Correas y vigas galvanizadas (carga anterior)', pieza: 'C' }
 ];
 const esEstructuraAnterior = (recetaId) => ESTRUCTURA_ANTERIOR.some((d) => d.recetaId === recetaId);
 const esRecetaEstructura = (recetaId) => String(recetaId || '').startsWith('rec-est-');
+const parteDeReceta = (recetaId) =>
+  esRecetaEstructura(recetaId) ? recetaId.split('-')[2] : recetaId;
 const esDestinoEstructura = (x) =>
   (esRecetaEstructura(x?.recetaId) || esEstructuraAnterior(x?.recetaId)) && tipoDimensionUnidad(x.unidad) === 'KG';
 
@@ -1272,9 +1313,8 @@ function formatearTextoOracion(texto) {
     [/\bllss\b/gi, 'LLSS'],
     [/\biva\b/gi, 'IVA'],
     [/\bpcg\b/gi, 'PCG'],
-    [/\b(pni|pnu|pgc|pgu|hea|heb)\b/gi, (m) => m.toUpperCase()],
+    [/\b(ipn|upn|pgc|pgu|hea|heb)\b/gi, (m) => m.toUpperCase()],
     [/\b(pilares|vigas|reticulados) ipe\b/gi, (m) => m.replace(/ipe$/i, 'IPE')],
-    [/\b(pilares|vigas|reticulados) h \(/gi, (m) => m.replace(/h \($/i, 'H (')],
     [/\bheb(\d+)/gi, 'HEB$1'],
     [/\bts\s*(\d+)/gi, 'TS $1'],
     [/\bwps\b/gi, 'WPS'],
@@ -2854,7 +2894,7 @@ export default function App() {
 
   // Buscador inteligente en Presupuesto
   const [aberturasOpen, setAberturasOpen] = useState(false);
-  const [estructuraOpen, setEstructuraOpen] = useState(false);
+  const [estructuraOpen, setEstructuraOpen] = useState(false); // false, true o la parte con la que abre
   const [filtroInsumos, setFiltroInsumos] = useState('');
   const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
   const [subSeleccionadoId, setSubSeleccionadoId] = useState('');
@@ -3849,13 +3889,22 @@ export default function App() {
 
   const sugerenciasSubrubrosFiltradas = useMemo(() => {
     const q = normalizarTexto(busquedaSubrubro);
-    const resto = catalogoSubrubros.filter((x) => !esAbertura(x) && !esEstructuraAnterior(x.recetaId));
+    const resto = catalogoSubrubros.filter((x) => !esAbertura(x) && !esDestinoEstructura(x));
     const opcion = { recetaId: 'ABERTURAS', nombre: 'ABERTURAS', rubroPadre: 'Configurar puerta, ventana o portón', unidad: 'u', unitarioConBeneficio: 0 };
-    const estructura = { recetaId: 'ESTRUCTURA', nombre: 'ESTRUCTURA METÁLICA', rubroPadre: 'Cargar perfiles de pilares, vigas y reticulados', unidad: 'kg', unitarioConBeneficio: 0 };
-    if (!q) return [opcion, estructura, ...resto.slice(0, 15)];
+    // El hierro se elige por parte; el tipo y la medida del perfil se eligen en su pantalla
+    const estructura = PARTES_ESTRUCTURA.map((p) => ({
+      recetaId: `ESTRUCTURA-${p.id}`,
+      nombre: `${p.titulo.toUpperCase()} DE HIERRO`,
+      rubroPadre: 'Elegir tipo de perfil, medida y largo',
+      unidad: 'kg',
+      unitarioConBeneficio: 0
+    }));
+    if (!q) return [opcion, ...estructura, ...resto.slice(0, 15)];
     const lista = resto.filter((x) => normalizarTexto(`${x.codigo} ${x.nombre} ${x.rubroPadre}`).includes(q));
-    return /abert|puerta|ventan|porton|carpint/.test(q) ? [opcion, ...lista]
-      : /estruct|metal|hierro|viga|pilar|reticul|cercha|perfil|\bpn|\bpg|\bip|\bhe|tubo|tubular/.test(q) ? [estructura, ...lista] : lista;
+    if (/abert|puerta|ventan|porton|carpint/.test(q)) return [opcion, ...lista];
+    const nombradas = estructura.filter((x) => q.includes(normalizarTexto(x.nombre).slice(0, 4)));
+    if (nombradas.length) return [...nombradas, ...lista];
+    return /estruct|metal|hierro|cercha|perfil|\bpn|\bpg|\bip|\bhe|tubo|tubular/.test(q) ? [...estructura, ...lista] : lista;
   }, [catalogoSubrubros, busquedaSubrubro]);
 
   const subSeleccionadoObj = useMemo(
@@ -3875,8 +3924,8 @@ export default function App() {
       setBusquedaSubrubro('');
       return;
     }
-    if (itemCat.recetaId === 'ESTRUCTURA') {
-      setEstructuraOpen(true);
+    if (String(itemCat.recetaId).startsWith('ESTRUCTURA-')) {
+      setEstructuraOpen(itemCat.recetaId.replace('ESTRUCTURA-', ''));
       setBusquedaSubrubro('');
       return;
     }
@@ -5047,7 +5096,7 @@ export default function App() {
   };
 
   const abrirCalculadoraParaCatalogo = (itemCat) => {
-    if (esDestinoEstructura(itemCat)) return setEstructuraOpen(true);
+    if (esDestinoEstructura(itemCat)) return setEstructuraOpen(parteDeReceta(itemCat.recetaId));
     const pUnitUsd =
       subSeleccionadoId === itemCat.recetaId && precioSeleccionadoDisplay > 0
         ? precioSeleccionadoDisplay / (factorMoneda || 1)
@@ -5086,7 +5135,7 @@ export default function App() {
   };
 
   const abrirCalculadoraParaSubrubroCargado = (sr) => {
-    if (esDestinoEstructura(sr)) return setEstructuraOpen(true);
+    if (esDestinoEstructura(sr)) return setEstructuraOpen(parteDeReceta(sr.recetaId));
     const esGalv = normalizarTexto(sr.nombre).includes('galvaniz');
     const perfilDefault = esGalv
       ? BIBLIOTECA_PERFILES_METALICOS.find((p) => p.id === 'c-galv-120x50x2.0')
@@ -6656,7 +6705,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                               </div>
                               <div className="text-right shrink-0">
                                 <span className="text-[10px] font-bold text-blue-700 block">
-                                  {item.recetaId === 'ABERTURAS' ? 'Abrir' : `${fmtMoney(item.unitarioConBeneficio, 2)} / ${item.unidad}`}
+                                  {item.recetaId === 'ABERTURAS' || String(item.recetaId).startsWith('ESTRUCTURA-') ? 'Abrir' : `${fmtMoney(item.unitarioConBeneficio, 2)} / ${item.unidad}`}
                                 </span>
                               </div>
                             </button>
@@ -6983,7 +7032,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                       type="search"
                       value={filtroInsumos}
                       onChange={(e) => setFiltroInsumos(e.target.value)}
-                      placeholder="Buscar: PNI 160, tubo, cemento..."
+                      placeholder="Buscar: IPN 160, tubular, cemento..."
                       className="w-60 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs"
                     />
 
@@ -7008,7 +7057,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                   ]
                     .filter((ins) => {
                       const texto = normalizarTexto(`${ins.nombre} ${ins.familia || ''} ${ins.codigo || ''}`);
-                      return normalizarTexto(filtroInsumos).split(/\s+/).every((t) => texto.includes(t));
+                      return normalizarBusquedaMaterial(filtroInsumos).split(/\s+/).every((t) => texto.includes(t));
                     })
                     .sort((a, b) => prioridadOrdenInsumo(a) - prioridadOrdenInsumo(b));
 
@@ -7102,6 +7151,11 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                                       className="font-medium text-slate-800 cursor-pointer hover:text-blue-700 select-none"
                                     >
                                       {ins.nombre}
+                                      {esPerfil && (
+                                        <span className="ml-2 text-[11px] text-slate-500">
+                                          {KG_POR_METRO.get(ins.id)?.toLocaleString('es-UY')} kg/m
+                                        </span>
+                                      )}
                                       {pedido && (
                                         <span className="ml-2 text-[11px] font-semibold text-blue-700">
                                           {pedido.barrasConDesp} {pedido.barrasConDesp === 1 ? 'barra' : 'barras'} de {pedido.largoBarra} m
@@ -8229,7 +8283,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                   {calcRefs.map((fila, idx) => {
                     const parcial = calcularMetrajeReferencia(fila, calcContext.unidad);
                     const coincidenciasPerfiles = BIBLIOTECA_PERFILES_METALICOS.filter((p) => {
-                      const q = normalizarTexto(fila.perfilNombre);
+                      const q = normalizarBusquedaMaterial(fila.perfilNombre);
                       if (!q) return true;
                       return q
                         .split(/\s+/)
@@ -8602,6 +8656,11 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
           subrubros={subrubrosObra}
           nombres={Object.fromEntries(catalogoSubrubros.map((x) => [x.recetaId, x.nombre]))}
           factorDesperdicioMat={factorDesperdicioMat}
+          parteInicial={estructuraOpen}
+          costoDeFila={(fila, recetaId) =>
+            costoDePerfil(fila, recMapGlobal.get(recetaId), factoresDeConfig(config), insumosEfectivos)
+          }
+          dinero={(usd, decimales = 0) => formatMoney(usd, config, decimales)}
           onGuardar={guardarEstructura}
           onClose={() => setEstructuraOpen(false)}
         />
@@ -10715,7 +10774,7 @@ const PARTES_CERCHA = [
   ['Cordón superior', 'n'], ['Cordón inferior', 'n'], ['Intermedios verticales', 'c'], ['Intermedios inclinados', 'c']
 ];
 
-// Primero el tipo (PNI, PNU, tubo, PGC...) y después la medida
+// Primero el tipo (IPN, UPN, tubular, PGC...) y después la medida
 function SelectorPerfil({ perfilId, nombre = '', onElegir, className = '', opcional = false }) {
   const grupo = GRUPOS_PERFILES.find((g) => g.perfiles.some((p) => p.id === perfilId));
   const caja = 'min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-semibold text-slate-900';
@@ -10742,6 +10801,75 @@ function SelectorPerfil({ perfilId, nombre = '', onElegir, className = '', opcio
           <option key={p.id} value={p.id}>{medidaDePerfil(p.nombre)} ({p.pesoKgM.toLocaleString('es-UY')} kg/m)</option>
         ))}
       </select>
+    </div>
+  );
+}
+
+// Se elige el tipo y se despliega toda la serie; cada toque en una medida agrega una pieza a la planilla
+function ElegirPerfil({ grupo, onGrupo, onElegir, onCerrar }) {
+  const serie = GRUPOS_PERFILES.find((g) => g.titulo === grupo);
+  // En tubos, ángulos y galvanizados cada medida junta sus espesores
+  const porMedidaBase = new Map();
+  serie?.perfiles.forEach((p) => {
+    const partes = medidaDePerfil(p.nombre).split('x');
+    const base = partes.length > 1 ? partes.slice(0, -1).join('x') : partes[0];
+    porMedidaBase.set(base, [...(porMedidaBase.get(base) || []), p]);
+  });
+  const conEspesores = Boolean(serie?.perfiles[0].nombre.match(/\dx\d/));
+  return (
+    <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-bold text-slate-800">{serie ? `Elegí la medida de ${serie.titulo}` : 'Elegí el tipo de perfil'}</span>
+        <button type="button" onClick={onCerrar} className="font-bold text-blue-800 hover:underline">Listo</button>
+      </div>
+      <div role="group" aria-label="Tipos de perfil" className="flex flex-wrap gap-1.5">
+        {GRUPOS_PERFILES.map((g) => (
+          <button
+            key={g.titulo}
+            type="button"
+            aria-pressed={g === serie}
+            onClick={() => onGrupo(g.titulo)}
+            className={`px-3 py-1.5 rounded-lg border font-bold ${
+              g === serie ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+            }`}
+          >
+            {g.titulo}
+          </button>
+        ))}
+      </div>
+      {serie && (
+        <div role="group" aria-label={`Serie ${serie.titulo}`} className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 max-h-80 overflow-y-auto">
+          {[...porMedidaBase].map(([medida, perfiles]) =>
+            !conEspesores ? (
+              <button
+                key={medida}
+                type="button"
+                onClick={() => onElegir(perfiles[0])}
+                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-left hover:border-blue-600"
+              >
+                <span className="block font-bold text-slate-900">{medida}</span>
+                <span className="text-[11px] text-slate-600">{perfiles[0].pesoKgM.toLocaleString('es-UY')} kg/m</span>
+              </button>
+            ) : (
+              <div key={medida} className="rounded-lg border border-slate-300 bg-white p-1.5">
+                <div className="px-1 pb-1 font-bold text-slate-900">{medida.includes('x') ? medida : `${serie.titulo === 'Planchuela' ? '' : 'Ø '}${medida}`}</div>
+                {perfiles.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-label={medidaDePerfil(p.nombre)}
+                    onClick={() => onElegir(p)}
+                    className="flex w-full justify-between gap-1 rounded px-1 py-1 text-[11px] hover:bg-blue-100"
+                  >
+                    <span className="font-semibold text-slate-800">{medidaDePerfil(p.nombre).split('x').pop()} mm</span>
+                    <span className="text-slate-600">{p.pesoKgM.toLocaleString('es-UY')} kg/m</span>
+                  </button>
+                ))}
+              </div>
+            )
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -10787,9 +10915,43 @@ function filasDeEstructura(secciones, subrubros) {
   );
 }
 
+// Lo que cuesta una pieza cargada: el perfil por su peso y lo que lleva para cortarlo, soldarlo y pintarlo
+function costoDePerfil(fila, receta, factores, insumosEfectivos) {
+  const kg = calcularMetrajeReferencia(fila, 'kg');
+  if (!receta || !kg) return null;
+  const rec = recetaDeSubrubro(receta, { unidad: 'kg', cantidad: kg, referenciasCalc: [fila] });
+  const precios = new Map(insumosEfectivos.map((i) => [i.id, i]));
+  const costo = { hierro: 0, soldadura: 0, discos: 0, pintura: 0, manoDeObra: 0, otros: 0 };
+  let precioKg = 0;
+  rec.insumos.forEach(({ insumoId, cantidad }) => {
+    const ins = precios.get(insumoId);
+    if (!ins) return;
+    const esMO = esInsumoManoDeObra(ins);
+    const esHierro = esInsumoPerfil(insumoId) || Object.values(ACERO_GENERICO).includes(insumoId);
+    const parte = esMO ? 'manoDeObra' : esHierro ? 'hierro'
+      : { 'ins-electrodos': 'soldadura', 'ins-discos-corte': 'discos', 'ins-antioxido': 'pintura' }[insumoId] || 'otros';
+    const precio = Number(ins.precioEfectivo) || 0;
+    if (esHierro) precioKg = precio;
+    costo[parte] += parseNumeroSeguro(cantidad) * kg * precio * (esMO ? factores.factorRendimientoMO : factores.factorDesperdicioMat);
+  });
+  const directo = Object.values(costo).reduce((a, v) => a + v, 0);
+  return { ...costo, kg, precioKg, directo, precio: directo * factores.factorBeneficio };
+}
+const COSTOS_PERFIL = [
+  ['hierro', 'Hierro'], ['soldadura', 'Soldadura'], ['discos', 'Discos'], ['pintura', 'Pintura'],
+  ['manoDeObra', 'Mano de obra'], ['otros', 'Otros']
+];
+
 // Pantalla para cargar todos los perfiles de la obra. En el presupuesto quedan solo los kg de cada parte y
 // tipo de perfil; el detalle va a la lista de materiales.
-function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, onGuardar, onClose }) {
+function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicial, costoDeFila, dinero, onGuardar, onClose }) {
+  const [eligiendo, setEligiendo] = useState(typeof parteInicial === 'string' ? { seccion: parteInicial } : null);
+  const [nueva, setNueva] = useState(null);
+  const filaNueva = useRef(null);
+  const seccionInicial = useRef(null);
+  useEffect(() => { seccionInicial.current?.scrollIntoView({ block: 'start' }); }, []);
+  // Al elegir la medida, el cursor queda en el largo de esa pieza
+  useEffect(() => { filaNueva.current?.querySelector('input[title^="Largo"]')?.focus(); }, [nueva]);
   const [secciones] = useState(() => seccionesDeEstructura(subrubros));
   const [inicial] = useState(() => filasDeEstructura(secciones, subrubros));
   const [filas, setFilas] = useState(inicial);
@@ -10803,24 +10965,29 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, onGuardar, 
         : l
     );
 
-  const agregar = (d) =>
-    poner(d.id, (l) => {
-      const ultima = [...l].reverse().find((x) => x.perfilId);
-      nro.current += 1;
-      return [
-        ...l,
-        {
-          id: `perf-${Date.now()}-${nro.current}`,
-          referencia: `${d.pieza}${l.length + 1}`,
-          veces: '1',
-          largo: '',
-          ancho: '1',
-          alto: '1',
-          ...datosDePerfil(PERFIL_POR_NOMBRE.get(ultima?.perfilNombre || d.perfil)),
-          ...(d.cercha ? { cercha: true } : {})
-        }
-      ];
-    });
+  const agregar = (d, perf) => {
+    nro.current += 1;
+    const id = `perf-${Date.now()}-${nro.current}`;
+    poner(d.id, (l) => [
+      ...l,
+      {
+        id,
+        referencia: `${d.pieza}${l.length + 1}`,
+        veces: '1',
+        largo: '',
+        ancho: '1',
+        alto: '1',
+        ...datosDePerfil(perf),
+        ...(d.cercha ? { cercha: true } : {})
+      }
+    ]);
+    setNueva(id);
+  };
+  const sumarCostos = (d, lista) =>
+    lista.reduce((a, f) => {
+      const c = costoDeFila(f, d.recetaDe(f));
+      return c ? { directo: a.directo + c.directo, precio: a.precio + c.precio } : a;
+    }, { directo: 0, precio: 0 });
 
   const validas = (seccionId) => filas[seccionId].filter((f) => calcularMetrajeReferencia(f, 'kg') > 0);
   const kgDeFilas = (lista) =>
@@ -10834,6 +11001,9 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, onGuardar, 
     factorDesperdicioMat
   );
   const total = secciones.reduce((a, d) => a + kgDe(d.id), 0);
+  const costoTotal = secciones
+    .map((d) => sumarCostos(d, validas(d.id)))
+    .reduce((a, c) => ({ directo: a.directo + c.directo, precio: a.precio + c.precio }), { directo: 0, precio: 0 });
   const huboCambios = secciones.some((d) => filas[d.id] !== inicial[d.id]);
 
   // [sub-rubro del presupuesto, filas que van ahí]
@@ -10873,7 +11043,12 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, onGuardar, 
 
         <div className="overflow-y-auto p-4 space-y-4">
           {secciones.map((d) => (
-            <section key={d.id} aria-label={d.titulo} className="rounded-xl border border-slate-200">
+            <section
+              key={d.id}
+              ref={d.id === parteInicial ? seccionInicial : null}
+              aria-label={d.titulo}
+              className="rounded-xl border border-slate-200 scroll-mt-4"
+            >
               <div className="flex items-center justify-between gap-2 bg-slate-100 rounded-t-xl px-3 py-2">
                 <div>
                   <h4 className="font-extrabold text-slate-900">{d.titulo}</h4>
@@ -10884,7 +11059,12 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, onGuardar, 
                       .join(' · ')}
                   </p>
                 </div>
-                <span className="font-extrabold text-blue-700 whitespace-nowrap">{num(kgDe(d.id))} kg</span>
+                <div className="text-right whitespace-nowrap">
+                  <div className="font-extrabold text-blue-700">{num(kgDe(d.id))} kg</div>
+                  {kgDe(d.id) > 0 && (
+                    <div className="text-[11px] text-slate-600">Costo {dinero(sumarCostos(d, validas(d.id)).directo)}</div>
+                  )}
+                </div>
               </div>
               <div className="p-3 space-y-2">
                 {filas[d.id].length > 0 && (
@@ -10899,8 +11079,9 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, onGuardar, 
                 )}
                 {filas[d.id].map((f) => {
                   const sinPerfil = !String(f.perfilNombre || '').trim();
+                  const costo = costoDeFila(f, d.recetaDe(f));
                   return (
-                    <div key={f.id} className="grid grid-cols-12 gap-2 items-center">
+                    <div key={f.id} ref={f.id === nueva ? filaNueva : null} className="grid grid-cols-12 gap-2 items-center border-b border-slate-100 pb-2">
                       <input
                         type="text"
                         aria-label="Referencia"
@@ -10955,12 +11136,34 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, onGuardar, 
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
+                      {costo && (
+                        <div className="col-span-12 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-slate-600">
+                          {COSTOS_PERFIL.filter(([k]) => costo[k] > 0).map(([k, titulo]) => (
+                            <span key={k}>
+                              {titulo}{k === 'hierro' ? ` (${dinero(costo.precioKg, 2)}/kg)` : ''}{' '}
+                              <strong className="text-slate-800">{dinero(costo[k], 2)}</strong>
+                            </span>
+                          ))}
+                          <span className="font-bold text-blue-700">
+                            Costo {dinero(costo.directo, 2)} · {dinero(costo.directo / costo.kg, 2)}/kg
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
-                <button type="button" onClick={() => agregar(d)} className="px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold">
-                  + {d.cercha ? 'Pieza suelta' : 'Perfil'}
-                </button>
+                {eligiendo?.seccion !== d.id ? (
+                  <button type="button" onClick={() => setEligiendo({ seccion: d.id })} className="px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold">
+                    + {d.cercha ? 'Pieza suelta' : 'Perfil'}
+                  </button>
+                ) : (
+                  <ElegirPerfil
+                    grupo={eligiendo.grupo}
+                    onGrupo={(grupo) => setEligiendo({ seccion: d.id, grupo })}
+                    onElegir={(perf) => agregar(d, perf)}
+                    onCerrar={() => setEligiendo(null)}
+                  />
+                )}
                 {d.cercha && <CerchaForm onAgregar={(nuevas) => poner(d.id, (l) => [...l, ...nuevas])} />}
               </div>
             </section>
@@ -10985,7 +11188,14 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, onGuardar, 
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 p-4">
-          <span className="text-sm font-extrabold text-slate-900">Total: {num(total)} kg</span>
+          <span className="text-slate-900">
+            <strong className="text-sm">Total: {num(total)} kg</strong>
+            {total > 0 && (
+              <span className="block text-[11px] text-slate-600">
+                Costo {dinero(costoTotal.directo)} · con beneficio {dinero(costoTotal.precio)}
+              </span>
+            )}
+          </span>
           <div className="flex gap-2">
             <button type="button" onClick={cerrar} className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700">Cancelar</button>
             <button type="button" onClick={guardar} disabled={!huboCambios} className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold disabled:opacity-50">
