@@ -2894,7 +2894,7 @@ export default function App() {
 
   // Buscador inteligente en Presupuesto
   const [aberturasOpen, setAberturasOpen] = useState(false);
-  const [estructuraOpen, setEstructuraOpen] = useState(false); // false, true o la parte con la que abre
+  const [estructuraOpen, setEstructuraOpen] = useState(null); // { parte, nueva }: dónde abre y si arranca con una fila para cargar
   const [filtroInsumos, setFiltroInsumos] = useState('');
   const [busquedaSubrubro, setBusquedaSubrubro] = useState('');
   const [subSeleccionadoId, setSubSeleccionadoId] = useState('');
@@ -3925,7 +3925,7 @@ export default function App() {
       return;
     }
     if (String(itemCat.recetaId).startsWith('ESTRUCTURA-')) {
-      setEstructuraOpen(itemCat.recetaId.replace('ESTRUCTURA-', ''));
+      setEstructuraOpen({ parte: itemCat.recetaId.replace('ESTRUCTURA-', ''), nueva: true });
       setBusquedaSubrubro('');
       return;
     }
@@ -5090,13 +5090,13 @@ export default function App() {
       });
       return lista;
     });
-    setEstructuraOpen(false);
+    setEstructuraOpen(null);
     setVistaActiva(0);
     mostrarToast('Estructura guardada: los kg en el presupuesto y los perfiles en Insumos');
   };
 
   const abrirCalculadoraParaCatalogo = (itemCat) => {
-    if (esDestinoEstructura(itemCat)) return setEstructuraOpen(parteDeReceta(itemCat.recetaId));
+    if (esDestinoEstructura(itemCat)) return setEstructuraOpen({ parte: parteDeReceta(itemCat.recetaId), nueva: true });
     const pUnitUsd =
       subSeleccionadoId === itemCat.recetaId && precioSeleccionadoDisplay > 0
         ? precioSeleccionadoDisplay / (factorMoneda || 1)
@@ -5135,7 +5135,7 @@ export default function App() {
   };
 
   const abrirCalculadoraParaSubrubroCargado = (sr) => {
-    if (esDestinoEstructura(sr)) return setEstructuraOpen(parteDeReceta(sr.recetaId));
+    if (esDestinoEstructura(sr)) return setEstructuraOpen({ parte: parteDeReceta(sr.recetaId) });
     const esGalv = normalizarTexto(sr.nombre).includes('galvaniz');
     const perfilDefault = esGalv
       ? BIBLIOTECA_PERFILES_METALICOS.find((p) => p.id === 'c-galv-120x50x2.0')
@@ -6587,7 +6587,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <button type="button" onClick={() => setAberturasOpen(true)} className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold">
                       + Aberturas
                     </button>
-                    <button type="button" onClick={() => setEstructuraOpen(true)} className="px-3 py-1.5 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-bold">
+                    <button type="button" onClick={() => setEstructuraOpen({})} className="px-3 py-1.5 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-bold">
                       + Estructura metálica
                     </button>
                     {!isAdminSession && preciosFijados && subrubrosObra.length > 0 && (
@@ -8656,13 +8656,14 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
           subrubros={subrubrosObra}
           nombres={Object.fromEntries(catalogoSubrubros.map((x) => [x.recetaId, x.nombre]))}
           factorDesperdicioMat={factorDesperdicioMat}
-          parteInicial={estructuraOpen}
+          parteInicial={estructuraOpen.parte}
+          conFilaNueva={estructuraOpen.nueva}
           costoDeFila={(fila, recetaId) =>
             costoDePerfil(fila, recMapGlobal.get(recetaId), factoresDeConfig(config), insumosEfectivos)
           }
           dinero={(usd, decimales = 0) => formatMoney(usd, config, decimales)}
           onGuardar={guardarEstructura}
-          onClose={() => setEstructuraOpen(false)}
+          onClose={() => setEstructuraOpen(null)}
         />
       )}
 
@@ -10774,16 +10775,22 @@ const PARTES_CERCHA = [
   ['Cordón superior', 'n'], ['Cordón inferior', 'n'], ['Intermedios verticales', 'c'], ['Intermedios inclinados', 'c']
 ];
 
-// Primero el tipo (IPN, UPN, tubular, PGC...) y después la medida
-function SelectorPerfil({ perfilId, nombre = '', onElegir, className = '', opcional = false }) {
-  const grupo = GRUPOS_PERFILES.find((g) => g.perfiles.some((p) => p.id === perfilId));
+// Dos listas: primero el tipo (IPN, UPN, tubular, PGC...) y después la medida, con toda la serie
+function SelectorPerfil({ perfilId, nombre = '', tipoInicial = '', onElegir, className = '', opcional = false }) {
+  const [tipo, setTipo] = useState(tipoInicial);
+  const grupo =
+    GRUPOS_PERFILES.find((g) => g.perfiles.some((p) => p.id === perfilId)) || GRUPOS_PERFILES.find((g) => g.titulo === tipo);
   const caja = 'min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-semibold text-slate-900';
   return (
     <div className={`grid grid-cols-2 gap-1.5 ${className}`}>
       <select
         aria-label="Tipo de perfil"
         value={grupo?.titulo || ''}
-        onChange={(e) => onElegir(GRUPOS_PERFILES.find((g) => g.titulo === e.target.value)?.perfiles[0] || null)}
+        onChange={(e) => {
+          // La medida queda sin elegir: así no se carga la más chica sin querer
+          setTipo(e.target.value);
+          onElegir(null);
+        }}
         className={caja}
       >
         {(opcional || !grupo) && <option value="">{nombre || 'Tipo de perfil...'}</option>}
@@ -10791,12 +10798,12 @@ function SelectorPerfil({ perfilId, nombre = '', onElegir, className = '', opcio
       </select>
       <select
         aria-label="Medida del perfil"
-        value={grupo ? perfilId : ''}
+        value={grupo ? perfilId || '' : ''}
         disabled={!grupo}
         onChange={(e) => onElegir(grupo.perfiles.find((p) => p.id === e.target.value))}
         className={`${caja} disabled:bg-slate-100`}
       >
-        {!grupo && <option value="">Medida...</option>}
+        {!perfilId && <option value="">Medida...</option>}
         {(grupo?.perfiles || []).map((p) => (
           <option key={p.id} value={p.id}>{medidaDePerfil(p.nombre)} ({p.pesoKgM.toLocaleString('es-UY')} kg/m)</option>
         ))}
@@ -10805,82 +10812,32 @@ function SelectorPerfil({ perfilId, nombre = '', onElegir, className = '', opcio
   );
 }
 
-// Se elige el tipo y se despliega toda la serie; cada toque en una medida agrega una pieza a la planilla
-function ElegirPerfil({ grupo, onGrupo, onElegir, onCerrar }) {
-  const serie = GRUPOS_PERFILES.find((g) => g.titulo === grupo);
-  // En tubos, ángulos y galvanizados cada medida junta sus espesores
-  const porMedidaBase = new Map();
-  serie?.perfiles.forEach((p) => {
-    const partes = medidaDePerfil(p.nombre).split('x');
-    const base = partes.length > 1 ? partes.slice(0, -1).join('x') : partes[0];
-    porMedidaBase.set(base, [...(porMedidaBase.get(base) || []), p]);
-  });
-  const conEspesores = Boolean(serie?.perfiles[0].nombre.match(/\dx\d/));
-  return (
-    <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-bold text-slate-800">{serie ? `Elegí la medida de ${serie.titulo}` : 'Elegí el tipo de perfil'}</span>
-        <button type="button" onClick={onCerrar} className="font-bold text-blue-800 hover:underline">Listo</button>
-      </div>
-      <div role="group" aria-label="Tipos de perfil" className="flex flex-wrap gap-1.5">
-        {GRUPOS_PERFILES.map((g) => (
-          <button
-            key={g.titulo}
-            type="button"
-            aria-pressed={g === serie}
-            onClick={() => onGrupo(g.titulo)}
-            className={`px-3 py-1.5 rounded-lg border font-bold ${
-              g === serie ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
-            }`}
-          >
-            {g.titulo}
-          </button>
-        ))}
-      </div>
-      {serie && (
-        <div role="group" aria-label={`Serie ${serie.titulo}`} className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 max-h-80 overflow-y-auto">
-          {[...porMedidaBase].map(([medida, perfiles]) =>
-            !conEspesores ? (
-              <button
-                key={medida}
-                type="button"
-                onClick={() => onElegir(perfiles[0])}
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-left hover:border-blue-600"
-              >
-                <span className="block font-bold text-slate-900">{medida}</span>
-                <span className="text-[11px] text-slate-600">{perfiles[0].pesoKgM.toLocaleString('es-UY')} kg/m</span>
-              </button>
-            ) : (
-              <div key={medida} className="rounded-lg border border-slate-300 bg-white p-1.5">
-                <div className="px-1 pb-1 font-bold text-slate-900">{medida.includes('x') ? medida : `${serie.titulo === 'Planchuela' ? '' : 'Ø '}${medida}`}</div>
-                {perfiles.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-label={medidaDePerfil(p.nombre)}
-                    onClick={() => onElegir(p)}
-                    className="flex w-full justify-between gap-1 rounded px-1 py-1 text-[11px] hover:bg-blue-100"
-                  >
-                    <span className="font-semibold text-slate-800">{medidaDePerfil(p.nombre).split('x').pop()} mm</span>
-                    <span className="text-slate-600">{p.pesoKgM.toLocaleString('es-UY')} kg/m</span>
-                  </button>
-                ))}
-              </div>
-            )
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+const datosDePerfil = (perf) =>
+  perf
+    ? {
+        perfilNombre: perf.nombre,
+        perfilId: perf.id,
+        pesoKgM: String(perf.pesoKgM),
+        largoBarra: perf.largoBarra,
+        tipoPerfil: perf.tipo
+      }
+    : { perfilNombre: '', perfilId: '', pesoKgM: '' }; // falta elegir la medida
 
-const datosDePerfil = (perf) => ({
-  perfilNombre: perf.nombre,
-  perfilId: perf.id,
-  pesoKgM: String(perf.pesoKgM),
-  largoBarra: perf.largoBarra,
-  tipoPerfil: perf.tipo
-});
+let nroFilaEstructura = 0;
+const filaDeEstructuraNueva = (seccion, cuantas) => {
+  nroFilaEstructura += 1;
+  return {
+    id: `perf-${Date.now()}-${nroFilaEstructura}`,
+    referencia: `${seccion.pieza}${cuantas + 1}`,
+    veces: '1',
+    largo: '',
+    ancho: '1',
+    alto: '1',
+    ...datosDePerfil(null),
+    ...(seccion.cercha ? { cercha: true } : {})
+  };
+};
+const sinTocar = (fila) => !fila.perfilNombre && !fila.pesoKgM && !fila.largo;
 
 // Las partes de la estructura y, si la obra los tiene, los sub-rubros de antes
 function seccionesDeEstructura(subrubros) {
@@ -10944,18 +10901,25 @@ const COSTOS_PERFIL = [
 
 // Pantalla para cargar todos los perfiles de la obra. En el presupuesto quedan solo los kg de cada parte y
 // tipo de perfil; el detalle va a la lista de materiales.
-function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicial, costoDeFila, dinero, onGuardar, onClose }) {
-  const [eligiendo, setEligiendo] = useState(typeof parteInicial === 'string' ? { seccion: parteInicial } : null);
-  const [nueva, setNueva] = useState(null);
+function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicial, conFilaNueva, costoDeFila, dinero, onGuardar, onClose }) {
   const filaNueva = useRef(null);
   const seccionInicial = useRef(null);
-  useEffect(() => { seccionInicial.current?.scrollIntoView({ block: 'start' }); }, []);
-  // Al elegir la medida, el cursor queda en el largo de esa pieza
-  useEffect(() => { filaNueva.current?.querySelector('input[title^="Largo"]')?.focus(); }, [nueva]);
   const [secciones] = useState(() => seccionesDeEstructura(subrubros));
   const [inicial] = useState(() => filasDeEstructura(secciones, subrubros));
-  const [filas, setFilas] = useState(inicial);
-  const nro = useRef(0);
+  const [filas, setFilas] = useState(() => {
+    const d = conFilaNueva && secciones.find((x) => x.id === parteInicial);
+    return d ? { ...inicial, [d.id]: [...inicial[d.id], filaDeEstructuraNueva(d, inicial[d.id].length)] } : inicial;
+  });
+  // { id, tipo }: la última fila agregada, que arranca con el tipo de la anterior
+  const [nueva, setNueva] = useState(() => (conFilaNueva ? { id: filas[parteInicial]?.at(-1)?.id, tipo: '' } : null));
+  useEffect(() => { seccionInicial.current?.scrollIntoView({ block: 'start' }); }, []);
+  // Al agregar una fila quedan a la vista ella y el botón para cargar otra
+  useEffect(() => {
+    const fila = filaNueva.current;
+    if (!fila) return;
+    fila.nextElementSibling?.scrollIntoView({ block: 'nearest' });
+    fila.querySelector(`select[aria-label="${nueva.tipo ? 'Medida del perfil' : 'Tipo de perfil'}"]`)?.focus({ preventScroll: true });
+  }, [nueva]);
   const num = (v, d = 1) => v.toLocaleString('es-UY', { maximumFractionDigits: d });
   const poner = (seccionId, cambio) => setFilas((p) => ({ ...p, [seccionId]: cambio(p[seccionId]) }));
   const cambiarFila = (seccionId, id, datos) =>
@@ -10965,23 +10929,11 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
         : l
     );
 
-  const agregar = (d, perf) => {
-    nro.current += 1;
-    const id = `perf-${Date.now()}-${nro.current}`;
-    poner(d.id, (l) => [
-      ...l,
-      {
-        id,
-        referencia: `${d.pieza}${l.length + 1}`,
-        veces: '1',
-        largo: '',
-        ancho: '1',
-        alto: '1',
-        ...datosDePerfil(perf),
-        ...(d.cercha ? { cercha: true } : {})
-      }
-    ]);
-    setNueva(id);
+  const agregar = (d) => {
+    const fila = filaDeEstructuraNueva(d, filas[d.id].length);
+    const anterior = filas[d.id].at(-1)?.perfilId;
+    poner(d.id, (l) => [...l, fila]);
+    setNueva({ id: fila.id, tipo: GRUPOS_PERFILES.find((g) => g.perfiles.some((p) => p.id === anterior))?.titulo || '' });
   };
   const sumarCostos = (d, lista) =>
     lista.reduce((a, f) => {
@@ -10994,7 +10946,7 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
     Number(lista.reduce((a, f) => a + calcularMetrajeReferencia(f, 'kg'), 0).toFixed(2));
   const kgDe = (seccionId) => kgDeFilas(validas(seccionId));
   const incompletas = secciones.reduce(
-    (a, d) => a + filas[d.id].length - validas(d.id).length, 0
+    (a, d) => a + filas[d.id].filter((f) => !sinTocar(f)).length - validas(d.id).length, 0
   );
   const pedido = calcularPerfilesAPedir(
     secciones.map((d) => ({ unidad: 'kg', nombre: d.titulo, referenciasCalc: filas[d.id] })),
@@ -11004,13 +10956,16 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
   const costoTotal = secciones
     .map((d) => sumarCostos(d, validas(d.id)))
     .reduce((a, c) => ({ directo: a.directo + c.directo, precio: a.precio + c.precio }), { directo: 0, precio: 0 });
-  const huboCambios = secciones.some((d) => filas[d.id] !== inicial[d.id]);
+  const huboCambios = secciones.some((d) => {
+    const cargadas = filas[d.id].filter((f) => !sinTocar(f));
+    return cargadas.length !== inicial[d.id].length || cargadas.some((f, i) => f !== inicial[d.id][i]);
+  });
 
   // [sub-rubro del presupuesto, filas que van ahí]
   const porReceta = (d, lista) => d.recetas.map((id) => [id, lista.filter((f) => d.recetaDe(f) === id)]);
 
   const guardar = () => {
-    if (incompletas && !window.confirm(`Hay ${incompletas} ${incompletas === 1 ? 'fila sin cantidad o largo, que no se va a guardar' : 'filas sin cantidad o largo, que no se van a guardar'}. ¿Seguir?`)) return;
+    if (incompletas && !window.confirm(`Hay ${incompletas} ${incompletas === 1 ? 'fila sin medida, cantidad o largo, que no se va a guardar' : 'filas sin medida, cantidad o largo, que no se van a guardar'}. ¿Seguir?`)) return;
     onGuardar(
       secciones.flatMap((d) => {
         const antes = new Map(porReceta(d, inicial[d.id]));
@@ -11078,10 +11033,10 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
                   </div>
                 )}
                 {filas[d.id].map((f) => {
-                  const sinPerfil = !String(f.perfilNombre || '').trim();
+                  const sinPerfil = !String(f.perfilNombre || '').trim() && parseNumeroSeguro(f.pesoKgM) > 0;
                   const costo = costoDeFila(f, d.recetaDe(f));
                   return (
-                    <div key={f.id} ref={f.id === nueva ? filaNueva : null} className="grid grid-cols-12 gap-2 items-center border-b border-slate-100 pb-2">
+                    <div key={f.id} ref={f.id === nueva?.id ? filaNueva : null} className="grid grid-cols-12 gap-2 items-center border-b border-slate-100 pb-2">
                       <input
                         type="text"
                         aria-label="Referencia"
@@ -11095,7 +11050,8 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
                         <SelectorPerfil
                           perfilId={f.perfilId}
                           nombre={f.perfilNombre}
-                          onElegir={(perf) => perf && cambiarFila(d.id, f.id, datosDePerfil(perf))}
+                          tipoInicial={f.id === nueva?.id ? nueva.tipo : ''}
+                          onElegir={(perf) => cambiarFila(d.id, f.id, datosDePerfil(perf))}
                           className="col-span-12 sm:col-span-5"
                         />
                       )}
@@ -11152,18 +11108,9 @@ function EstructuraModal({ subrubros, nombres, factorDesperdicioMat, parteInicia
                     </div>
                   );
                 })}
-                {eligiendo?.seccion !== d.id ? (
-                  <button type="button" onClick={() => setEligiendo({ seccion: d.id })} className="px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold">
-                    + {d.cercha ? 'Pieza suelta' : 'Perfil'}
-                  </button>
-                ) : (
-                  <ElegirPerfil
-                    grupo={eligiendo.grupo}
-                    onGrupo={(grupo) => setEligiendo({ seccion: d.id, grupo })}
-                    onElegir={(perf) => agregar(d, perf)}
-                    onCerrar={() => setEligiendo(null)}
-                  />
-                )}
+                <button type="button" onClick={() => agregar(d)} className="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold">
+                  + Cargar {filas[d.id].length ? 'otro ' : ''}perfil{d.cercha ? ' suelto' : ''}
+                </button>
                 {d.cercha && <CerchaForm onAgregar={(nuevas) => poner(d.id, (l) => [...l, ...nuevas])} />}
               </div>
             </section>
