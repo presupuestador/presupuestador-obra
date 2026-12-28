@@ -1062,16 +1062,24 @@ const RUBRO_MAMPOSTERIA = '03. Mampostería y cerramientos';
 const RUBRO_SECO = '04. Construcción en seco';
 
 // El rubro 04 juntaba albañilería, impermeabilizaciones y construcción en seco. Lo que todavía figura con
-// ese nombre viejo queda en 04 si es yeso, durlock o cielorraso, y si no pasa a 03. Cualquier otro rubro,
+// ese nombre viejo queda en 04 si es yeso, durlock, cielorraso o poliuretano, y si no pasa a 03. Cualquier otro rubro,
 // incluido el 04 nuevo elegido a mano, se respeta.
 function reubicarRubro04(rubroPadre, nombre) {
   const rubro = normalizarTexto(rubroPadre || '');
   if (!/^0?4\s*[.-]/.test(rubro) || !/albanil|impermeab/.test(rubro)) return rubroPadre;
   const sub = normalizarTexto(nombre || '');
   const esSeco =
-    /durlock|drywall|yeso|cielorraso|cielo raso|steel fram|placa cementicia|superboard|montante|solera/.test(sub) &&
+    /durlock|drywall|yeso|cielorraso|cielo raso|steel fram|placa cementicia|poliuretano|superboard|montante|solera/.test(sub) &&
     !/ladrillo|ticholo|bloque|\bblock|impermeab|membrana/.test(sub);
   return esSeco ? RUBRO_SECO : RUBRO_MAMPOSTERIA;
+}
+
+// El poliuretano proyectado estuvo un rato en 03 y alguna obra pudo guardarse así. Se corrige solo en la obra:
+// el rubro que elija cada empresa se aplica después y sigue mandando.
+function rubroDeSubrubroGuardado(rubroPadre, nombre) {
+  const enMamposteria = normalizarTexto(rubroPadre || '') === normalizarTexto(RUBRO_MAMPOSTERIA);
+  if (enMamposteria && /poliuretano proyect/.test(normalizarTexto(nombre || ''))) return RUBRO_SECO;
+  return reubicarRubro04(rubroPadre, nombre);
 }
 
 function inferirRubroPadre(receta) {
@@ -1865,7 +1873,7 @@ function aplicarNombresPropios(lista = [], propios = {}) {
 function extraerSubrubrosDeObraGuardada(obra) {
   if (Array.isArray(obra?.subrubrosObra)) {
     return obra.subrubrosObra.map((sr) =>
-      sr ? { ...sr, rubroPadre: reubicarRubro04(sr.rubroPadre, sr.nombre) } : sr
+      sr ? { ...sr, rubroPadre: rubroDeSubrubroGuardado(sr.rubroPadre, sr.nombre) } : sr
     );
   }
   const migrados = [];
