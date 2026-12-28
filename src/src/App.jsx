@@ -281,8 +281,20 @@ const INITIAL_COMPANY_PROFILE = {
   empresaLogo: ''
 };
 
-// Lo que cada empresa puede dejar elegido en "Mi empresa" para sus presupuestos nuevos
-const CAMPOS_VALORES_NUEVOS = ['moneda', 'beneficioPct', 'vigenciaDias', 'rendimientoMoPct'];
+// "Ajustes de obra" que quedan guardados para los presupuestos nuevos de cada empresa.
+// Superficie y versión del PDF no: son de cada obra.
+const CAMPOS_VALORES_NUEVOS = [
+  'moneda',
+  'tipoObra',
+  'llssPct',
+  'ivaPct',
+  'beneficioPct',
+  'desperdicioMatPct',
+  'rendimientoMoPct',
+  'tcUyu',
+  'valorUiBrou',
+  'vigenciaDias'
+];
 const valoresParaObraNueva = (perfil) =>
   Object.fromEntries(CAMPOS_VALORES_NUEVOS.map((c) => [c, perfil?.valoresNuevos?.[c] ?? INITIAL_CONFIG[c]]));
 
@@ -3948,6 +3960,19 @@ export default function App() {
     setConfig((prev) => ({ ...prev, moneda: nuevaMoneda }));
   };
 
+  // Cambia un ajuste en la obra abierta y lo deja para los presupuestos nuevos de la empresa
+  const cambiarAjusteDeObra = (campo, valor) => {
+    // Salir de un campo sin tocarlo también avisa: no es un cambio y no debe pasar a los presupuestos nuevos
+    if (valor === (config[campo] ?? INITIAL_CONFIG[campo])) return;
+    if (campo === 'moneda') {
+      cambiarMonedaActiva(valor);
+      if (valor === 'ARS') return;
+    } else {
+      setConfig((prev) => ({ ...prev, [campo]: valor }));
+    }
+    guardarPerfilEmpresaPersistente((prev) => ({ valoresNuevos: { ...prev.valoresNuevos, [campo]: valor } }));
+  };
+
   // El administrador trabaja sobre el catálogo vivo; las empresas, sobre los precios fijados en cada obra.
   const fijadosVigentes = isAdminSession ? null : preciosFijados;
 
@@ -6429,9 +6454,6 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
             <MiEmpresaView
               perfil={companyProfile}
               onCampo={actualizarCampoEmpresaEnObraYPerfil}
-              onValorNuevo={(campo, valor) =>
-                guardarPerfilEmpresaPersistente((prev) => ({ valoresNuevos: { ...prev.valoresNuevos, [campo]: valor } }))
-              }
               onCambiarLogo={() => logoInputRef.current?.click()}
               muestra={{
                 nombre: nombreEmpresaImpresion,
@@ -6478,7 +6500,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                       DATOS EMPRESA / PROPIETARIO / OBRA
                     </h2>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Los datos de empresa quedan guardados por defecto. Valores base: LLSS 71.8 · IVA 22 · Beneficio 20 · Desperdicio 5 · Rendimiento 90.
+                      Los datos de empresa y los ajustes de obra quedan guardados para tus presupuestos nuevos. Los ya cargados no cambian.
                     </p>
                   </div>
                   <button
@@ -6490,6 +6512,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                   </button>
                 </div>
 
+                <h3 className="text-sm font-bold text-white pt-1">Empresa</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                   <div>
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Nombre de Empresa</label>
@@ -6553,6 +6576,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                   </div>
                 </div>
 
+                <h3 className="text-sm font-bold text-white pt-1">Propietario y obra</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                   <div>
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Nombre Obra / Proyecto</label>
@@ -6610,12 +6634,13 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-3 pt-1">
+                <h3 className="text-sm font-bold text-white border-t border-slate-800 pt-4">Ajustes de obra</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
                   <div>
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Moneda</label>
                     <select
                       value={config.moneda === 'ARS' ? 'USD' : config.moneda || 'USD'}
-                      onChange={(e) => cambiarMonedaActiva(e.target.value)}
+                      onChange={(e) => cambiarAjusteDeObra('moneda', e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
                     >
                       <option value="USD">USD</option>
@@ -6629,7 +6654,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Tipo de Obra</label>
                     <select
                       value={config.tipoObra || 'CONTRATO'}
-                      onChange={(e) => setConfig({ ...config, tipoObra: e.target.value })}
+                      onChange={(e) => cambiarAjusteDeObra('tipoObra', e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
                     >
                       <option value="CONTRATO">Contrato</option>
@@ -6641,7 +6666,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">LLSS % (MO)</label>
                     <DecimalTextInput
                       value={config.llssPct ?? 71.8}
-                      onValueChange={(num) => setConfig({ ...config, llssPct: num })}
+                      onValueChange={(num) => cambiarAjusteDeObra('llssPct', num)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm font-semibold"
                     />
                   </div>
@@ -6650,7 +6675,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">IVA %</label>
                     <DecimalTextInput
                       value={config.ivaPct ?? 22}
-                      onValueChange={(num) => setConfig({ ...config, ivaPct: num })}
+                      onValueChange={(num) => cambiarAjusteDeObra('ivaPct', num)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6659,7 +6684,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Beneficio %</label>
                     <DecimalTextInput
                       value={config.beneficioPct ?? 20}
-                      onValueChange={(num) => setConfig({ ...config, beneficioPct: num })}
+                      onValueChange={(num) => cambiarAjusteDeObra('beneficioPct', num)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6668,7 +6693,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Desperdicio %</label>
                     <DecimalTextInput
                       value={config.desperdicioMatPct ?? 5}
-                      onValueChange={(num) => setConfig({ ...config, desperdicioMatPct: num })}
+                      onValueChange={(num) => cambiarAjusteDeObra('desperdicioMatPct', num)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6677,7 +6702,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Rendimiento %</label>
                     <DecimalTextInput
                       value={config.rendimientoMoPct ?? 90}
-                      onValueChange={(num) => setConfig({ ...config, rendimientoMoPct: num || 90 })}
+                      onValueChange={(num) => cambiarAjusteDeObra('rendimientoMoPct', num || 90)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6686,7 +6711,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">TC $ UYU/USD</label>
                     <DecimalTextInput
                       value={config.tcUyu ?? 42.5}
-                      onValueChange={(num) => setConfig({ ...config, tcUyu: num || 42.5 })}
+                      onValueChange={(num) => cambiarAjusteDeObra('tcUyu', num || 42.5)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6695,7 +6720,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">UI BROU ($)</label>
                     <DecimalTextInput
                       value={config.valorUiBrou ?? 6.18}
-                      onValueChange={(num) => setConfig({ ...config, valorUiBrou: num || 6.18 })}
+                      onValueChange={(num) => cambiarAjusteDeObra('valorUiBrou', num || 6.18)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6713,7 +6738,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Validez (días)</label>
                     <DecimalTextInput
                       value={config.vigenciaDias ?? INITIAL_CONFIG.vigenciaDias}
-                      onValueChange={(num) => setConfig({ ...config, vigenciaDias: Math.max(0, Math.round(num || 0)) })}
+                      onValueChange={(num) => cambiarAjusteDeObra('vigenciaDias', Math.max(0, Math.round(num || 0)))}
                       title="Días corridos desde la fecha del presupuesto. Con 0 no se imprime."
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
@@ -9103,7 +9128,6 @@ function CurrencySwitcher({ moneda, onChange }) {
 function MiEmpresaView({
   perfil,
   onCampo,
-  onValorNuevo,
   onCambiarLogo,
   muestra,
   fmtMoney,
@@ -9117,7 +9141,6 @@ function MiEmpresaView({
 }) {
   const caja = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900';
   const etiqueta = 'block text-xs font-semibold text-slate-600';
-  const valores = valoresParaObraNueva(perfil);
   const campos = [
     ['empresaNombre', 'Nombre', 'Empresa o estudio', 'text'],
     ['empresaRut', 'RUT', 'N° de RUT', 'text'],
@@ -9163,40 +9186,6 @@ function MiEmpresaView({
               />
             </label>
           ))}
-        </div>
-
-        <h2 className="font-bold text-slate-900 mt-6">Valores para presupuestos nuevos</h2>
-        <p className="text-xs text-slate-500 mb-3">Los presupuestos ya cargados no cambian.</p>
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-          <label className={etiqueta}>
-            Moneda
-            <select value={valores.moneda} onChange={(e) => onValorNuevo('moneda', e.target.value)} className={caja}>
-              <option value="USD">USD</option>
-              <option value="URU">$ URU</option>
-              <option value="UI">UI (BROU)</option>
-            </select>
-          </label>
-          <label className={etiqueta}>
-            Beneficio %
-            <DecimalTextInput value={valores.beneficioPct} onValueChange={(n) => onValorNuevo('beneficioPct', n)} className={caja} />
-          </label>
-          <label className={etiqueta}>
-            Validez (días)
-            <DecimalTextInput
-              value={valores.vigenciaDias}
-              onValueChange={(n) => onValorNuevo('vigenciaDias', Math.max(0, Math.round(n || 0)))}
-              title="Con 0 no se imprime."
-              className={caja}
-            />
-          </label>
-          <label className={etiqueta}>
-            Rendimiento %
-            <DecimalTextInput
-              value={valores.rendimientoMoPct}
-              onValueChange={(n) => onValorNuevo('rendimientoMoPct', n || INITIAL_CONFIG.rendimientoMoPct)}
-              className={caja}
-            />
-          </label>
         </div>
       </section>
 
