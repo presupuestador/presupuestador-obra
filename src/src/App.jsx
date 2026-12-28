@@ -337,6 +337,25 @@ const INITIAL_CONFIG = {
   jornalesAlbaSemana: 15
 };
 
+// Un presupuesto nuevo arranca con los "Ajustes de obra" del último que creó la empresa.
+// Superficie y versión del PDF no se copian: son de cada obra.
+const AJUSTES_QUE_SE_COPIAN = [
+  'moneda',
+  'tipoObra',
+  'llssPct',
+  'ivaPct',
+  'beneficioPct',
+  'desperdicioMatPct',
+  'rendimientoMoPct',
+  'tcUyu',
+  'valorUiBrou',
+  'vigenciaDias'
+];
+const ajustesDelUltimoPresupuesto = (configs = []) => {
+  const ultimo = configs.reduce((a, b) => ((Number(b?.codigo) || 0) > (Number(a?.codigo) || 0) ? b : a), configs[0]);
+  return Object.fromEntries(AJUSTES_QUE_SE_COPIAN.map((c) => [c, ultimo?.[c] ?? INITIAL_CONFIG[c]]));
+};
+
 const INITIAL_INSUMOS = [
   // $ 225 uruguayos la bolsa (dato de Alvaro, 12/2026) a 42,5 por dólar. sinPrecioAntes: ver cementoAnterior
   { id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 25kg', unidad: 'bolsa', precio: 5.2941, sinPrecioAntes: true, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
@@ -5460,6 +5479,7 @@ export default function App() {
 
   const crearNuevaObraCloud = async () => {
     if (!fbUser || !currentAccount || !coleccionObrasCuenta) return;
+    guardarObraPendienteYa();
     const nuevoCodigo = Math.max(580, ...userWorks.map((w) => Number(w.config?.codigo) || 580)) + 1;
     const nuevaId = 'obra_' + Date.now();
     const nuevaData = {
@@ -5468,6 +5488,8 @@ export default function App() {
       firebaseUid: fbUser.uid,
       config: {
         ...INITIAL_CONFIG,
+        // La obra abierta puede tener cambios que todavía no llegaron a la lista
+        ...ajustesDelUltimoPresupuesto(userWorks.map((w) => (w.id === activeWorkId ? config : w.config))),
         codigo: nuevoCodigo,
         proyecto: '',
         comitente: '',
@@ -6462,10 +6484,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
               obras={userWorks}
               obraAbiertaId={activeWorkId}
               montoObra={(w) => (w.id === activeWorkId ? fmtMoney(totalesObra.totalCostoObra) : montosObras.get(w.id))}
-              onNueva={async () => {
-                guardarObraPendienteYa();
-                await crearNuevaObraCloud();
-              }}
+              onNueva={crearNuevaObraCloud}
               onAbrir={(obra) => {
                 abrirObraDeLista(obra);
                 setVistaActiva(0);
