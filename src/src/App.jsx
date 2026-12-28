@@ -281,22 +281,29 @@ const INITIAL_COMPANY_PROFILE = {
   empresaLogo: ''
 };
 
-// "Ajustes de obra" que quedan guardados para los presupuestos nuevos de cada empresa.
-// Superficie y versión del PDF no: son de cada obra.
-const CAMPOS_VALORES_NUEVOS = [
-  'moneda',
-  'tipoObra',
-  'llssPct',
-  'ivaPct',
-  'beneficioPct',
-  'desperdicioMatPct',
-  'rendimientoMoPct',
-  'tcUyu',
-  'valorUiBrou',
-  'vigenciaDias'
+const CAMPOS_EMPRESA = [
+  'empresaNombre',
+  'empresaRepresentante',
+  'empresaDireccion',
+  'empresaRut',
+  'empresaCorreo',
+  'empresaTelefono'
 ];
-const valoresParaObraNueva = (perfil) =>
-  Object.fromEntries(CAMPOS_VALORES_NUEVOS.map((c) => [c, perfil?.valoresNuevos?.[c] ?? INITIAL_CONFIG[c]]));
+
+// Datos de empresa que salen impresos. Lo que falta en la obra se toma de "Mi empresa", salvo que en una obra
+// con empresaPorObra se haya cargado otra empresa: ahí no se mezclan los datos de las dos.
+const empresaParaImprimir = (cfg = {}, perfil = {}, cuenta = {}) => {
+  const limpio = (v) => String(v ?? '').trim();
+  const propio = {
+    ...Object.fromEntries(CAMPOS_EMPRESA.map((c) => [c, limpio(perfil?.[c])])),
+    empresaNombre: limpio(perfil?.empresaNombre) || limpio(cuenta?.nombre),
+    empresaRepresentante: limpio(perfil?.empresaRepresentante) || limpio(cuenta?.nombre),
+    empresaCorreo: limpio(perfil?.empresaCorreo) || limpio(cuenta?.email)
+  };
+  const nombre = limpio(cfg.empresaNombre);
+  const esOtra = cfg.empresaPorObra && nombre && nombre.toLowerCase() !== propio.empresaNombre.toLowerCase();
+  return Object.fromEntries(CAMPOS_EMPRESA.map((c) => [c, limpio(cfg[c]) || (esOtra ? '' : propio[c])]));
+};
 
 const INITIAL_CONFIG = {
   codigo: 581,
@@ -3179,8 +3186,7 @@ export default function App() {
       empresaLogo: remoteProf.empresaLogo || localProf.empresaLogo || '',
       opcionesAbertura: remoteProf.opcionesAbertura || localProf.opcionesAbertura || null,
       nombresPropios: remoteProf.nombresPropios || localProf.nombresPropios || null,
-      catalogoPropio: remoteProf.catalogoPropio || localProf.catalogoPropio || null,
-      valoresNuevos: remoteProf.valoresNuevos || localProf.valoresNuevos || null
+      catalogoPropio: remoteProf.catalogoPropio || localProf.catalogoPropio || null
     };
 
     setCompanyProfile(combinado);
@@ -3264,6 +3270,14 @@ export default function App() {
 
   const actualizarCampoEmpresaEnObraYPerfil = (campo, valor) => {
     setConfig((prev) => ({ ...prev, [campo]: valor }));
+    if (!config.empresaPorObra) guardarPerfilEmpresaPersistente({ [campo]: valor });
+  };
+
+  const actualizarCampoMiEmpresa = (campo, valor) => {
+    // La obra abierta acompaña solo si venía usando el dato de "Mi empresa"; si tiene otro, lo conserva
+    if (!config.empresaPorObra && (config[campo] || '') === (companyProfile[campo] || '')) {
+      setConfig((prev) => ({ ...prev, [campo]: valor }));
+    }
     guardarPerfilEmpresaPersistente({ [campo]: valor });
   };
 
@@ -3293,13 +3307,17 @@ export default function App() {
       ...INITIAL_CONFIG,
       ...cfgObra,
       moneda: cfgObra.moneda === 'ARS' ? 'USD' : cfgObra.moneda || 'USD',
-      empresaNombre: cfgObra.empresaNombre || perfilDefault.empresaNombre || currentAccount?.nombre || '',
-      empresaRepresentante:
-        cfgObra.empresaRepresentante || perfilDefault.empresaRepresentante || currentAccount?.nombre || '',
-      empresaDireccion: cfgObra.empresaDireccion || perfilDefault.empresaDireccion || '',
-      empresaRut: cfgObra.empresaRut || perfilDefault.empresaRut || '',
-      empresaCorreo: cfgObra.empresaCorreo || perfilDefault.empresaCorreo || currentAccount?.email || '',
-      empresaTelefono: cfgObra.empresaTelefono || perfilDefault.empresaTelefono || '',
+      ...(cfgObra.empresaPorObra
+        ? {}
+        : {
+            empresaNombre: cfgObra.empresaNombre || perfilDefault.empresaNombre || currentAccount?.nombre || '',
+            empresaRepresentante:
+              cfgObra.empresaRepresentante || perfilDefault.empresaRepresentante || currentAccount?.nombre || '',
+            empresaDireccion: cfgObra.empresaDireccion || perfilDefault.empresaDireccion || '',
+            empresaRut: cfgObra.empresaRut || perfilDefault.empresaRut || '',
+            empresaCorreo: cfgObra.empresaCorreo || perfilDefault.empresaCorreo || currentAccount?.email || '',
+            empresaTelefono: cfgObra.empresaTelefono || perfilDefault.empresaTelefono || ''
+          }),
       fechaPresupuesto: cfgObra.fechaPresupuesto || obra.updatedAt?.slice(0, 10) || HOY_ISO,
       fechaInicioObra: cfgObra.fechaInicioObra || cfgObra.fechaPresupuesto || HOY_ISO,
       jornalesAlbaDia: jDia,
@@ -3340,7 +3358,7 @@ export default function App() {
   // Completar campos vacíos de empresa en la obra activa si el perfil se cargó un instante después
   useEffect(() => {
     if (!currentAccount?.id) return;
-    setConfig((prev) => ({
+    setConfig((prev) => (prev.empresaPorObra ? prev : {
       ...prev,
       empresaNombre: prev.empresaNombre || companyProfile.empresaNombre || currentAccount.nombre || '',
       empresaRepresentante:
@@ -3958,19 +3976,6 @@ export default function App() {
       return;
     }
     setConfig((prev) => ({ ...prev, moneda: nuevaMoneda }));
-  };
-
-  // Cambia un ajuste en la obra abierta y lo deja para los presupuestos nuevos de la empresa
-  const cambiarAjusteDeObra = (campo, valor) => {
-    // Salir de un campo sin tocarlo también avisa: no es un cambio y no debe pasar a los presupuestos nuevos
-    if (valor === (config[campo] ?? INITIAL_CONFIG[campo])) return;
-    if (campo === 'moneda') {
-      cambiarMonedaActiva(valor);
-      if (valor === 'ARS') return;
-    } else {
-      setConfig((prev) => ({ ...prev, [campo]: valor }));
-    }
-    guardarPerfilEmpresaPersistente((prev) => ({ valoresNuevos: { ...prev.valoresNuevos, [campo]: valor } }));
   };
 
   // El administrador trabaja sobre el catálogo vivo; las empresas, sobre los precios fijados en cada obra.
@@ -5460,16 +5465,11 @@ export default function App() {
       firebaseUid: fbUser.uid,
       config: {
         ...INITIAL_CONFIG,
-        ...valoresParaObraNueva(companyProfile),
         codigo: nuevoCodigo,
-        proyecto: `OBRA NUEVA #${nuevoCodigo}`,
-        superficie: 120,
-        empresaNombre: companyProfile.empresaNombre || currentAccount.nombre || '',
-        empresaRepresentante: companyProfile.empresaRepresentante || currentAccount.nombre || '',
-        empresaDireccion: companyProfile.empresaDireccion || '',
-        empresaRut: companyProfile.empresaRut || '',
-        empresaCorreo: companyProfile.empresaCorreo || currentAccount.email || '',
-        empresaTelefono: companyProfile.empresaTelefono || '',
+        proyecto: '',
+        comitente: '',
+        // Los datos de empresa arrancan vacíos y son solo de esta obra
+        empresaPorObra: true,
         fechaPresupuesto: HOY_ISO
       },
       ...sumarCatalogoPropio({}, companyProfile.catalogoPropio),
@@ -5489,7 +5489,9 @@ export default function App() {
     }
     cargarObraEnMemoria({ id: nuevaId, ...nuevaData });
     setModalMisObrasOpen(false);
-    mostrarToast(`Presupuesto #${nuevoCodigo} creado con los datos de tu empresa`);
+    setVistaActiva(6);
+    window.scrollTo(0, 0);
+    mostrarToast(`Presupuesto #${nuevoCodigo} creado: completá los datos de la obra`);
   };
 
   const duplicarObraCloud = async (obra) => {
@@ -5616,7 +5618,8 @@ export default function App() {
     const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const cuenta = registeredUsers.find((u) => u.id === obra.ownerAccountId) || {};
     const perfil = cuenta.companyProfile || {};
-    const dato = (k) => cfg[k] || perfil[k] || '';
+    const empresa = empresaParaImprimir(cfg, perfil, cuenta);
+    const dato = (k) => empresa[k];
     const { datos, ctx, totales } = calcularObraGuardada(obra, masterCatalog);
     const total = totales.sumaSubtotales;
     const llss = totales.llssMonto;
@@ -5648,7 +5651,7 @@ th{font-size:7.5px;text-transform:uppercase;border-bottom:2px solid #111}
 .tot td{font-weight:bold;border:0}.fin td{font-size:10.5px;border-top:2px solid #111}
 .cab{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:12px}
 .cli{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px 0;border-bottom:1px solid #bbb;margin-bottom:12px}</style>
-<div class="cab"><div style="display:flex;gap:14px">${logo}<div><b style="font-size:12px;text-transform:uppercase">${esc(dato('empresaNombre') || cuenta.nombre)}</b><br>${dato('empresaRut') ? `RUT: ${esc(dato('empresaRut'))}<br>` : ''}${esc(dato('empresaDireccion'))}<br>${esc(dato('empresaTelefono'))} ${esc(dato('empresaCorreo') || cuenta.email)}</div></div>
+<div class="cab"><div style="display:flex;gap:14px">${logo}<div><b style="font-size:12px;text-transform:uppercase">${esc(dato('empresaNombre'))}</b><br>${dato('empresaRut') ? `RUT: ${esc(dato('empresaRut'))}<br>` : ''}${esc(dato('empresaDireccion'))}<br>${esc(dato('empresaTelefono'))} ${esc(dato('empresaCorreo'))}</div></div>
 <div class="d">PRESUPUESTO N° ${esc(cfg.codigo)}<br><b style="font-size:11px">${esc(cfg.proyecto)}</b><br>Fecha: ${esc(cfg.fechaPresupuesto)}<br>Moneda: ${etiquetaMonedaCompleta(cfg.moneda)}</div></div>
 <div class="cli">${[['Cliente', cfg.comitente], ['Ubicación / Domicilio', cfg.domicilio], ['Teléfono', cfg.telefono], ['Correo', cfg.correo]].map(([t, v]) => `<div>${t}<br><b>${esc(v || '—')}</b></div>`).join('')}</div>
 <table><thead><tr><th>N°</th><th>Sub-rubro</th><th>Unidad</th><th class="d">Cantidad</th><th class="d">Unitario</th><th class="d">Subtotal</th><th class="d">LLSS</th></tr></thead><tbody>${filas}
@@ -5739,29 +5742,13 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
     ? insumosEfectivos
     : insumosEfectivos.filter((ins) => insumosVinculadosMap.has(ins.id));
 
-  const nombreEmpresaImpresion =
-    config.empresaNombre?.trim() ||
-    companyProfile.empresaNombre?.trim() ||
-    currentAccount?.nombre ||
-    'Empresa Constructora';
-
-  const representanteEmpresaImpresion =
-    config.empresaRepresentante?.trim() ||
-    companyProfile.empresaRepresentante?.trim() ||
-    currentAccount?.nombre ||
-    '';
-
-  const direccionEmpresaImpresion =
-    config.empresaDireccion?.trim() || companyProfile.empresaDireccion?.trim() || '';
-
-  const rutEmpresaImpresion =
-    config.empresaRut?.trim() || companyProfile.empresaRut?.trim() || '';
-
-  const correoEmpresaImpresion =
-    config.empresaCorreo?.trim() || companyProfile.empresaCorreo?.trim() || currentAccount?.email || '';
-
-  const telefonoEmpresaImpresion =
-    config.empresaTelefono?.trim() || companyProfile.empresaTelefono?.trim() || '';
+  const empresaImpresion = empresaParaImprimir(config, companyProfile, currentAccount);
+  const nombreEmpresaImpresion = empresaImpresion.empresaNombre || 'Empresa Constructora';
+  const representanteEmpresaImpresion = empresaImpresion.empresaRepresentante;
+  const direccionEmpresaImpresion = empresaImpresion.empresaDireccion;
+  const rutEmpresaImpresion = empresaImpresion.empresaRut;
+  const correoEmpresaImpresion = empresaImpresion.empresaCorreo;
+  const telefonoEmpresaImpresion = empresaImpresion.empresaTelefono;
 
   // Validez del presupuesto en días corridos desde su fecha. Con 0 no se imprime.
   const validezDiasImpresion = Math.max(0, Math.round(Number(config.vigenciaDias ?? INITIAL_CONFIG.vigenciaDias) || 0));
@@ -5911,7 +5898,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
 
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-semibold text-xs sm:text-sm text-white tracking-tight truncate">
-                  {config.proyecto}
+                  {config.proyecto || `Presupuesto N° ${config.codigo}`}
                 </span>
                 <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-800 text-blue-300 border border-slate-700 shrink-0">
                   #{config.codigo}
@@ -6453,7 +6440,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
           {vistaActiva === 1 && !isAdminSession && (
             <MiEmpresaView
               perfil={companyProfile}
-              onCampo={actualizarCampoEmpresaEnObraYPerfil}
+              onCampo={actualizarCampoMiEmpresa}
               onCambiarLogo={() => logoInputRef.current?.click()}
               muestra={{
                 nombre: nombreEmpresaImpresion,
@@ -6475,7 +6462,6 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
               onNueva={async () => {
                 guardarObraPendienteYa();
                 await crearNuevaObraCloud();
-                setVistaActiva(6);
               }}
               onAbrir={(obra) => {
                 abrirObraDeLista(obra);
@@ -6500,19 +6486,15 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                       DATOS EMPRESA / PROPIETARIO / OBRA
                     </h2>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Los datos de empresa y los ajustes de obra quedan guardados para tus presupuestos nuevos. Los ya cargados no cambian.
+                      Completá los datos, revisá los ajustes y seguí al presupuesto.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setVistaActiva(0)}
-                    className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold"
-                  >
-                    Ir a Presupuesto →
-                  </button>
                 </div>
 
                 <h3 className="text-sm font-bold text-white pt-1">Empresa</h3>
+                {config.empresaPorObra && !isAdminSession && (
+                  <p className="text-xs text-slate-400">Si los dejás vacíos, en la impresión salen los de Mi empresa.</p>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                   <div>
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Nombre de Empresa</label>
@@ -6640,7 +6622,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Moneda</label>
                     <select
                       value={config.moneda === 'ARS' ? 'USD' : config.moneda || 'USD'}
-                      onChange={(e) => cambiarAjusteDeObra('moneda', e.target.value)}
+                      onChange={(e) => cambiarMonedaActiva(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
                     >
                       <option value="USD">USD</option>
@@ -6654,7 +6636,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Tipo de Obra</label>
                     <select
                       value={config.tipoObra || 'CONTRATO'}
-                      onChange={(e) => cambiarAjusteDeObra('tipoObra', e.target.value)}
+                      onChange={(e) => setConfig({ ...config, tipoObra: e.target.value })}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-2.5 py-2 text-sm"
                     >
                       <option value="CONTRATO">Contrato</option>
@@ -6666,7 +6648,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">LLSS % (MO)</label>
                     <DecimalTextInput
                       value={config.llssPct ?? 71.8}
-                      onValueChange={(num) => cambiarAjusteDeObra('llssPct', num)}
+                      onValueChange={(num) => setConfig({ ...config, llssPct: num })}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm font-semibold"
                     />
                   </div>
@@ -6675,7 +6657,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">IVA %</label>
                     <DecimalTextInput
                       value={config.ivaPct ?? 22}
-                      onValueChange={(num) => cambiarAjusteDeObra('ivaPct', num)}
+                      onValueChange={(num) => setConfig({ ...config, ivaPct: num })}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6684,7 +6666,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Beneficio %</label>
                     <DecimalTextInput
                       value={config.beneficioPct ?? 20}
-                      onValueChange={(num) => cambiarAjusteDeObra('beneficioPct', num)}
+                      onValueChange={(num) => setConfig({ ...config, beneficioPct: num })}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6693,7 +6675,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Desperdicio %</label>
                     <DecimalTextInput
                       value={config.desperdicioMatPct ?? 5}
-                      onValueChange={(num) => cambiarAjusteDeObra('desperdicioMatPct', num)}
+                      onValueChange={(num) => setConfig({ ...config, desperdicioMatPct: num })}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6702,7 +6684,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Rendimiento %</label>
                     <DecimalTextInput
                       value={config.rendimientoMoPct ?? 90}
-                      onValueChange={(num) => cambiarAjusteDeObra('rendimientoMoPct', num || 90)}
+                      onValueChange={(num) => setConfig({ ...config, rendimientoMoPct: num || 90 })}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6711,7 +6693,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">TC $ UYU/USD</label>
                     <DecimalTextInput
                       value={config.tcUyu ?? 42.5}
-                      onValueChange={(num) => cambiarAjusteDeObra('tcUyu', num || 42.5)}
+                      onValueChange={(num) => setConfig({ ...config, tcUyu: num || 42.5 })}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6720,7 +6702,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">UI BROU ($)</label>
                     <DecimalTextInput
                       value={config.valorUiBrou ?? 6.18}
-                      onValueChange={(num) => cambiarAjusteDeObra('valorUiBrou', num || 6.18)}
+                      onValueChange={(num) => setConfig({ ...config, valorUiBrou: num || 6.18 })}
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -6738,7 +6720,7 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                     <label className="text-[11px] font-semibold text-blue-300 uppercase">Validez (días)</label>
                     <DecimalTextInput
                       value={config.vigenciaDias ?? INITIAL_CONFIG.vigenciaDias}
-                      onValueChange={(num) => cambiarAjusteDeObra('vigenciaDias', Math.max(0, Math.round(num || 0)))}
+                      onValueChange={(num) => setConfig({ ...config, vigenciaDias: Math.max(0, Math.round(num || 0)) })}
                       title="Días corridos desde la fecha del presupuesto. Con 0 no se imprime."
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
@@ -6752,6 +6734,16 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                       className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 text-sm"
                     />
                   </div>
+                </div>
+
+                <div className="flex justify-end border-t border-slate-800 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setVistaActiva(0)}
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-sm font-semibold"
+                  >
+                    Seguir al presupuesto →
+                  </button>
                 </div>
               </div>
             </section>
@@ -9026,7 +9018,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                 <div key={w.id} className="p-3 flex items-center justify-between gap-2">
                   <div>
                     <div className="font-bold text-sm text-slate-900">
-                      {w.config?.proyecto || 'Obra'}
+                      {w.config?.proyecto || 'Obra sin nombre'}
                     </div>
                     <div className="text-xs text-slate-500">
                       N° <strong>#{w.config?.codigo}</strong> · Cliente:{' '}
@@ -9172,7 +9164,7 @@ function MiEmpresaView({
         </div>
 
         <h2 className="font-bold text-slate-900 mt-5">Datos de la empresa</h2>
-        <p className="text-xs text-slate-500 mb-3">Los cambios van al presupuesto abierto y a los nuevos. Los demás conservan los suyos.</p>
+        <p className="text-xs text-slate-500 mb-3">Se imprimen en los presupuestos que tengan vacíos los datos de empresa.</p>
         <div className="grid sm:grid-cols-2 gap-3">
           {campos.map(([campo, titulo, ayuda, tipo]) => (
             <label key={campo} className={etiqueta}>
@@ -9250,7 +9242,7 @@ function MiEmpresaView({
             <div key={w.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <div className="flex-1 min-w-[160px]">
                 <div className="font-bold text-sm text-slate-900">
-                  {w.config?.proyecto || 'Obra'}
+                  {w.config?.proyecto || 'Obra sin nombre'}
                   {w.id === obraAbiertaId && <span className="ml-2 text-[11px] font-semibold text-blue-700">Abierto</span>}
                 </div>
                 <div className="text-xs text-slate-500">
