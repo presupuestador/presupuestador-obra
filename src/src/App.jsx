@@ -356,6 +356,8 @@ const ajustesDelUltimoPresupuesto = (configs = []) => {
   return Object.fromEntries(AJUSTES_QUE_SE_COPIAN.map((c) => [c, ultimo?.[c] ?? INITIAL_CONFIG[c]]));
 };
 
+const INSUMO_NUEVO_VACIO = { tipo: 'MAT', nombre: '', unidad: 'u', precio: 10, cantidad: 1 };
+
 const INITIAL_INSUMOS = [
   // $ 225 uruguayos la bolsa (dato de Alvaro, 12/2026) a 42,5 por dólar. sinPrecioAntes: ver cementoAnterior
   { id: 'ins-1', codigo: 'MAT-01', familia: 'Hormigones', nombre: 'Cemento Portland x 25kg', unidad: 'bolsa', precio: 5.2941, sinPrecioAntes: true, vigenciaDias: 60, actualizado: HOY_ISO, scope: 'GLOBAL' },
@@ -1572,6 +1574,19 @@ function prioridadOrdenInsumo(ins) {
   return 2;
 }
 
+// La mano de obra que se llama "hs ..." u "Hora ..." ya tiene el precio por hora: la unidad es hs aunque diga otra cosa.
+function unidadDeInsumo(ins) {
+  const porHora = /^(hs?|horas?)\b/.test(normalizarTexto(ins?.nombre || '').trim());
+  return porHora && normalizarTexto(ins.unidad) !== 'jornal' && esInsumoManoDeObra(ins) ? 'hs' : ins.unidad;
+}
+
+// Renglones de una receta en pantalla: la mano de obra siempre primero; los materiales conservan su orden.
+function ordenarComponentesReceta(componentes, insumos) {
+  const porId = new Map(insumos.map((i) => [i.id, i]));
+  const orden = (c) => (c.tipo === 'MO' ? prioridadOrdenInsumo(porId.get(c.insumoId)) : 10);
+  return [...componentes].sort((a, b) => orden(a) - orden(b));
+}
+
 function inferirFamiliaDesdeNombreMaterial(nombre) {
   const t = normalizarTexto(nombre);
   if (t.includes('jornal') || t.includes('peon') || t.includes('oficial') || t.includes('mano de obra')) return 'Mano de Obra';
@@ -2467,7 +2482,7 @@ function construirInsumosEfectivos({
       ins.id === 'ins-mo-herrero';
     return {
       ...ins,
-      unidad: esMatrizHoras ? 'hs' : ins.unidad,
+      unidad: esMatrizHoras ? 'hs' : unidadDeInsumo(ins),
       precioEfectivo:
         customInsumoPrices[ins.id] !== undefined ? Number(customInsumoPrices[ins.id]) : Number(ins.precio) || 0
     };
@@ -2482,7 +2497,7 @@ function construirInsumosEfectivos({
     porId.set(f.id, {
       ...f,
       ...(actual || {}),
-      unidad: f.unidad,
+      unidad: unidadDeInsumo({ ...f, esMoFijado: f.esMO }),
       precio: f.precio,
       esMoFijado: f.esMO,
       precioEfectivo:
@@ -3266,12 +3281,7 @@ export default function App() {
   const [editorLineaFocoId, setEditorLineaFocoId] = useState(null);
   const [idxMatEditor, setIdxMatEditor] = useState(0);
   const [editorNuevoInsumoOpen, setEditorNuevoInsumoOpen] = useState(false);
-  const [editorNuevoInsumoForm, setEditorNuevoInsumoForm] = useState({
-    nombre: '',
-    unidad: 'u',
-    precio: 10,
-    cantidad: 1
-  });
+  const [editorNuevoInsumoForm, setEditorNuevoInsumoForm] = useState(INSUMO_NUEVO_VACIO);
 
   // Insumos y Recetas
   const [monedaInsumos, setMonedaInsumos] = useState('USD'); // 'USD' | 'URU'
@@ -4707,9 +4717,9 @@ export default function App() {
               unidad: ins.unidad,
               cantidad,
               precio: Number(ins.precioEfectivo ?? ins.precio) || 0,
-              esMO: esInsumoManoDeObra(ins)
+              orden: prioridadOrdenInsumo(ins)
             }))
-            .sort((a, b) => a.esMO - b.esMO)
+            .sort((a, b) => a.orden - b.orden)
         }];
       })
     );
@@ -4889,19 +4899,9 @@ export default function App() {
   );
 
   const insumosSoloMO = useMemo(() => {
-    const lista = insumosEfectivos.filter((i) => esInsumoManoDeObra(i));
-    return [...lista].sort((a, b) => {
-      const peso = (ins) => {
-        const t = normalizarTexto(ins.nombre || '');
-        if (ins.esOficialMatriz || t.includes('oficial')) return 0;
-        if (ins.esHerreroMatriz || t.includes('herrero')) return 1;
-        if (ins.esPeonMatriz || t.includes('peon')) return 2;
-        if (ins.esInstaladorMatriz || t.includes('instalador')) return 3;
-        if (ins.esCapatazMatriz || t.includes('capataz')) return 4;
-        return 5;
-      };
-      return peso(a) - peso(b);
-    });
+    return insumosEfectivos
+      .filter((i) => esInsumoManoDeObra(i))
+      .sort((a, b) => prioridadOrdenInsumo(a) - prioridadOrdenInsumo(b));
   }, [insumosEfectivos]);
 
   const abrirEditorSubrubroNuevo = (nombreInicial = '') => {
@@ -4923,7 +4923,7 @@ export default function App() {
     });
     setEditorLineaFocoId(null);
     setEditorNuevoInsumoOpen(false);
-    setEditorNuevoInsumoForm({ nombre: '', unidad: 'u', precio: 10, cantidad: 1 });
+    setEditorNuevoInsumoForm(INSUMO_NUEVO_VACIO);
     setEditorSubOpen(true);
   };
 
@@ -4961,7 +4961,7 @@ export default function App() {
       nombre: prev.nombre?.trim() ? prev.nombre : `${recRef.rubro} (variante)`,
       rubroPadre: recRef.rubroPadre || inferirRubroPadre(recRef),
       unidad: recRef.unidad || 'm²',
-      componentes: compsCopiados
+      componentes: ordenarComponentesReceta(compsCopiados, insumosEfectivos)
     }));
     setRefUsadaNombre(recRef.rubro);
     setFiltroRefNuevoSub(recRef.rubro);
@@ -5008,11 +5008,11 @@ export default function App() {
       unidad: rec.unidad || 'm²',
       cantidadRubro: cantRef,
       modoCarga: 'UNIDAD',
-      componentes: comps
+      componentes: ordenarComponentesReceta(comps, insumosEfectivos)
     });
     setEditorLineaFocoId(null);
     setEditorNuevoInsumoOpen(false);
-    setEditorNuevoInsumoForm({ nombre: '', unidad: 'u', precio: 10, cantidad: 1 });
+    setEditorNuevoInsumoForm(INSUMO_NUEVO_VACIO);
     setEditorSubOpen(true);
   };
 
@@ -5084,17 +5084,20 @@ export default function App() {
     const nuevaId = `comp-mo-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
     setEditorSubForm((prev) => ({
       ...prev,
-      componentes: [
-        ...prev.componentes,
-        {
-          id: nuevaId,
-          tipo: 'MO',
-          insumoId: insDefault?.id || '',
-          filtroTexto: insDefault?.nombre || '',
-          cantPorUnidad: 1,
-          cantTotal: Number((1 * cantRubro).toFixed(3))
-        }
-      ]
+      componentes: ordenarComponentesReceta(
+        [
+          ...prev.componentes,
+          {
+            id: nuevaId,
+            tipo: 'MO',
+            insumoId: insDefault?.id || '',
+            filtroTexto: insDefault?.nombre || '',
+            cantPorUnidad: 1,
+            cantTotal: Number((1 * cantRubro).toFixed(3))
+          }
+        ],
+        insumosEfectivos
+      )
     }));
     setEditorLineaFocoId(null);
   };
@@ -5137,21 +5140,22 @@ export default function App() {
   const crearInsumoNuevoDesdeEditor = async () => {
     const nombre = String(editorNuevoInsumoForm.nombre || '').trim();
     if (!nombre) {
-      mostrarToast('Ingresá el nombre del material nuevo', 'warn');
+      mostrarToast('Ingresá el nombre del insumo nuevo', 'warn');
       return;
     }
 
     const tcActual = parseNumeroSeguro(config.tcUyu) || 42.5;
     const factorEd = editorSubMoneda === 'URU' ? tcActual : 1;
     const precioUsd = (parseNumeroSeguro(editorNuevoInsumoForm.precio) || 0) / factorEd;
+    const esMO = editorNuevoInsumoForm.tipo === 'MO';
     const maxOrdenMat = Math.max(2, ...insumosEfectivos.map((i) => Number(i.ordenMatriz) || 0));
 
     const nuevoIns = {
       id: `ins-f2-${Date.now()}`,
-      codigo: `MAT-${insumosEfectivos.length + 1}`,
-      familia: inferirFamiliaDesdeNombreMaterial(nombre),
+      codigo: `${esMO ? 'MO' : 'MAT'}-${insumosEfectivos.length + 1}`,
+      familia: esMO ? 'Mano de Obra' : inferirFamiliaDesdeNombreMaterial(nombre),
       nombre,
-      unidad: editorNuevoInsumoForm.unidad || 'u',
+      unidad: esMO ? 'hs' : editorNuevoInsumoForm.unidad || 'u',
       precio: Number(precioUsd.toFixed(4)),
       ordenMatriz: maxOrdenMat + 1,
       vigenciaDias: 60,
@@ -5183,20 +5187,23 @@ export default function App() {
 
     setEditorSubForm((prev) => ({
       ...prev,
-      componentes: [
-        ...prev.componentes,
-        {
-          id: `comp-new-${Date.now()}`,
-          tipo: 'MAT',
-          insumoId: nuevoIns.id,
-          filtroTexto: nuevoIns.nombre,
-          cantPorUnidad,
-          cantTotal
-        }
-      ]
+      componentes: ordenarComponentesReceta(
+        [
+          ...prev.componentes,
+          {
+            id: `comp-new-${Date.now()}`,
+            tipo: esInsumoManoDeObra(nuevoIns) ? 'MO' : 'MAT',
+            insumoId: nuevoIns.id,
+            filtroTexto: nuevoIns.nombre,
+            cantPorUnidad,
+            cantTotal
+          }
+        ],
+        [...insumosEfectivos, nuevoIns]
+      )
     }));
 
-    setEditorNuevoInsumoForm({ nombre: '', unidad: 'u', precio: 10, cantidad: 1 });
+    setEditorNuevoInsumoForm(INSUMO_NUEVO_VACIO);
     setEditorNuevoInsumoOpen(false);
     mostrarToast(`"${nuevoIns.nombre}" agregado al catálogo (Fila 2) y sumado al sub-rubro`);
   };
@@ -7542,8 +7549,9 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
                                     <input
                                       type="text"
                                       value={editingInsumoUnidad}
+                                      disabled={ins.unidad === 'hs' && esInsumoManoDeObra({ ...ins, unidad: '' })}
                                       onChange={(e) => setEditingInsumoUnidad(e.target.value)}
-                                      className="w-16 text-center rounded border border-blue-400 bg-white px-1 py-1 font-bold text-slate-800"
+                                      className="w-16 text-center rounded border border-blue-400 bg-white disabled:border-slate-200 disabled:bg-slate-100 px-1 py-1 font-bold text-slate-800"
                                     />
                                   ) : (
                                     ins.unidad
@@ -8157,7 +8165,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                           type="button"
                           onClick={() => agregarFilaMOEnEditor('OFICIAL')}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1 shadow-2xs"
-                          title="Agregar jornal de Oficial o Peón"
+                          title="Agregar horas de Oficial o Peón"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>MO</span>
@@ -8166,7 +8174,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                           type="button"
                           onClick={() => agregarFilaMOEnEditor('INSTALADOR')}
                           className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold inline-flex items-center gap-1 shadow-2xs"
-                          title="Agregar jornal Instalador (vidriero, marmolero, carpintero)"
+                          title="Agregar Instalador (vidriero, marmolero, carpintero)"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Instalador</span>
@@ -8188,7 +8196,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                       {editorSubForm.componentes.length === 0 ? (
                         <div className="p-6 text-center text-slate-500">
                           Tocá <strong>+ Mat</strong> para buscar materiales de la lista (con su precio y unidad) o{' '}
-                          <strong>+ MO</strong> para agregar jornales de Oficial o Peón.
+                          <strong>+ MO</strong> para agregar horas de Oficial o Peón.
                         </div>
                       ) : (
                         <div className="divide-y divide-slate-100">
@@ -8325,6 +8333,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                                                   e.preventDefault();
                                                   setEditorNuevoInsumoForm((f) => ({
                                                     ...f,
+                                                    tipo: 'MAT',
                                                     nombre: comp.filtroTexto
                                                   }));
                                                   setEditorNuevoInsumoOpen(true);
@@ -8454,9 +8463,30 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                     {/* FORMULARIO RÁPIDO AL TOCAR "+ INSUMO" (CREA MATERIAL NUEVO EN FILA 2) */}
                     {editorNuevoInsumoOpen && (
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-amber-50 p-3 rounded-xl border border-amber-300 items-end">
+                        <div className="sm:col-span-12 flex flex-wrap items-center gap-2">
+                          <strong className="mr-1 text-sm text-amber-950">Insumo nuevo</strong>
+                          {[
+                            ['MO', 'Mano de obra'],
+                            ['MAT', 'Material']
+                          ].map(([tipo, titulo]) => (
+                            <button
+                              key={tipo}
+                              type="button"
+                              aria-pressed={editorNuevoInsumoForm.tipo === tipo}
+                              onClick={() => setEditorNuevoInsumoForm((p) => ({ ...p, tipo }))}
+                              className={`px-3 py-1.5 rounded-lg border font-bold ${
+                                editorNuevoInsumoForm.tipo === tipo
+                                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              {titulo}
+                            </button>
+                          ))}
+                        </div>
                         <div className="sm:col-span-5">
                           <label className="text-[10px] font-bold uppercase text-amber-950">
-                            Nombre del material nuevo (se guarda al final de Fila 2)
+                            Nombre
                           </label>
                           <input
                             type="text"
@@ -8464,7 +8494,11 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                             onChange={(e) =>
                               setEditorNuevoInsumoForm((p) => ({ ...p, nombre: e.target.value }))
                             }
-                            placeholder="Ej: Bisagra acero inoxidable vidrio templado"
+                            placeholder={
+                              editorNuevoInsumoForm.tipo === 'MO'
+                                ? 'Ej: Colocador de pisos'
+                                : 'Ej: Bisagra acero inoxidable vidrio templado'
+                            }
                             className="mt-0.5 w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5"
                           />
                         </div>
@@ -8472,16 +8506,17 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                           <label className="text-[10px] font-bold uppercase text-slate-600">Unid.</label>
                           <input
                             type="text"
-                            value={editorNuevoInsumoForm.unidad}
+                            value={editorNuevoInsumoForm.tipo === 'MO' ? 'hs' : editorNuevoInsumoForm.unidad}
+                            disabled={editorNuevoInsumoForm.tipo === 'MO'}
                             onChange={(e) =>
                               setEditorNuevoInsumoForm((p) => ({ ...p, unidad: e.target.value }))
                             }
-                            className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center font-bold"
+                            className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 px-2 py-1.5 text-center font-bold"
                           />
                         </div>
                         <div className="sm:col-span-2">
                           <label className="text-[10px] font-bold uppercase text-slate-600">
-                            Precio ({symEd})
+                            {editorNuevoInsumoForm.tipo === 'MO' ? 'Precio por hora' : 'Precio'} ({symEd})
                           </label>
                           <DecimalTextInput
                             value={editorNuevoInsumoForm.precio}
@@ -8493,7 +8528,7 @@ onSaveMasterCatalog={async (nuevoCatalogo) => {
                         </div>
                         <div className="sm:col-span-2">
                           <label className="text-[10px] font-bold uppercase text-slate-600">
-                            Cantidad
+                            {editorNuevoInsumoForm.tipo === 'MO' ? 'Horas' : 'Cantidad'}
                           </label>
                           <DecimalTextInput
                             value={editorNuevoInsumoForm.cantidad}
