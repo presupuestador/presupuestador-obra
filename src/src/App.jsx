@@ -1107,49 +1107,50 @@ function claveCanonicaComparacion(str) {
   return Array.from(new Set(tokens)).sort().join(' ');
 }
 
-function calcularSimilitudTextos(a, b) {
-  const na = normalizarTexto(a);
-  const nb = normalizarTexto(b);
-  if (!na || !nb) return 0;
-  if (na === nb) return 1;
-  if (claveCanonicaComparacion(a) === claveCanonicaComparacion(b)) return 0.98;
-
-  const tokA = tokenizarParaComparacion(a);
-  const tokB = tokenizarParaComparacion(b);
-  const numsA = tokA.filter((t) => /^\d+(\.\d+)?$/.test(t));
-  const numsB = tokB.filter((t) => /^\d+(\.\d+)?$/.test(t));
-  const penalizacionNumeros =
-    numsA.length > 0 && numsB.length > 0 && numsA.join('|') !== numsB.join('|') ? 0.22 : 0;
-
-  const setA = new Set(tokA);
-  const setB = new Set(tokB);
-  let interTok = 0;
-  setA.forEach((t) => {
-    if (setB.has(t)) interTok += 1;
-  });
-  const unionTok = new Set([...tokA, ...tokB]).size || 1;
-  const jaccard = interTok / unionTok;
-
-  const bigrams = (s) => {
-    const limpio = s.replace(/\s+/g, ' ');
-    const arr = [];
-    for (let i = 0; i < limpio.length - 1; i++) arr.push(limpio.slice(i, i + 2));
-    return arr;
-  };
-  const biA = bigrams(na);
-  const biB = bigrams(nb);
-  let interBi = 0;
-  const usados = new Array(biB.length).fill(false);
-  for (let i = 0; i < biA.length; i++) {
-    for (let j = 0; j < biB.length; j++) {
-      if (!usados[j] && biA[i] === biB[j]) {
-        interBi += 1;
-        usados[j] = true;
-        break;
-      }
-    }
+// Lo que se compara de cada nombre se calcula una sola vez: el panel cruza todos contra todos
+// cada vez que cambia el catálogo.
+const DATOS_COMPARACION = new Map();
+function datosParaComparar(texto) {
+  let datos = DATOS_COMPARACION.get(texto);
+  if (datos) return datos;
+  const normal = normalizarTexto(texto);
+  const tokens = tokenizarParaComparacion(texto);
+  const limpio = normal.replace(/\s+/g, ' ');
+  const pares = new Map();
+  for (let i = 0; i < limpio.length - 1; i++) {
+    const par = limpio.slice(i, i + 2);
+    pares.set(par, (pares.get(par) || 0) + 1);
   }
-  const dice = biA.length + biB.length > 0 ? (2 * interBi) / (biA.length + biB.length) : 0;
+  datos = {
+    normal,
+    clave: claveCanonicaComparacion(texto),
+    palabras: new Set(tokens),
+    numeros: tokens.filter((t) => /^\d+(\.\d+)?$/.test(t)).join('|'),
+    pares,
+    cantPares: Math.max(0, limpio.length - 1)
+  };
+  DATOS_COMPARACION.set(texto, datos);
+  return datos;
+}
+
+function calcularSimilitudTextos(a, b) {
+  const x = datosParaComparar(a);
+  const y = datosParaComparar(b);
+  if (!x.normal || !y.normal) return 0;
+  if (x.normal === y.normal) return 1;
+  if (x.clave === y.clave) return 0.98;
+
+  const penalizacionNumeros = x.numeros && y.numeros && x.numeros !== y.numeros ? 0.22 : 0;
+  let interTok = 0;
+  x.palabras.forEach((t) => {
+    if (y.palabras.has(t)) interTok += 1;
+  });
+  const jaccard = interTok / (x.palabras.size + y.palabras.size - interTok || 1);
+  let interBi = 0;
+  x.pares.forEach((cant, par) => {
+    interBi += Math.min(cant, y.pares.get(par) || 0);
+  });
+  const dice = x.cantPares + y.cantPares > 0 ? (2 * interBi) / (x.cantPares + y.cantPares) : 0;
 
   return Math.max(0, Number((jaccard * 0.55 + dice * 0.45 - penalizacionNumeros).toFixed(3)));
 }
@@ -4836,6 +4837,28 @@ export default function App() {
     [isAdminSession, registeredUsers, proposals, masterCatalog]
   );
 
+  const preciosParaRevisar = useMemo(
+    () =>
+      isAdminSession ? listarPreciosParaRevisar(masterCatalog, config.tcUyu, systemSettings?.preciosRevisados) : null,
+    [isAdminSession, masterCatalog, config.tcUyu, systemSettings?.preciosRevisados]
+  );
+
+  const guardarPrecioRevisado = async (insumo, precioUsd) => {
+    const precio = Number(precioUsd.toFixed(4));
+    const anterior = masterCatalog;
+    const guardado = await persistirCatalogoMaestroGlobal({
+      insumos: cambiarInsumoMaestro(masterCatalog.insumos, insumo.id, { precio, actualizado: HOY_ISO }),
+      recetas: masterCatalog.recetas || []
+    });
+    if (!guardado) {
+      setMasterCatalog(anterior);
+      mostrarToast('No se pudo guardar en la nube. Probá de nuevo.', 'warn');
+      return;
+    }
+    setCustomInsumoPrices((prev) => ({ ...prev, [insumo.id]: precio }));
+    mostrarToast(`Precio de "${insumo.nombre}" guardado`);
+  };
+
   // Deja anotado que el administrador ya vio este cambio. Si la empresa lo vuelve a cambiar, aparece otra vez.
   const marcarCambioRevisado = async (cambio, status) => {
     const revision = {
@@ -5884,9 +5907,10 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
     );
   }
 
+  const avisosAdmin = cambiosEmpresas.length + (preciosParaRevisar?.total || 0);
   const navItems = isAdminSession
     ? [
-        { id: 5, label: `Admin${cambiosEmpresas.length ? ` (${cambiosEmpresas.length})` : ''}`, icon: ShieldCheck, avisos: cambiosEmpresas.length },
+        { id: 5, label: `Admin${avisosAdmin ? ` (${avisosAdmin})` : ''}`, icon: ShieldCheck, avisos: avisosAdmin },
         { id: 3, label: 'Recetas', icon: Layers },
         { id: 2, label: 'Insumos', icon: Package }
       ]
@@ -7839,6 +7863,8 @@ ${fila('Subtotales', $(total), $(llss))}${fila(`Leyes sociales LLSS (${n(cfg.lls
               cambiosEmpresas={cambiosEmpresas}
               tcUyu={config.tcUyu}
               onResolverCambio={resolverCambioEmpresa}
+              preciosParaRevisar={preciosParaRevisar}
+              onGuardarPrecioMaterial={guardarPrecioRevisado}
               onOpenNewSubrubro={() => abrirEditorSubrubroNuevo('')}
               onEditReceta={(rec) => abrirEditorSubrubroExistente(rec)}
               onRenameInsumoGlobal={guardarRenombradoInsumoGlobal}
@@ -10224,7 +10250,256 @@ function PanelSeguridadCuentas({ registeredUsers }) {
 // - VER EMPRESAS INSCRIPTAS Y VER PRESUPUESTOS DE EMPRESAS
 // - DOBLE CLIC EN MATERIALES O SUB-RUBROS PARA RENOMBRAR O FUSIONAR
 // ============================================================================
+// ============================================================================
+// PRECIOS PARA REVISAR (solo el administrador)
+// ============================================================================
+const PRECIO_MUY_BAJO = { material: 10, subrubro: 100 }; // en pesos, por unidad
+// Tareas que normalmente no llevan materiales. Incluye las erratas del catálogo ("escavacion", "demlicion").
+const SOLO_MANO_DE_OBRA = /e[xs]cavac|dem(o)?lici|traslado|desmonte|retiro|picado|limpieza|capataz/;
+
+function listarPreciosParaRevisar(catalogo, tcUyu, revisados = {}) {
+  const tc = parseNumeroSeguro(tcUyu) || 42.5;
+  const enPesos = (usd) => Number((usd * tc).toFixed(2));
+  const insumos = construirInsumosEfectivos({ insumosMaestros: catalogo?.insumos, isAdminSession: true });
+  const insMap = new Map(insumos.map((i) => [i.id, i]));
+  const desglose = crearDesgloseReceta({
+    insumosEfectivos: insumos,
+    factorDesperdicioMat: 1,
+    factorRendimientoMO: 1,
+    factorBeneficio: 1
+  });
+  const usos = new Map();
+  const subrubros = [];
+  let incompletos = 0;
+
+  (catalogo?.recetas || []).forEach((rec) => {
+    const usados = (rec.insumos || [])
+      .filter((c) => parseNumeroSeguro(c.cantidad) > 0 && insMap.has(c.insumoId))
+      .map((c) => insMap.get(c.insumoId));
+    new Set(usados).forEach((ins) => usos.set(ins.id, [...(usos.get(ins.id) || []), formatearTextoOracion(rec.rubro)]));
+    // Si le falta el precio de un material ya sale en esa lista
+    if (usados.some((ins) => !(ins.precioEfectivo > 0))) {
+      incompletos += 1;
+      return;
+    }
+    const clave = `R_${rec.id}`;
+    if (revisados[clave]) return;
+    const costo = enPesos(desglose(rec).directoUnit);
+    const conMateriales = usados.some((ins) => !esInsumoManoDeObra(ins)) || parseNumeroSeguro(rec.precioBaseMat) > 0;
+    const motivo = !(costo > 0)
+      ? 'Sin materiales ni mano de obra'
+      : costo < PRECIO_MUY_BAJO.subrubro
+      ? 'Costo muy bajo'
+      : !conMateriales && !SOLO_MANO_DE_OBRA.test(normalizarTexto(rec.rubro))
+      ? 'Solo tiene mano de obra'
+      : null;
+    if (motivo) subrubros.push({ clave, rec, costo, motivo });
+  });
+
+  const materiales = insumos
+    .filter((i) => usos.has(i.id))
+    .map((i) => ({ clave: `M_${i.id}`, insumo: i, pesos: enPesos(i.precioEfectivo), usos: usos.get(i.id) }));
+  const sinPrecio = materiales.filter((m) => !(m.insumo.precioEfectivo > 0)).sort((a, b) => b.usos.length - a.usos.length);
+  const muyBajos = materiales
+    .filter((m) => m.insumo.precioEfectivo > 0 && m.pesos < PRECIO_MUY_BAJO.material && !revisados[m.clave])
+    .sort((a, b) => a.pesos - b.pesos);
+  const orden = ['Sin materiales ni mano de obra', 'Costo muy bajo', 'Solo tiene mano de obra'];
+  subrubros.sort((a, b) => orden.indexOf(a.motivo) - orden.indexOf(b.motivo));
+  return { sinPrecio, muyBajos, subrubros, incompletos, total: sinPrecio.length + muyBajos.length + subrubros.length };
+}
+
+const BOTON_REVISAR =
+  'px-3 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold whitespace-nowrap disabled:opacity-50';
+
+function MaterialParaRevisar({ material, ocupado, onGuardar, onEstaBien }) {
+  const { insumo, pesos, usos } = material;
+  const original = pesos > 0 ? String(pesos).replace('.', ',') : '';
+  const [texto, setTexto] = useState(original);
+  useEffect(() => setTexto(original), [original]);
+  // "1.200" son mil doscientos pesos, igual que como se muestran los precios
+  const nuevo = parseNumeroSeguro(/^\d{1,3}(\.\d{3})+$/.test(texto) ? texto.replace(/\./g, '') : texto);
+  const cambio = nuevo > 0 && nuevo !== pesos;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (cambio && !ocupado) onGuardar(insumo, nuevo);
+      }}
+      className="px-4 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2"
+    >
+      <div className="min-w-0 flex-1 basis-full sm:basis-0">
+        <div className="text-sm font-bold text-slate-900">{insumo.nombre}</div>
+        <div className="text-xs text-slate-500">
+          {usos.length === 1 ? 'Lo usa' : 'Lo usan'}: {usos.slice(0, 2).join(', ')}
+          {usos.length > 2 && ` y ${usos.length - 2} más`}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+        <label className="flex items-center gap-1.5 text-sm text-slate-500">
+          $
+          <input
+            type="text"
+            inputMode="decimal"
+            aria-label={`Precio en pesos de ${insumo.nombre}`}
+            value={texto}
+            placeholder="0"
+            onChange={(e) => setTexto(limpiarTextoDecimalInput(e.target.value))}
+            className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900"
+          />
+        </label>
+        <span className="text-xs text-slate-500">por {insumo.unidad || 'u'}</span>
+        {onEstaBien && !cambio ? (
+          <button type="button" disabled={ocupado} onClick={onEstaBien} className={BOTON_REVISAR}>
+            Está bien
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={ocupado || !cambio}
+            className="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50"
+          >
+            Guardar
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function SeccionParaRevisar({ titulo, explicacion, color, lista, fila }) {
+  const [todos, setTodos] = useState(false);
+  if (!lista.length) return null;
+  return (
+    <div className="border-t border-slate-200">
+      <div className="px-4 pt-4 pb-1 flex gap-2">
+        <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${color}`} />
+        <div>
+          <h4 className="text-sm font-bold text-slate-900">
+            {titulo} ({lista.length})
+          </h4>
+          <p className="text-xs text-slate-600 mt-0.5">{explicacion}</p>
+        </div>
+      </div>
+      <div className="divide-y divide-slate-100">{(todos ? lista : lista.slice(0, 4)).map(fila)}</div>
+      {lista.length > 4 && (
+        <button
+          type="button"
+          aria-expanded={todos}
+          onClick={() => setTodos(!todos)}
+          className="px-4 pb-3 pt-1 text-xs font-bold text-blue-700 hover:underline"
+        >
+          {todos ? 'Ver menos' : `Ver los ${lista.length}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PreciosParaRevisar({ alertas, revisados = {}, tcUyu, onGuardarPrecio, onEditReceta, onCambiarRevisados }) {
+  const [ocupado, setOcupado] = useState(false);
+  const moneda = { moneda: 'URU', tcUyu: 1 }; // los costos ya vienen en pesos
+  const marcados = Object.keys(revisados).filter((k) => revisados[k]);
+  const hacer = async (accion) => {
+    setOcupado(true);
+    try {
+      await accion();
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const estaBien = (clave) => hacer(() => onCambiarRevisados({ ...revisados, [clave]: true }));
+  const guardar = (insumo, pesos) => hacer(() => onGuardarPrecio(insumo, pesos / (parseNumeroSeguro(tcUyu) || 42.5)));
+  // La nube suma campos, no los borra: para volver a mostrarlos se guardan en false
+  const mostrarDeNuevo = marcados.length > 0 && (
+    <button
+      type="button"
+      disabled={ocupado}
+      onClick={() => hacer(() => onCambiarRevisados(Object.fromEntries(marcados.map((k) => [k, false]))))}
+      className="text-xs font-bold text-slate-600 hover:underline disabled:opacity-50"
+    >
+      Volver a mostrar lo que marcaste "Está bien" ({marcados.length})
+    </button>
+  );
+
+  if (!alertas.total) {
+    return (
+      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        <p className="text-xs text-slate-500">No hay precios para revisar.</p>
+        {mostrarDeNuevo}
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl border border-rose-200 overflow-hidden">
+      <div className="bg-rose-50 px-4 py-3">
+        <h3 className="text-sm font-bold text-rose-950">Precios para revisar ({alertas.total})</h3>
+        <p className="text-xs text-rose-900 mt-0.5">
+          {alertas.incompletos > 0 &&
+            (alertas.incompletos === 1
+              ? 'Hay 1 sub-rubro que da menos de lo que cuesta porque usa un material sin precio. '
+              : `Hay ${alertas.incompletos} sub-rubros que dan menos de lo que cuestan porque usan un material sin precio. `)}
+          Lo que cargues acá pasa al catálogo de todas las empresas. Los presupuestos ya cargados conservan sus precios.
+        </p>
+      </div>
+      <SeccionParaRevisar
+        titulo="Materiales sin precio"
+        explicacion="Están en $ 0 y algún sub-rubro los usa. Al cargar el precio, la alerta se va sola."
+        color="text-rose-600"
+        lista={alertas.sinPrecio}
+        fila={(m) => <MaterialParaRevisar key={m.clave} material={m} ocupado={ocupado} onGuardar={guardar} />}
+      />
+      <SeccionParaRevisar
+        titulo="Materiales con precio muy bajo"
+        explicacion={`Cuestan menos de $ ${PRECIO_MUY_BAJO.material}. Si el precio es correcto, tocá "Está bien" y no te avisa más.`}
+        color="text-amber-600"
+        lista={alertas.muyBajos}
+        fila={(m) => (
+          <MaterialParaRevisar
+            key={m.clave}
+            material={m}
+            ocupado={ocupado}
+            onGuardar={guardar}
+            onEstaBien={() => estaBien(m.clave)}
+          />
+        )}
+      />
+      <SeccionParaRevisar
+        titulo="Sub-rubros con costo muy bajo o incompleto"
+        explicacion={`Están vacíos, cuestan menos de $ ${PRECIO_MUY_BAJO.subrubro} por unidad o solo tienen mano de obra. No cuenta excavaciones, demoliciones ni traslados.`}
+        color="text-amber-600"
+        lista={alertas.subrubros}
+        fila={({ clave, rec, costo, motivo }) => (
+          <div key={clave} className="px-4 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2">
+            <div className="min-w-0 flex-1 basis-full sm:basis-0">
+              <div className="text-sm font-bold text-slate-900">{formatearTextoOracion(rec.rubro)}</div>
+              <div className="text-xs text-slate-500">
+                {motivo} · {inferirRubroPadre(rec)}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+              <span className="text-sm font-bold text-slate-900 mr-2">
+                {formatMoney(costo, moneda, costo > 0 && costo < 100 ? 2 : 0)}{' '}
+                <span className="text-xs font-medium text-slate-500">por {rec.unidad}</span>
+              </span>
+              <button type="button" disabled={ocupado} onClick={() => onEditReceta(rec)} className={BOTON_REVISAR}>
+                Editar
+              </button>
+              <button type="button" disabled={ocupado} onClick={() => estaBien(clave)} className={BOTON_REVISAR}>
+                Está bien
+              </button>
+            </div>
+          </div>
+        )}
+      />
+      {mostrarDeNuevo && <div className="px-4 py-3 border-t border-slate-200">{mostrarDeNuevo}</div>}
+    </div>
+  );
+}
+
 function PanelAdministradorView({
+  preciosParaRevisar,
+  onGuardarPrecioMaterial,
   systemSettings,
   registeredUsers,
   masterCatalog,
@@ -10733,6 +11008,15 @@ function PanelAdministradorView({
       </div>
 
       <CambiosDeEmpresas cambios={cambiosEmpresas} tcUyu={tcUyu} onResolver={onResolverCambio} />
+
+      <PreciosParaRevisar
+        alertas={preciosParaRevisar}
+        revisados={systemSettings?.preciosRevisados}
+        tcUyu={tcUyu}
+        onGuardarPrecio={onGuardarPrecioMaterial}
+        onEditReceta={onEditReceta}
+        onCambiarRevisados={(preciosRevisados) => onUpdateSystemSettings({ preciosRevisados })}
+      />
 
       {db && <PanelSeguridadCuentas registeredUsers={registeredUsers} />}
 
